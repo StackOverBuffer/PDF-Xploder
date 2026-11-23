@@ -131,3 +131,70 @@ export function textChanges(left: TextRun[], right: TextRun[]): TextChange[] {
   }
   return changes;
 }
+
+// ---------------------------------------------------------------- raster differences
+
+export interface GridSize {
+  cols: number;
+  rows: number;
+}
+
+/** Mean luminance (0-255) per cell of a cell×cell grid over an RGBA bitmap; edge cells cover the rest. */
+export function luminanceGrid(data: Uint8ClampedArray | Uint8Array, width: number, height: number, cell: number): Float32Array {
+  const cols = Math.ceil(width / cell);
+  const rows = Math.ceil(height / cell);
+  const sums = new Float64Array(cols * rows);
+  const counts = new Int32Array(cols * rows);
+  for (let y = 0; y < height; y++) {
+    const r = Math.floor(y / cell);
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const k = r * cols + Math.floor(x / cell);
+      sums[k] += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      counts[k]++;
+    }
+  }
+  const out = new Float32Array(cols * rows);
+  for (let k = 0; k < out.length; k++) out[k] = counts[k] ? sums[k] / counts[k] : 0;
+  return out;
+}
+
+/** Cells whose mean luminance differs by more than `threshold` (0-255). */
+export function changedCells(ga: Float32Array, gb: Float32Array, threshold: number): boolean[] {
+  const out: boolean[] = [];
+  for (let k = 0; k < ga.length; k++) out.push(Math.abs(ga[k] - (gb[k] ?? 0)) > threshold);
+  return out;
+}
+
+/** Merge flagged cells into rectangles in cell units: runs per row, then rows with the same run stacked. */
+export function cellRects(flags: boolean[], g: GridSize): { col: number; row: number; cols: number; rows: number }[] {
+  const runs: { col: number; row: number; cols: number }[] = [];
+  for (let row = 0; row < g.rows; row++) {
+    let col = -1;
+    for (let c = 0; c <= g.cols; c++) {
+      const on = c < g.cols && flags[row * g.cols + c];
+      if (on && col < 0) col = c;
+      else if (!on && col >= 0) {
+        runs.push({ col, row, cols: c - col });
+        col = -1;
+      }
+    }
+  }
+  const out: { col: number; row: number; cols: number; rows: number }[] = [];
+  for (const r of runs) {
+    const last = out[out.length - 1];
+    if (last && last.col === r.col && last.cols === r.cols && last.row + last.rows === r.row) last.rows++;
+    else out.push({ col: r.col, row: r.row, cols: r.cols, rows: 1 });
+  }
+  return out;
+}
+
+/** A cell rectangle in canvas pixels back to user space (the canvas's y grows downwards). */
+export function userRect(r: { col: number; row: number; cols: number; rows: number }, cell: number, scale: number, pageHeight: number): Rect {
+  return {
+    x: (r.col * cell) / scale,
+    y: pageHeight - ((r.row + r.rows) * cell) / scale,
+    w: (r.cols * cell) / scale,
+    h: (r.rows * cell) / scale,
+  };
+}

@@ -75,3 +75,43 @@ it('falls back to one whole-page replace beyond the token cap', () => {
   expect(changed[0].left).toHaveLength(3002);
   expect(changed[0].right).toHaveLength(3002);
 });
+
+import { changedCells, cellRects, luminanceGrid, userRect, type GridSize } from '../src/lib/compare';
+
+const bitmap = (w: number, h: number, grey: (x: number, y: number) => number): Uint8ClampedArray => {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = grey(x, y), i = (y * w + x) * 4;
+    data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
+  }
+  return data;
+};
+
+it('finds no changed cells for identical bitmaps', () => {
+  const d = bitmap(16, 16, () => 200);
+  expect(changedCells(luminanceGrid(d, 16, 16, 8), luminanceGrid(d, 16, 16, 8), 8).some(Boolean)).toBe(false);
+});
+
+it('flags every cell when one side is uniformly darker', () => {
+  const ga = luminanceGrid(bitmap(16, 16, () => 200), 16, 16, 8);
+  const gb = luminanceGrid(bitmap(16, 16, () => 100), 16, 16, 8);
+  expect(changedCells(ga, gb, 8).every(Boolean)).toBe(true);
+});
+
+it('flags only the cells of the changed corner', () => {
+  const ga = luminanceGrid(bitmap(16, 16, () => 200), 16, 16, 8);
+  const gb = luminanceGrid(bitmap(16, 16, (x, y) => (x < 8 && y < 8 ? 0 : 200)), 16, 16, 8);
+  const flags = changedCells(ga, gb, 8);
+  expect(flags.filter(Boolean)).toHaveLength(1);
+  expect(cellRects(flags, { cols: 2, rows: 2 })).toEqual([{ col: 0, row: 0, cols: 1, rows: 1 }]);
+});
+
+it('merges runs of changed cells into one rectangle', () => {
+  const g: GridSize = { cols: 3, rows: 2 };
+  const flags = [false, true, true, false, true, true];
+  expect(cellRects(flags, g)).toEqual([{ col: 1, row: 0, cols: 2, rows: 2 }]);
+});
+
+it('maps a cell rectangle to user space with y flipped', () => {
+  expect(userRect({ col: 0, row: 0, cols: 1, rows: 1 }, 8, 2, 300)).toEqual({ x: 0, y: 296, w: 4, h: 4 });
+});
