@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { diffWords, wordsOf, type Word } from '../src/lib/compare';
+import { expect, it } from 'vitest';
+import { diffWords, wordsOf } from '../src/lib/compare';
 import type { TextRun } from '../src/lib/pdfjs';
 
 const run = (str: string, x = 0): TextRun => ({ str, rect: { x, y: 700, w: str.length * 5, h: 12 } });
-const word = (text: string): Word => ({ text, rect: { x: 0, y: 0, w: 1, h: 1 } });
 
 it('splits runs into words with boxes beside each other', () => {
   const ws = wordsOf([run('Hello wide world', 10)]);

@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Frame,
-  Images, SprayCan, Blend, SpellCheck,
+  Images, SprayCan, Blend, SpellCheck, FileDiff,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -600,6 +600,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Document">
           <SidebarBtn tab="search" icon={<Search size={L} />} label="Search" />
           <Btn icon={<Info size={L} />} label="Document properties" disabled={noDoc} onClick={() => show('metadata')} />
+          <Btn icon={<FileDiff size={L} />} label="Compare documents" title="Compare this document with another file" disabled={noDoc} onClick={() => show('compareDocuments')} />
         </Group>
       </>
     )}

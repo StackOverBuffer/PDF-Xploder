@@ -532,6 +532,20 @@ const DE: Record<string, string> = {
     '{n} Seite(n) in Bilder umwandeln? Sie werden zu Bildern: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar, und Formularfelder auf ihnen werden entfernt. Kommentare auf diesen Seiten werden ins Bild eingebrannt.',
   'Rasterizing…': 'Wird in Bilder umgewandelt…',
   'Rasterized {n} page(s).': '{n} Seite(n) in Bilder umgewandelt.',
+
+  // compare documents
+  'Compare documents': 'Dokumente vergleichen',
+  'Compare this document with another file': 'Dieses Dokument mit einer anderen Datei vergleichen',
+  'This document': 'Dieses Dokument',
+  'Page offset': 'Seitenversatz',
+  Compare: 'Vergleichen',
+  'Comparing page {k} of {n}…': 'Seite {k} von {n} wird verglichen…',
+  'Pair {k} of {n}': 'Paar {k} von {n}',
+  removed: 'entfernt', added: 'hinzugefügt', 'area changed': 'Bereich geändert',
+  inserted: 'eingefügt', deleted: 'entfernt', replaced: 'ersetzt',
+  'Areas changed: {n}': 'Geänderte Bereiche: {n}',
+  'Page {n} exists only in the open document.': 'Seite {n} gibt es nur im geöffneten Dokument.',
+  'Page {n} exists only in the chosen file.': 'Seite {n} gibt es nur in der gewählten Datei.',
 };
 
 export default DE;
