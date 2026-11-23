@@ -77,3 +77,57 @@ export function diffWords(a: Word[], b: Word[]): { ops: DiffOp[] } {
   while (j < m) add('insert', b[j++]);
   return { ops };
 }
+
+export interface TextChange {
+  kind: 'insert' | 'delete' | 'replace';
+  /** Words of the left page (delete/replace). */
+  left: Word[];
+  /** Words of the right page (insert/replace). */
+  right: Word[];
+  /** Up to ~60 characters of neighbouring equal text, when there is any. */
+  context: string;
+}
+
+/** A pathological page would make the LCS table enormous; such a page reports as one replace. */
+const MAX_TOKENS = 3000;
+
+/** Word-level changes between two pages' runs, merged, with a little context each. */
+export function textChanges(left: TextRun[], right: TextRun[]): TextChange[] {
+  const lw = wordsOf(left);
+  const rw = wordsOf(right);
+  if (lw.length > MAX_TOKENS || rw.length > MAX_TOKENS) {
+    return [{ kind: 'replace', left: lw, right: rw, context: '' }];
+  }
+  // Merge the op stream into blocks of equal text and edits, then describe each edit.
+  type Block = { type: 'equal'; words: Word[] } | { type: 'edit'; left: Word[]; right: Word[] };
+  const blocks: Block[] = [];
+  for (const op of diffWords(lw, rw).ops) {
+    const last = blocks[blocks.length - 1];
+    if (op.type === 'equal') {
+      if (last?.type === 'equal') last.words.push(...op.words);
+      else blocks.push({ type: 'equal', words: [...op.words] });
+    } else if (last?.type === 'edit') {
+      (op.type === 'delete' ? last.left : last.right).push(...op.words);
+    } else {
+      blocks.push({ type: 'edit', left: op.type === 'delete' ? [...op.words] : [], right: op.type === 'insert' ? [...op.words] : [] });
+    }
+  }
+  const changes: TextChange[] = [];
+  for (let k = 0; k < blocks.length; k++) {
+    const b = blocks[k];
+    if (b.type === 'equal') continue;
+    const around = (i: number, slice: (w: Word[]) => Word[]) =>
+      blocks[i]?.type === 'equal' ? slice((blocks[i] as { words: Word[] }).words) : [];
+    const context = [...around(k - 1, (w) => w.slice(-6)), ...around(k + 1, (w) => w.slice(0, 6))]
+      .map((w) => w.text)
+      .join(' ')
+      .slice(0, 60);
+    changes.push({
+      kind: b.left.length && b.right.length ? 'replace' : b.left.length ? 'delete' : 'insert',
+      left: b.left,
+      right: b.right,
+      context,
+    });
+  }
+  return changes;
+}

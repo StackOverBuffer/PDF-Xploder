@@ -38,3 +38,40 @@ it('treats case and punctuation as part of the word', () => {
   expect(diffWords(wordsOf([run('Net')]), wordsOf([run('net')])).ops.some((o) => o.type !== 'equal')).toBe(true);
   expect(diffWords(wordsOf([run('end.')]), wordsOf([run('end')])).ops.some((o) => o.type !== 'equal')).toBe(true);
 });
+
+import { textChanges } from '../src/lib/compare';
+
+it('returns no changes for identical or whitespace-only-different text', () => {
+  expect(textChanges([run('a b c')], [run('a  b   c')])).toEqual([]);
+});
+
+it('returns no changes when both pages have no text', () => {
+  expect(textChanges([], [])).toEqual([]);
+});
+
+it('merges neighbouring edits into one replace and keeps context', () => {
+  const cs = textChanges([run('The price is net 30 days EUR.')], [run('The price is net 45 days EUR.')]);
+  expect(cs).toHaveLength(1);
+  expect(cs[0].kind).toBe('replace');
+  expect(cs[0].left.map((w) => w.text)).toEqual(['30']);
+  expect(cs[0].right.map((w) => w.text)).toEqual(['45']);
+  expect(cs[0].context).toContain('price');
+  expect(cs[0].context).toContain('days');
+});
+
+it('reports an insert when the left page has no text', () => {
+  const cs = textChanges([], [run('only here')]);
+  expect(cs.map((c) => c.kind)).toEqual(['insert']);
+  expect(cs[0].left).toEqual([]);
+});
+
+it('falls back to one whole-page replace beyond the token cap', () => {
+  // 1501 two-word runs per side = 3002 tokens, past MAX_TOKENS = 3000.
+  const left: TextRun[] = Array.from({ length: 1501 }, (_, i) => run(`a${i} b${i}`));
+  const right: TextRun[] = Array.from({ length: 1501 }, (_, i) => run(`c${i} d${i}`));
+  const changed = textChanges(left, right);
+  expect(changed).toHaveLength(1);
+  expect(changed[0].kind).toBe('replace');
+  expect(changed[0].left).toHaveLength(3002);
+  expect(changed[0].right).toHaveLength(3002);
+});
