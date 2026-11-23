@@ -147,14 +147,21 @@ export function CompareDialog({ close }: Close) {
   useEffect(() => () => closePdf(otherRef.current), []);
 
   const choose = async (f: File) => {
-    const bytes = await fileBytes(f);
-    const pages = bytes ? await pageCountOf(bytes) : 0;
-    if (!bytes || !pages) {
+    try {
+      const bytes = await fileBytes(f);
+      const pages = bytes ? await pageCountOf(bytes) : 0;
+      if (!bytes || !pages) {
+        S().notify(t('The file could not be read.'), 'error');
+        return;
+      }
+      // A newly picked file invalidates the document opened for the previous one.
+      closePdf(otherRef.current);
+      otherRef.current = null;
+      setFile({ name: f.name, bytes, pages });
+      setResult(null);
+    } catch {
       S().notify(t('The file could not be read.'), 'error');
-      return;
     }
-    setFile({ name: f.name, bytes, pages });
-    setResult(null);
   };
 
   const compare = async () => {
@@ -175,18 +182,28 @@ export function CompareDialog({ close }: Close) {
     const rightCount = other.numPages;
     const n = Math.max(leftCount, rightCount - Math.max(0, offset));
     const pairs: Pair[] = [];
-    for (let i = 0; i < n; i++) {
-      setBusy(tf('Comparing page {k} of {n}…', { k: i + 1, n }));
-      const oi = i + Math.max(0, offset);
-      const missing = i >= leftCount ? 'left' : oi >= rightCount ? 'right' : null;
-      const pair: Pair = { index: i, otherIndex: oi, missing, changes: [], visual: { left: [], right: [] } };
-      if (!missing) {
-        const [pl, pr] = await Promise.all([S().pdf!.getPage(i + 1), other.getPage(oi + 1)]);
-        const [runsL, runsR] = await Promise.all([pageTextRuns(pl), pageTextRuns(pr)]);
-        pair.changes = textChanges(runsL, runsR);
-        pair.visual = await visualDiff(pl, pr);
+    try {
+      for (let i = 0; i < n; i++) {
+        setBusy(tf('Comparing page {k} of {n}…', { k: i + 1, n }));
+        const oi = i + Math.max(0, offset);
+        const missing = i >= leftCount ? 'left' : oi >= rightCount ? 'right' : null;
+        const pair: Pair = { index: i, otherIndex: oi, missing, changes: [], visual: { left: [], right: [] } };
+        if (!missing) {
+          const [pl, pr] = await Promise.all([S().pdf!.getPage(i + 1), other.getPage(oi + 1)]);
+          const [runsL, runsR] = await Promise.all([pageTextRuns(pl), pageTextRuns(pr)]);
+          pair.changes = textChanges(runsL, runsR);
+          pair.visual = await visualDiff(pl, pr);
+        }
+        pairs.push(pair);
       }
-      pairs.push(pair);
+    } catch {
+      setBusy(null);
+      S().notify(t('Comparing failed.'), 'error');
+      if (pairs.length) {
+        setResult({ name: file.name, pages: rightCount, pairs });
+        setIndex(0);
+      }
+      return;
     }
     setBusy(null);
     setResult({ name: file.name, pages: rightCount, pairs });

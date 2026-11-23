@@ -540,6 +540,7 @@ const DE: Record<string, string> = {
   'Page offset': 'Seitenversatz',
   Compare: 'Vergleichen',
   'Comparing page {k} of {n}…': 'Seite {k} von {n} wird verglichen…',
+  'Comparing failed.': 'Der Vergleich ist fehlgeschlagen.',
   'Pair {k} of {n}': 'Paar {k} von {n}',
   removed: 'entfernt', added: 'hinzugefügt', 'area changed': 'Bereich geändert',
   inserted: 'eingefügt', deleted: 'entfernt', replaced: 'ersetzt',
