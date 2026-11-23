@@ -3,10 +3,12 @@
 export type TextKind = 'markdown' | 'text' | 'word' | 'sheet';
 
 /** For file inputs: PDFs plus the text and Office formats. */
-export const OPEN_ACCEPT = 'application/pdf,.pdf,text/markdown,.md,.markdown,text/plain,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx';
+const WORD_ACCEPT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx';
+const SHEET_ACCEPT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx';
+export const OPEN_ACCEPT = `application/pdf,.pdf,text/markdown,.md,.markdown,text/plain,.txt,${WORD_ACCEPT},${SHEET_ACCEPT}`;
 
 /** For file inputs: the text and Office formats only. */
-export const TEXT_ACCEPT = 'text/markdown,.md,.markdown,text/plain,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx';
+export const TEXT_ACCEPT = `text/markdown,.md,.markdown,text/plain,.txt,${WORD_ACCEPT},${SHEET_ACCEPT}`;
 
 /** For the open picker (File System Access API). */
 export const TEXT_PICKER_ACCEPT: Record<string, string[]> = {

@@ -30,7 +30,11 @@ import { installApp, usePwa } from '../lib/pwa';
 import { CommandSearch } from './CommandSearch';
 import { exportMeasurementsCsv } from '../store/measureCommands';
 import { forgetRecent, setSessionEnabled, useSession, type RecentFile } from '../store/session';
-import * as office from '../store/officeCommands';
+// Word/Excel export loads with its Office libraries on first use (perf budget: no static import).
+const office = {
+  exportDocx: () => import('../store/officeCommands').then((m) => m.exportDocx()),
+  exportXlsx: () => import('../store/officeCommands').then((m) => m.exportXlsx()),
+};
 import { Menu, rectAnchor } from './Menu';
 import { setTheme, useTheme } from '../lib/theme';
 import { ask } from '../lib/ask';

@@ -18,7 +18,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
 9. **Auto-detect form fields**: propose text fields, check boxes and signature fields from a page's text, lines and rulings for one-click accept ("form field recognition" in Acrobat, Foxit and Nitro).
 10. **Scan cleanup and auto-rotate**: detect each page's orientation and turn it upright, plus binarize, denoise and contrast adjustments to prepare scans for OCR.
-11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
+11. 🟡 **Export to Word and Excel, extract tables**: done in a first version (Convert › Export: the text layer as a best-effort .docx with headings, paragraphs and lists; detected tables as .xlsx; .docx and .xlsx open and drop as new documents through the Markdown pipeline). Still open: tables inside exported Word files, better table detection quality, PowerPoint.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
 13. **Smaller jobs**: divide pages (cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and full-screen reading with autoscroll.
 
@@ -117,8 +117,8 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | PDF to Plain Text | ⬜ |
 | Export PDFs to WebP / TIFF Images | ✅ Convert › To image: PNG, JPEG, WebP or TIFF, one page or a ZIP of several |
 | Image Files to PDF | ✅ images as new pages (Organize → Insert); ⬜ HEIC, TIFF (multi-page) and SVG |
-| Text, Markdown, CSV, RTF to PDF | 🟡 Markdown (GitHub flavour: tables, task lists, code, links, headings as bookmarks) and plain text, opened as new documents or inserted as pages; ⬜ CSV, RTF |
-| Word, Excel, PowerPoint to PDF | ⬜ possible offline with LibreOffice compiled to WebAssembly, loaded only when used (large download) |
+| Text, Markdown, CSV, RTF to PDF | 🟡 Markdown (GitHub flavour: tables, task lists, code, links, headings as bookmarks), plain text, Word (.docx) and Excel (.xlsx), opened as new documents or inserted as pages; ⬜ CSV, RTF |
+| Word, Excel, PowerPoint to PDF | 🟡 .docx and .xlsx import locally through the Markdown pipeline (headings become bookmarks, tables become tables); ⬜ PowerPoint, and WASM LibreOffice for layout fidelity |
 | Publisher, Visio to PDF | 🚫 no converter that runs in the browser |
 | EPUB, CBZ (comic archives), email (EML) to PDF | ⬜ |
 | Windows Metafiles / XPS to PDF | ⬜ |
@@ -226,7 +226,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Shrink Page Content in Headers/Footers/Bates | 🟡 resize pages / add margins first |
 | Simultaneous Editing of Identical Images | ⬜ |
 | Edit PDF Portfolios | ⬜ |
-| Export Content to MS Office Formats | ⬜ |
+| Export Content to MS Office Formats | 🟡 Convert › Export: best-effort .docx (headings by font size, lists, paragraphs) and .xlsx of detected tables; ⬜ fidelity, embedded images |
 | Macros | ⬜ |
 | Multiple Document Windows | 🟡 several documents in tabs (one window) |
 | Edit in Third-Party Applications | 🚫 desktop-only |
