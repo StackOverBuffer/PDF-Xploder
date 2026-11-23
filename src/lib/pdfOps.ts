@@ -83,11 +83,13 @@ function displayedRotation(angle: number): number {
 }
 
 /**
- * Fresh documents: the app as Producer and a trailer /ID (two random 16-byte strings, the
- * way the fork's convertToPDFA writes one), not the defaults PDFDocument.create fills in.
+ * Fresh documents: the app as Producer and Creator and a trailer /ID (two random 16-byte
+ * strings, the way the fork's convertToPDFA writes one), not the defaults PDFDocument.create
+ * fills in (Acrobat shows Creator as the "Application").
  */
 export function stampNewDocument(doc: PDFDocument): void {
   doc.setProducer('PDF-Xploder');
+  doc.setCreator('PDF-Xploder');
   const ctx = doc.context;
   if (!ctx.lookup(ctx.trailerInfo.ID)) {
     const id = PDFHexString.fromBytes(crypto.getRandomValues(new Uint8Array(16)));
@@ -179,8 +181,9 @@ export async function extractPages(source: Uint8Array | PDFDocument, indices: nu
   if (title) out.setTitle(title);
   const lang = src.catalog.lookup(PDFName.of('Lang'));
   if (lang instanceof PDFString || lang instanceof PDFHexString) out.setLanguage(lang.decodeText());
-  const preferences = src.catalog.lookupMaybe(PDFName.of('ViewerPreferences'), PDFDict);
-  if (preferences) out.catalog.set(PDFName.of('ViewerPreferences'), PDFObjectCopier.for(src.context, out.context).copy(preferences) as PDFDict);
+  // Looked up without lookupMaybe, which throws on the wrong type (broken files).
+  const preferences = src.catalog.lookup(PDFName.of('ViewerPreferences'));
+  if (preferences instanceof PDFDict) out.catalog.set(PDFName.of('ViewerPreferences'), PDFObjectCopier.for(src.context, out.context).copy(preferences) as PDFDict);
   return save(out);
 }
 
