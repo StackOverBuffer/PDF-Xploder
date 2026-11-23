@@ -62,3 +62,26 @@ it.skipIf(!hasCompression)('inflates a deflate entry', async () => {
   const m = await readZip(zipWith(8, 'c.bin', deflated));
   expect(decoder.decode(m.get('c.bin'))).toBe('compressed payload');
 });
+
+import { blocksToMarkdown, type Block } from '../src/lib/office/blocks';
+
+it('renders headings, lists, paragraphs and tables to Markdown', () => {
+  const blocks: Block[] = [
+    { kind: 'heading', level: 2, text: 'Terms' },
+    { kind: 'para', text: 'Payment net 30.' },
+    { kind: 'list', marker: 'bullet', text: 'first' },
+    { kind: 'list', marker: 'bullet', text: 'second' },
+    { kind: 'table', rows: [['a|b', '2'], ['c', '3']] },
+  ];
+  const md = blocksToMarkdown(blocks);
+  expect(md).toContain('## Terms');
+  expect(md).toContain('Payment net 30.');
+  expect(md).toContain('- first');
+  expect(md).toContain('- second');
+  expect(md).toContain('a\\|b | 2');
+  expect(md).toContain('| --- |');
+});
+
+it('renders an empty block list as an empty document', () => {
+  expect(blocksToMarkdown([])).toBe('');
+});

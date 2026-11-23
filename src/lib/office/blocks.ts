@@ -1,0 +1,30 @@
+/**
+ * The block model between OOXML and the app's Markdown pipeline: readers turn .docx/.xlsx
+ * into blocks, the export side turns text lines into blocks, and blocksToMarkdown feeds
+ * markdownToPdf — which brings headings-as-bookmarks, lists and tables along for free.
+ */
+
+export type Block =
+  | { kind: 'heading'; level: number; text: string }
+  | { kind: 'para'; text: string }
+  | { kind: 'list'; marker: 'bullet' | 'number'; text: string }
+  | { kind: 'table'; rows: string[][] };
+
+const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+
+/** Blocks as Markdown: GitHub tables (first row as the header), lists, blank-line paragraphs. */
+export function blocksToMarkdown(blocks: Block[]): string {
+  const out: string[] = [];
+  for (const b of blocks) {
+    if (b.kind === 'heading') out.push(`${'#'.repeat(Math.min(6, Math.max(1, b.level)))} ${b.text}`);
+    else if (b.kind === 'para') out.push(b.text);
+    else if (b.kind === 'list') out.push(`${b.marker === 'number' ? '1.' : '-'} ${b.text}`);
+    else {
+      const [head = [], ...rows] = b.rows;
+      out.push(`| ${head.map(cell).join(' | ')} |`);
+      out.push(`| ${head.map(() => '---').join(' | ')} |`);
+      for (const r of rows) out.push(`| ${r.map(cell).join(' | ')} |`);
+    }
+  }
+  return out.join('\n\n');
+}
