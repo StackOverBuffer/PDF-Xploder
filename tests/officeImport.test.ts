@@ -85,3 +85,32 @@ it('renders headings, lists, paragraphs and tables to Markdown', () => {
 it('renders an empty block list as an empty document', () => {
   expect(blocksToMarkdown([])).toBe('');
 });
+
+import { docxBlocks } from '../src/lib/office/docxRead';
+
+const P = (style: string | null, text: string) =>
+  `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+
+it('maps styles, lists and tables to blocks, decoding entities', () => {
+  const xml = `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
+    + P('Heading1', 'Invoice') + P(null, 'Net &lt; 30 &amp; more') + P(null, '')
+    + `<w:p><w:pPr><w:numPr><w:numFmt w:val="decimal"/></w:numPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>`
+    + `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+    + `</w:body></w:document>`;
+  const b = docxBlocks(xml);
+  expect(b[0]).toEqual({ kind: 'heading', level: 1, text: 'Invoice' });
+  expect(b[1]).toEqual({ kind: 'para', text: 'Net < 30 & more' });
+  expect(b[2]).toEqual({ kind: 'list', marker: 'number', text: 'one' });
+  expect(b[3]).toEqual({ kind: 'table', rows: [['a', '1']] });
+});
+
+it('reads a bullet list and joins the runs of a paragraph', () => {
+  const xml = `<w:document xmlns:w="u"><w:body>`
+    + `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>star</w:t></w:r><w:r><w:t>ted</w:t></w:r></w:p>`
+    + `</w:body></w:document>`;
+  expect(docxBlocks(xml)).toEqual([{ kind: 'list', marker: 'bullet', text: 'started' }]);
+});
+
+it('returns no blocks for an empty body', () => {
+  expect(docxBlocks('<w:document xmlns:w="u"><w:body/></w:document>')).toEqual([]);
+});
