@@ -18,7 +18,7 @@ function paragraphText(src: string): string {
   );
 }
 
-function paragraphBlock(src: string): Block | null {
+function paragraphBlock(src: string, numbering: Record<string, 'bullet' | 'number'>): Block | null {
   const text = paragraphText(src);
   if (!text.trim()) return null;
   const pPrEnd = src.indexOf('</w:pPr>');
@@ -27,13 +27,36 @@ function paragraphBlock(src: string): Block | null {
   const level = /^Heading([1-6])$/.exec(style)?.[1];
   if (level) return { kind: 'heading', level: Number(level), text };
   if (pPr.includes('<w:numPr')) {
-    return { kind: 'list', marker: /w:numFmt[^>]*w:val="decimal"/.test(pPr) ? 'number' : 'bullet', text };
+    // Numbering lives in numbering.xml; a numFmt inline in the paragraph is the fallback.
+    const numId = /<w:numId[^>]*w:val="(\d+)"/.exec(pPr)?.[1] ?? '';
+    const marker = numbering[numId] ?? (/w:numFmt[^>]*w:val="decimal"/.test(pPr) ? 'number' : 'bullet');
+    return { kind: 'list', marker, text };
   }
   return { kind: 'para', text };
 }
 
-/** Blocks of a document.xml in reading order. */
-export function docxBlocks(documentXml: string): Block[] {
+/** numId → list marker, from a numbering.xml (the abstract numbering's first level). */
+export function numberingMarkers(numberingXml: string): Record<string, 'bullet' | 'number'> {
+  const out: Record<string, 'bullet' | 'number'> = {};
+  const abstractFormat = (id: string) => {
+    const start = numberingXml.indexOf(`<w:abstractNum w:abstractNumId="${id}"`);
+    if (start < 0) return 'bullet';
+    const end = numberingXml.indexOf('</w:abstractNum>', start);
+    return /w:numFmt[^>]*w:val="decimal"/.test(numberingXml.slice(start, end < 0 ? undefined : end)) ? 'number' : 'bullet';
+  };
+  for (let i = numberingXml.indexOf('<w:num '); i >= 0; i = numberingXml.indexOf('<w:num ', i + 1)) {
+    const tagEnd = numberingXml.indexOf('>', i);
+    if (tagEnd < 0) break;
+    const numId = /w:numId="([^"]*)"/.exec(numberingXml.slice(i, tagEnd))?.[1];
+    if (!numId) continue;
+    const abstractId = /w:abstractNumId[^>]*w:val="([^"]*)"/.exec(numberingXml.slice(i, numberingXml.indexOf('</w:num>', i) + 8))?.[1] ?? '';
+    out[numId] = abstractFormat(abstractId);
+  }
+  return out;
+}
+
+/** Blocks of a document.xml in reading order; `numbering` resolves list markers. */
+export function docxBlocks(documentXml: string, numbering: Record<string, 'bullet' | 'number'> = {}): Block[] {
   const bodyStart = documentXml.indexOf('<w:body');
   if (bodyStart < 0) return [];
   const bodyEnd = documentXml.indexOf('</w:body>', bodyStart);
@@ -63,7 +86,7 @@ export function docxBlocks(documentXml: string): Block[] {
     } else if (opens(body, i, 'w:p')) {
       const end = body.indexOf('</w:p>', i);
       if (end < 0) break;
-      const b = paragraphBlock(body.slice(i, end));
+      const b = paragraphBlock(body.slice(i, end), numbering);
       if (b) blocks.push(b);
       i = end + '</w:p>'.length;
     } else {
@@ -79,5 +102,6 @@ export async function docxToMarkdown(bytes: Uint8Array): Promise<string> {
   const parts = await readZip(bytes);
   const xml = parts.get('word/document.xml');
   if (!xml) throw new Error('word/document.xml is missing');
-  return blocksToMarkdown(docxBlocks(new TextDecoder().decode(xml)));
+  const numbering = parts.has('word/numbering.xml') ? numberingMarkers(new TextDecoder().decode(parts.get('word/numbering.xml')!)) : {};
+  return blocksToMarkdown(docxBlocks(new TextDecoder().decode(xml), numbering));
 }
