@@ -507,13 +507,13 @@ const DE: Record<string, string> = {
   'PDF-Xploder cannot display this content. It stays in the file; open the file in Adobe Acrobat Reader to view it.':
     'PDF-Xploder kann diesen Inhalt nicht anzeigen. Er bleibt in der Datei erhalten; öffnen Sie die Datei in Adobe Acrobat Reader, um ihn anzusehen.',
   // Markdown and text import
-  'Please choose a PDF, Markdown or text file.': 'Bitte wählen Sie eine PDF-, Markdown- oder Textdatei.',
+  'Please choose a PDF, Markdown, Word or Excel file.': 'Bitte wählen Sie eine PDF-, Markdown-, Word- oder Excel-Datei.',
   'Converting…': 'Wird umgewandelt…',
   'From Markdown': 'Aus Markdown',
   'Create a PDF from a Markdown or text file': 'Ein PDF aus einer Markdown- oder Textdatei erstellen',
   'Blank Document': 'Leeres Dokument',
   'From Markdown or Text File…': 'Aus Markdown- oder Textdatei…',
-  'A Markdown or text file is converted to pages first.': 'Eine Markdown- oder Textdatei wird zuerst in Seiten umgewandelt.',
+  'A Markdown, text, Word or Excel file is converted to pages first.': 'Eine Markdown-, Text-, Word- oder Excel-Datei wird zuerst in Seiten umgewandelt.',
 
   // image export dialog (Convert › To image)
   'Export pages as images': 'Seiten als Bilder exportieren',

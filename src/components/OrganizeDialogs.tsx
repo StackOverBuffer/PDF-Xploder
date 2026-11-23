@@ -258,7 +258,7 @@ function InsertFileDialog({ close, merge }: Close & { merge?: boolean }) {
       ) : (
         <>
           <FileRow accept={OPEN_ACCEPT} file={file} onChange={choose} />
-          <Hint>A Markdown or text file is converted to pages first.</Hint>
+          <Hint>A Markdown, text, Word or Excel file is converted to pages first.</Hint>
           <Row label="Pages of the file"><input value={range} onChange={(e) => setRange(e.target.value)} placeholder={t('all, or e.g. 1-3, 5')} /></Row>
         </>
       )}

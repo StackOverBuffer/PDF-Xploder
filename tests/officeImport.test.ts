@@ -152,3 +152,13 @@ it('renders non-empty sheets as Markdown and skips empty ones', async () => {
   expect(md).toContain('Hammer & Co');
   expect(md).not.toContain('# Empty');
 });
+
+import { textKind } from '../src/lib/textImport';
+
+it('names word and sheet files', () => {
+  expect(textKind({ name: 'offer.docx', type: '' })).toBe('word');
+  expect(textKind({ name: 'offer.xlsx', type: '' })).toBe('sheet');
+  expect(textKind({ name: 'notes.md', type: '' })).toBe('markdown');
+  expect(textKind({ name: 'notes.txt', type: 'text/plain' })).toBe('text');
+  expect(textKind({ name: 'scan.pdf', type: 'application/pdf' })).toBeNull();
+});

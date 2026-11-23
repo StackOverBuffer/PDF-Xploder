@@ -23,6 +23,7 @@
     "src/lib/extractImages",
     "src/lib/signature",
     "src/lib/barcode",
+    "src/lib/office",
     "src/lib/compare",
     "src/lib/printLayout",
     "src/locales/de/",

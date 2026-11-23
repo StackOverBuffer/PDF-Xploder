@@ -26,17 +26,27 @@ export function targetPages(): number[] {
   return s.selectedPages.length ? [...s.selectedPages].sort((a, b) => a - b) : [s.currentPage];
 }
 
-/** A Markdown or text file as a new PDF document (pages of `pageSize`, A4 by default). */
+/** A Markdown, text, Word or Excel file as a new PDF document (pages of `pageSize`, A4 by default). */
 export async function textFileToPdf(f: File, pageSize?: [number, number]): Promise<Uint8Array> {
-  const text = await f.text();
   const title = f.name.replace(/\.[^.]+$/, '');
-  return textKind(f) === 'markdown' ? org.markdownToPdf(text, { pageSize }) : org.textToPdf(text, { pageSize, title });
+  const kind = textKind(f);
+  // Word and Excel carry their own layout; the Markdown pipeline takes the structure.
+  if (kind === 'word') {
+    const { docxToMarkdown } = await import('../lib/office/docxRead');
+    return org.markdownToPdf(await docxToMarkdown(await fileBytes(f)), { title });
+  }
+  if (kind === 'sheet') {
+    const { sheetsToMarkdown, xlsxSheets } = await import('../lib/office/xlsxRead');
+    return org.markdownToPdf(sheetsToMarkdown(await xlsxSheets(await fileBytes(f))), { title });
+  }
+  const text = await f.text();
+  return kind === 'markdown' ? org.markdownToPdf(text, { pageSize }) : org.textToPdf(text, { pageSize, title });
 }
 
 /** Open PDF files, each in its own tab (like PDF-XChange). Markdown and text files are converted to new PDFs. */
 export async function openFiles(files: File[], handles: (FileSystemFileHandle | null)[] = []) {
   const usable = files.map((file, i) => ({ file, handle: handles[i] ?? null })).filter(({ file: f }) => isPdfFile(f) || textKind(f));
-  if (!usable.length) return S().notify('Please choose a PDF, Markdown or text file.', 'error');
+  if (!usable.length) return S().notify('Please choose a PDF, Markdown, Word or Excel file.', 'error');
   for (const { file: f, handle } of usable) {
     // Files can arrive while a command runs (dropped, or opened from the system): wait for it.
     await whenIdle();
