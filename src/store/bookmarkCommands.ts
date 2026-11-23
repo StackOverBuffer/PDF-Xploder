@@ -8,6 +8,7 @@ import { insertTocPages, type TocOptions } from '../lib/tocPages';
 import { arrange, commitInserted, deletePageList } from './organizeCommands';
 import { baseName, downloadBlob } from '../lib/download';
 import { currentViewTarget } from './viewActions';
+import { textLines } from '../lib/textLines';
 import { ask } from '../lib/ask';
 
 const S = () => useStore.getState();
@@ -34,37 +35,10 @@ export async function bookmarkEveryNth(every: number, template: string, start: n
   await editOutline('Adding bookmarks…', (t) => combine(mode, t, bt.bookmarkEveryNth(n, every, template, start)), (t) => tf('{count} bookmark(s) in the document.', { count: bt.countNodes(t) }));
 }
 
-/** Text lines of pages with font size and position, from the renderer. */
-async function textLines(pages: number[]): Promise<(bt.TextLine & { x: number })[]> {
-  const pdf = S().pdf!;
-  const out: (bt.TextLine & { x: number })[] = [];
-  for (const [k, p] of pages.entries()) {
-    reportProgress(k, pages.length);
-    const tc = await (await pdf.getPage(p + 1)).getTextContent();
-    let cur: (bt.TextLine & { x: number }) | null = null;
-    for (const it of tc.items) {
-      if (!('str' in it)) continue;
-      const [a, b, , , x, y] = it.transform as number[];
-      const size = Math.hypot(a, b) || it.height;
-      if (cur && Math.abs(cur.y - y) < Math.max(cur.size, size) * 0.4 && Math.abs(cur.size - size) < 0.6) {
-        cur.text += (/\s$/.test(cur.text) || /^\s/.test(it.str) ? '' : ' ') + it.str;
-      } else {
-        if (cur) out.push(cur);
-        cur = { page: p, text: it.str, size, y: y + size * 0.8, x };
-      }
-      if (it.hasEOL && cur) {
-        out.push(cur);
-        cur = null;
-      }
-    }
-    if (cur) out.push(cur);
-  }
-  return out;
-}
 
 export async function bookmarksFromHeadings(pages: number[], levels: number, mode: GenerateMode) {
   await editOutline('Looking for headings…', async (t) => {
-    const found = bt.bookmarksFromHeadings(await textLines(pages), { maxLevels: levels });
+    const found = bt.bookmarksFromHeadings(await textLines(S().pdf!, pages, reportProgress), { maxLevels: levels });
     if (!found.length) throw new Error(tr('No headings were found (the pages need real text; run OCR on scans first).'));
     return combine(mode, t, found);
   }, (t) => tf('{count} bookmark(s) in the document.', { count: bt.countNodes(t) }));
@@ -73,7 +47,7 @@ export async function bookmarksFromHeadings(pages: number[], levels: number, mod
 export async function bookmarksFromToc(tocPages: number[], offset: number, mode: GenerateMode) {
   const n = S().pageIds.length;
   await editOutline('Reading the table of contents…', async (t) => {
-    const found = bt.bookmarksFromToc(await textLines(tocPages), n, offset);
+    const found = bt.bookmarksFromToc(await textLines(S().pdf!, tocPages, reportProgress), n, offset);
     if (!found.length) throw new Error(tr('No entries like “Title …… 12” were found on these pages.'));
     return combine(mode, t, found);
   }, (t) => tf('{count} bookmark(s) in the document.', { count: bt.countNodes(t) }));
