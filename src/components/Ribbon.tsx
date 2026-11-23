@@ -30,6 +30,7 @@ import { installApp, usePwa } from '../lib/pwa';
 import { CommandSearch } from './CommandSearch';
 import { exportMeasurementsCsv } from '../store/measureCommands';
 import { forgetRecent, setSessionEnabled, useSession, type RecentFile } from '../store/session';
+import * as office from '../store/officeCommands';
 import { Menu, rectAnchor } from './Menu';
 import { setTheme, useTheme } from '../lib/theme';
 import { ask } from '../lib/ask';
@@ -556,6 +557,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Create">
           <Btn icon={<FileText size={L} />} label="From Markdown" title="Create a PDF from a Markdown or text file" onClick={cmd.newFromTextFiles} />
+        </Group>
+        <Group label="Export">
+          <Btn icon={<FileText size={L} />} label="To Word (.docx)" title="Export the document as a Word file (headings, paragraphs, lists)" disabled={noDoc} onClick={office.exportDocx} />
+          <Btn icon={<FileSpreadsheet size={L} />} label="To Excel (.xlsx)" title="Save detected tables as an Excel workbook" disabled={noDoc} onClick={office.exportXlsx} />
         </Group>
         <Group label="Convert">
           <Btn icon={<FileImage size={L} />} label="To image" title="Save pages as PNG, JPEG, WebP or TIFF images" disabled={!canCopy} onClick={() => show('exportImage')} />

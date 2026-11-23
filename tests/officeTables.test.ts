@@ -34,3 +34,16 @@ it('drops tables no line falls into', () => {
   expect(hit[0].rows).toEqual([['deep in second']]);
   expect(hit[0].y).toBe(200);
 });
+
+import { xlsxFromSheets } from '../src/lib/office/xlsxWrite';
+import { xlsxSheets } from '../src/lib/office/xlsxRead';
+
+it('round-trips sheets through our own writer and reader', async () => {
+  const sheets = [
+    { name: 'Prices', rows: [['Item', 'Price'], ['Hammer', '2.5'], ['Net 1,5', '1,5']] },
+    { name: 'A very long sheet name that exceeds the limit of thirty one', rows: [['x']] },
+  ];
+  const read = await xlsxSheets(xlsxFromSheets(sheets));
+  expect(read.map((s) => s.name)).toEqual(['Prices', 'A very long sheet name that exc']);
+  expect(read[0].rows).toEqual(sheets[0].rows);
+});
