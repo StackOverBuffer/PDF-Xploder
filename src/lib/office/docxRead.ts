@@ -4,38 +4,8 @@
  * dependency — good enough for the tags Word and LibreOffice actually write.
  */
 import { blocksToMarkdown, type Block } from './blocks';
+import { closerOf as closer, decodeEntities as decode, opensAt as opens } from './xml';
 import { readZip } from './zipRead';
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function decode(s: string): string {
-  return s.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (m, g: string) => {
-    if (g[0] === '#') {
-      const hex = g[1] === 'x' || g[1] === 'X';
-      return String.fromCodePoint(parseInt(hex ? g.slice(2) : g.slice(1), hex ? 16 : 10));
-    }
-    return ENTITIES[g] ?? m;
-  });
-}
-
-/** Opens `tag` at i when it really is that element (w:p, not w:pgSz). */
-function opens(src: string, i: number, tag: string): boolean {
-  return src.startsWith(`<${tag}`, i) && ['>', ' ', '\t', '\n', '/'].includes(src[i + tag.length + 1]);
-}
-
-/** The matching closer's index for the element opening at `start` (tables nest). */
-function closer(src: string, start: number, tag: string): number {
-  const close = `</${tag}>`;
-  let depth = 0;
-  for (let i = start; i < src.length; i++) {
-    if (opens(src, i, tag) && src[i + tag.length + 1] !== '/') depth++;
-    else if (src.startsWith(close, i)) {
-      if (--depth === 0) return i;
-      i += close.length - 1;
-    }
-  }
-  return -1;
-}
 
 /** Text of a paragraph: its runs' w:t contents, with tabs and breaks as spaces. */
 function paragraphText(src: string): string {

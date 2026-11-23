@@ -114,3 +114,41 @@ it('reads a bullet list and joins the runs of a paragraph', () => {
 it('returns no blocks for an empty body', () => {
   expect(docxBlocks('<w:document xmlns:w="u"><w:body/></w:document>')).toEqual([]);
 });
+
+import { sheetsToMarkdown, xlsxSheets } from '../src/lib/office/xlsxRead';
+
+const XMLDECL = '<?xml version="1.0"?>';
+const CT = `${XMLDECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>`;
+const Workbook = `${XMLDECL}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Prices" sheetId="1" r:id="rId1"/><sheet name="Empty" sheetId="2" r:id="rId2"/></sheets></workbook>`;
+const Rels = `${XMLDECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>`;
+const Sheet1 = `${XMLDECL}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`
+  + '<row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c><c r="B1" t="inlineStr"><is><t>Price</t></is></c></row>'
+  + '<row r="2"><c r="A2" t="inlineStr"><is><t>Hammer &amp; Co</t></is></c><c r="B2"><v>2.5</v></c></row>'
+  + '<row r="3"><c r="A3" t="s"><v>0</v></c></row>'
+  + '</sheetData></worksheet>';
+const Sheet2 = `${XMLDECL}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>`;
+const Shared = `${XMLDECL}<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>Shared item</t></si></sst>`;
+
+const XLSX = zip([
+  { name: '[Content_Types].xml', data: u8(CT) },
+  { name: 'xl/workbook.xml', data: u8(Workbook) },
+  { name: 'xl/_rels/workbook.xml.rels', data: u8(Rels) },
+  { name: 'xl/worksheets/sheet1.xml', data: u8(Sheet1) },
+  { name: 'xl/worksheets/sheet2.xml', data: u8(Sheet2) },
+  { name: 'xl/sharedStrings.xml', data: u8(Shared) },
+]);
+
+it('reads sheet names, inline strings, numbers and shared strings', async () => {
+  const sheets = await xlsxSheets(XLSX);
+  expect(sheets.map((s) => s.name)).toEqual(['Prices', 'Empty']);
+  expect(sheets[0].rows).toEqual([['Item', 'Price'], ['Hammer & Co', '2.5'], ['Shared item']]);
+  expect(sheets[1].rows).toEqual([]);
+});
+
+it('renders non-empty sheets as Markdown and skips empty ones', async () => {
+  const md = sheetsToMarkdown(await xlsxSheets(XLSX));
+  expect(md).toContain('# Prices');
+  expect(md).toContain('| --- |');
+  expect(md).toContain('Hammer & Co');
+  expect(md).not.toContain('# Empty');
+});
