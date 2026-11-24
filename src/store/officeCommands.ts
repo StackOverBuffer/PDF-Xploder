@@ -77,6 +77,48 @@ export async function exportDocx(): Promise<void> {
   });
 }
 
+/** Design copy: every page as a full-bleed image, the text invisible but selectable on top. */
+export async function exportDocxDesign(): Promise<void> {
+  const s = S();
+  if (!s.pdf) return;
+  await s.run('Exporting…', async () => {
+    const [{ textLines }, { docxFromBlocks }, { layoutBlocks }, { pngFromRgba }, { renderToCanvas }] = await Promise.all([
+      import('../lib/textLines'),
+      import('../lib/office/docxWrite'),
+      import('../lib/office/layout'),
+      import('../lib/office/art'),
+      import('../lib/pdfjs'),
+    ]);
+    const name = baseName(s.fileName || 'document');
+    const lines = await textLines(s.pdf!, s.pageIds.map((_, i) => i), reportProgress);
+    const art: ArtPage[] = [];
+    const pageSizes: [number, number][] = [];
+    const n = s.pageIds.length;
+    for (const [i] of s.pageIds.entries()) {
+      reportProgress(i, n);
+      const page = await s.pdf!.getPage(i + 1);
+      const viewport = page.getViewport({ scale: 1 });
+      pageSizes.push([viewport.width, viewport.height]);
+      const scale = 150 / 72;
+      const canvas = await renderToCanvas(page, scale);
+      const image = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      const data = await pngFromRgba(new Uint8Array(image.data), canvas.width, canvas.height);
+      art.push({
+        page: i,
+        shapes: [],
+        images: [{ id: 0, rect: { x: 0, y: 0, w: viewport.width, h: viewport.height }, data, png: true, name: '' }],
+      });
+    }
+    // The text sits exactly over its own image, so it shows in white and stays selectable.
+    const hidden = lines.map((l) => ({ ...l, vanish: true }));
+    downloadBlob(
+      docxFromBlocks(layoutBlocks(hidden, [], { pageWidth: pageSizes[0]?.[0], pageHeight: pageSizes[0]?.[1], noProof: true }), { title: name, pageSizes, art }),
+      `${name}.docx`,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+  });
+}
+
 /** Tables of the document (ruling-line detection on rendered pages) as an .xlsx workbook. */
 export async function exportXlsx(): Promise<void> {
   const s = S();

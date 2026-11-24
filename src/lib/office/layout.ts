@@ -18,7 +18,7 @@ export interface Frame {
 export function layoutBlocks(
   lines: PositionedLine[],
   tables: { page: number; y: number; x: number; w: number; rows: string[][] }[] = [],
-  opts: { pageWidth?: number; pageHeight?: number } = {},
+  opts: { pageWidth?: number; pageHeight?: number; noProof?: boolean; vanish?: boolean } = {},
 ): Block[] {
   const ordered = [...lines].filter((l) => l.text.trim()).sort((a, b) => a.page - b.page || b.y - a.y);
   const sizes = new Map<number, number>();
@@ -65,6 +65,8 @@ export function layoutBlocks(
       ...(first.color ? { color: first.color } : {}),
       ...(first.bold ? { bold: true } : {}),
       ...(first.italic ? { italic: true } : {}),
+      ...(opts.noProof ? { noProof: true } : {}),
+      ...(opts.vanish ? { vanish: true } : {}),
       ...(opts.pageHeight !== undefined ? { page: g.page, frame: { x: g.x0, y: opts.pageHeight - first.y, w: (g.x1 - g.x0) * 1.15 + 4 } } : {}),
       ...(i > 0 && g.page > groups[i - 1].page ? { pageBreak: true } : {}),
     };

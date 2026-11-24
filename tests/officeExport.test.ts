@@ -82,6 +82,11 @@ it('carries each line width and font family from the text layer', async () => {
   expect(lines[0].family).toBe('sans-serif');
 });
 
+it('carries noProof from the layout options', () => {
+  const blocks = layoutBlocks([line('white overlay text')], [], { noProof: true });
+  expect(blocks[0]).toMatchObject({ noProof: true });
+});
+
 it('aligns lines by position and spaces paragraphs by their gaps', () => {
   const blocks = blocksFromLines(
     [
@@ -209,4 +214,21 @@ it('does not merge lines of clearly different sizes', () => {
   expect(blocks[0]).toMatchObject({ kind: 'para', text: 'PDF-XPLODER-BEISPIELDATEI', size: 9 });
   expect(blocks[1]).toMatchObject({ kind: 'heading', text: 'Ein Reparaturauftrag zum Ausprobieren', size: 28 });
   expect(blocks[2]).toMatchObject({ size: 11 });
+});
+
+it('passes noProof through to the runs', async () => {
+  const m = await readZip(docxFromBlocks([{ kind: 'para', text: 'white overlay', size: 11, color: '#ffffff', noProof: true }]));
+  const xml = new TextDecoder().decode(m.get('word/document.xml')!);
+  expect(xml).toContain('<w:noProof/>');
+  expect(xml).toContain('<w:color w:val="ffffff"/>');
+});
+
+it('hides the overlay text of a design copy (vanish) so the page image stays clean', async () => {
+  const m = await readZip(docxFromBlocks([{ kind: 'para', text: 'overlay', size: 11, vanish: true }]));
+  const xml = new TextDecoder().decode(m.get('word/document.xml')!);
+  expect(xml).toContain('<w:vanish/>');
+});
+it('carries vanish from the layout options', () => {
+  const blocks = layoutBlocks([line('overlay')], [], { vanish: true });
+  expect(blocks[0]).toMatchObject({ vanish: true });
 });

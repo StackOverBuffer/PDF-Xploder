@@ -76,7 +76,7 @@ const run = (b: Extract<Block, { kind: 'heading' | 'para' | 'list' }>, text: str
   const realFamily = b.family && !GENERIC.test(b.family) ? b.family : undefined;
   const rPr = b.size === undefined && !realFamily && !b.color && !b.bold && !b.italic ? ''
     : `<w:rPr>${realFamily ? `<w:rFonts w:ascii="${esc(realFamily)}" w:hAnsi="${esc(realFamily)}"/>` : ''}`
-      + `${b.color ? `<w:color w:val="${esc(b.color.replace(/^#/, ''))}"/>` : ''}${b.bold ? '<w:b/>' : ''}${b.italic ? '<w:i/>' : ''}`
+      + `${b.color ? `<w:color w:val="${esc(b.color.replace(/^#/, ''))}"/>` : ''}${b.bold ? '<w:b/>' : ''}${b.italic ? '<w:i/>' : ''}${b.noProof ? '<w:noProof/>' : ''}${b.vanish ? '<w:vanish/>' : ''}`
       + `${b.size === undefined ? '' : `<w:sz w:val="${Math.round(b.size * 2)}"/><w:szCs w:val="${Math.round(b.size * 2)}"/>`}</w:rPr>`;
   return `<w:r>${rPr}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
 };

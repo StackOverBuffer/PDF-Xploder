@@ -74,8 +74,18 @@ export function pathPointsOf(ops: Op[], ctm: M): PathSeg[] {
 }
 
 export function classifyPath(segs: PathSeg[]): 'rect' | 'line' | 'poly' {
+  const corners = segs.filter((s) => s.kind === 'M' || s.kind === 'L').map((s) => s.pts[0]).filter((p) => p && Number.isFinite(p.x));
+  const lines = segs.filter((s) => s.kind === 'L');
+  // One straight stroke: exactly one line-to (stray movetos happen, e.g. "m m l S").
+  if (lines.length === 1 && !segs.some((s) => s.kind === 'C' || s.kind === 'Z') && segs[segs.length - 1].kind === 'L') return 'line';
+  // A closed four-corner polygon with two x and two y values is a rectangle in disguise
+  // (most "rectangles" in real PDFs are drawn as polygons, not with the re operator).
+  if (segs.some((s) => s.kind === 'Z') && corners.length === 4) {
+    const xs = [...new Set(corners.map((p) => Math.round(p.x * 100) / 100))];
+    const ys = [...new Set(corners.map((p) => Math.round(p.y * 100) / 100))];
+    if (xs.length === 2 && ys.length === 2) return 'rect';
+  }
   if (segs.length === 1 && segs[0].kind === 'rect') return 'rect';
-  if (segs.length === 2 && segs[0].kind === 'M' && segs[1].kind === 'L') return 'line';
   return 'poly';
 }
 
@@ -117,17 +127,16 @@ import { readImage } from '../optimize';
 import { crc32 } from '../zip';
 import { isName } from '../content/syntax';
 
-/** RGB pixels to a PNG (zlib via the platform's CompressionStream, no dependency). */
-export async function pngFromRgb(rgb: Uint8Array, width: number, height: number): Promise<Uint8Array> {
-  const raw = new Uint8Array((width * 3 + 1) * height);
+/** RGBA pixels to a PNG (zlib via the platform's CompressionStream, no dependency). */
+export async function pngFromRgba(rgba: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+  const channels = 4;
+  const raw = new Uint8Array((width * channels + 1) * height);
   for (let y = 0; y < height; y++) {
-    raw[y * (width * 3 + 1)] = 0;
+    raw[y * (width * channels + 1)] = 0;
     for (let x = 0; x < width; x++) {
-      const s = (y * width + x) * 3;
-      const d = y * (width * 3 + 1) + 1 + x * 3;
-      raw[d] = rgb[s];
-      raw[d + 1] = rgb[s + 1];
-      raw[d + 2] = rgb[s + 2];
+      const s = (y * width + x) * 4;
+      const d = y * (width * channels + 1) + 1 + x * channels;
+      raw.set(rgba.subarray(s, s + channels), d);
     }
   }
   const chunk = (type: string, data: Uint8Array) => {
@@ -143,7 +152,7 @@ export async function pngFromRgb(rgb: Uint8Array, width: number, height: number)
   const v = new DataView(ihdr.buffer);
   v.setUint32(0, width);
   v.setUint32(4, height);
-  ihdr.set([8, 2, 0, 0, 0], 8);
+  ihdr.set([8, 6, 0, 0, 0], 8);
   const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'));
   const idat = new Uint8Array(await new Response(stream).arrayBuffer());
   const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', new Uint8Array())];
@@ -154,6 +163,18 @@ export async function pngFromRgb(rgb: Uint8Array, width: number, height: number)
     o += p.length;
   }
   return out;
+}
+
+/** RGB pixels as a PNG (three-channel wrapper). */
+export async function pngFromRgb(rgb: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    rgba[i * 4] = rgb[i * 3];
+    rgba[i * 4 + 1] = rgb[i * 3 + 1];
+    rgba[i * 4 + 2] = rgb[i * 3 + 2];
+    rgba[i * 4 + 3] = 255;
+  }
+  return pngFromRgba(rgba, width, height);
 }
 
 /** The non-text parts of one page: vector shapes and images, with placement and colour. */
@@ -178,6 +199,8 @@ export async function artFromPage(pc: PageContent, page: PDFPage): Promise<PageA
       if (!segs.length) continue;
       const kind = classifyPath(segs);
       const rect = info.bbox;
+      // Freeform shapes (curves and polygons) reconstruct badly in Word — out they stay.
+      if (kind === 'poly') continue;
       if (kind !== 'line' && rect.w * rect.h < 0.5) continue;
       const shape: ArtShape = {
         kind,
@@ -186,10 +209,6 @@ export async function artFromPage(pc: PageContent, page: PDFPage): Promise<PageA
         ...(info.stroke ? { stroke: info.stroke } : {}),
         ...(info.lineWidth ? { lineWidth: info.lineWidth } : {}),
       };
-      if (kind === 'poly') {
-        shape.vml = vmlPath(segs, rect);
-        shape.size = { w: rect.w, h: rect.h };
-      }
       shapes.push(shape);
     }
   }

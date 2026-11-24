@@ -26,6 +26,10 @@ export interface Presentation {
   italic?: boolean;
   /** The original page ended before this block. */
   pageBreak?: boolean;
+  /** Spell and grammar checking is off for this text (white overlay text). */
+  noProof?: boolean;
+  /** The text is present but hidden (the page image carries the visible design). */
+  vanish?: boolean;
   /** The block's position on its page (positioned export). */
   frame?: Frame;
   /** The page the block sits on (positioned export). */

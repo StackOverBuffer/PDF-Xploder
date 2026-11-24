@@ -33,6 +33,7 @@ import { forgetRecent, setSessionEnabled, useSession, type RecentFile } from '..
 // Word/Excel export loads with its Office libraries on first use (perf budget: no static import).
 const office = {
   exportDocx: () => import('../store/officeCommands').then((m) => m.exportDocx()),
+  exportDocxDesign: () => import('../store/officeCommands').then((m) => m.exportDocxDesign()),
   exportXlsx: () => import('../store/officeCommands').then((m) => m.exportXlsx()),
 };
 import { Menu, rectAnchor } from './Menu';
@@ -563,7 +564,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<FileText size={L} />} label="From Markdown" title="Create a PDF from a Markdown or text file" onClick={cmd.newFromTextFiles} />
         </Group>
         <Group label="Export">
-          <Btn icon={<FileText size={L} />} label="To Word (.docx)" title="Export the document as a Word file (headings, paragraphs, lists)" disabled={noDoc} onClick={office.exportDocx} />
+          <Btn icon={<FileText size={L} />} label="To Word (design copy)" title="Export the document exactly as it looks (page images with selectable text)" disabled={noDoc} onClick={office.exportDocxDesign} />
+          <Btn icon={<FileText size={L} />} label="To Word (editable)" title="Export the text as editable Word paragraphs (layout approximate)" disabled={noDoc} onClick={office.exportDocx} />
           <Btn icon={<FileSpreadsheet size={L} />} label="To Excel (.xlsx)" title="Save detected tables as an Excel workbook" disabled={noDoc} onClick={office.exportXlsx} />
         </Group>
         <Group label="Convert">

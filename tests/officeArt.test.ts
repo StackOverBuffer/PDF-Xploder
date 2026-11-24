@@ -44,3 +44,39 @@ it('decorates lines with color and weight from the content objects they sit in',
   expect(decorated[0]).toMatchObject({ color: '#1a3c6e', bold: true });
   expect(decorated[1]).toMatchObject({ color: '#555555', bold: false });
 });
+
+import { artFromPage } from '../src/lib/office/art';
+import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import * as content from '../src/lib/content/page';
+
+it('keeps reliable shapes only: rectangles and lines, no freeform curves', async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([300, 200]);
+  page.drawRectangle({ x: 20, y: 100, width: 200, height: 40, color: rgb(0.2, 0.4, 0.3) });
+  page.drawLine({ start: { x: 20, y: 60 }, end: { x: 200, y: 60 }, thickness: 1, color: rgb(0, 0, 0) });
+  page.drawSvgPath('M 20 20 L 100 60 C 140 80 180 30 220 50', { borderColor: rgb(0, 0, 0), borderWidth: 1 });
+  const pc = content.readPage(page);
+  const art = await artFromPage(pc, page);
+  expect(art.shapes.map((s) => s.kind)).toEqual(['rect', 'line']);
+});
+
+import { pngFromRgba } from '../src/lib/office/art';
+
+it('encodes rendered page pixels as a PNG (4-channel input)', async () => {
+  const w = 4;
+  const h = 2;
+  const rgba = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    rgba[i * 4] = (i * 37) % 256;
+    rgba[i * 4 + 1] = 80;
+    rgba[i * 4 + 2] = 160;
+    rgba[i * 4 + 3] = 255;
+  }
+  const png = await pngFromRgba(rgba, w, h);
+  expect(png.subarray(0, 8)).toEqual(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
+  // colour type 6 (RGBA), width/height in the IHDR
+  const view = new DataView(png.buffer, png.byteOffset);
+  expect(view.getUint32(16)).toBe(w);
+  expect(view.getUint32(20)).toBe(h);
+  expect(png[25]).toBe(6);
+});
