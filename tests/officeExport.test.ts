@@ -115,3 +115,68 @@ it('keeps real font families and skips generic ones', async () => {
   expect(xml).toContain('w:ascii="Calibri"');
   expect(xml).not.toContain('w:ascii="sans-serif"');
 });
+
+import { layoutBlocks } from '../src/lib/office/layout';
+
+it('groups nearby lines into positioned blocks', () => {
+  const blocks = layoutBlocks(
+    [
+      line('A headline', 20, 0, 700, 40, 300),
+      line('Body text one.', 11, 0, 640, 40, 480),
+      line('Body text two continues here.', 11, 0, 626, 40, 480),
+      line('Far below, new block.', 11, 0, 400, 40, 200),
+    ],
+    [],
+    { pageWidth: 595, pageHeight: 842 },
+  );
+  expect(blocks).toHaveLength(3);
+  // The paragraph is one block: both lines joined, framed at its top-left, wrapped to its width.
+  expect(blocks[1]).toMatchObject({
+    kind: 'para',
+    text: 'Body text one. Body text two continues here.',
+    size: 11,
+    frame: { x: 40, y: 842 - 640, w: 480 },
+  });
+  expect(blocks[0]).toMatchObject({ kind: 'heading', frame: { x: 40, y: 142, w: 300 } });
+  expect(blocks[2]).toMatchObject({ frame: { y: 442 } });
+});
+
+it('classifies list blocks and splices framed tables', () => {
+  const blocks = layoutBlocks(
+    [
+      line('- first item', 11, 0, 700, 60, 200),
+      line('1. step one', 11, 0, 686, 60, 200),
+    ],
+    [{ page: 0, y: 760, x: 40, w: 500, rows: [['a', '1']] }],
+    { pageWidth: 595, pageHeight: 842 },
+  );
+  // The table sits above both lines (y 760), so it comes first, framed.
+  expect(blocks[0]).toMatchObject({ kind: 'table', frame: { x: 40, y: 82, w: 500 } });
+  expect(blocks[1]).toMatchObject({ kind: 'list', marker: 'bullet', text: 'first item', frame: { y: 142 } });
+  expect(blocks[2]).toMatchObject({ kind: 'list', marker: 'number', text: 'step one' });
+});
+
+it('marks the first block of each page for a break', () => {
+  const blocks = layoutBlocks(
+    [line('one', 11, 0, 700, 20, 100), line('two', 11, 1, 700, 20, 100)],
+    [],
+    { pageWidth: 595, pageHeight: 842 },
+  );
+  expect(blocks[0].pageBreak).toBeUndefined();
+  expect(blocks[1].pageBreak).toBe(true);
+});
+
+it('writes positioned frames and floating tables that read back', async () => {
+  const framed: Block[] = [
+    { kind: 'para', text: 'Positioned.', size: 11, frame: { x: 40, y: 60, w: 300 } },
+    { kind: 'table', rows: [['a', '1']], frame: { x: 40, y: 200, w: 400 } },
+    { kind: 'heading', level: 1, text: 'Next page', size: 20, frame: { x: 40, y: 60, w: 300 }, pageBreak: true },
+  ];
+  const m = await readZip(docxFromBlocks(framed));
+  const xml = new TextDecoder().decode(m.get('word/document.xml')!);
+  expect(xml).toContain('<w:framePr');
+  expect(xml).toContain('w:tblpX="800"');
+  expect(xml).toContain('<w:br w:type="page"/>');
+  const read = docxBlocks(xml, numberingMarkers(new TextDecoder().decode(m.get('word/numbering.xml')!)));
+  expect(read).toEqual(framed);
+});

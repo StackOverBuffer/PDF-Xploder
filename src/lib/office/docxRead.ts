@@ -25,8 +25,16 @@ function paragraphBlock(src: string, numbering: Record<string, 'bullet' | 'numbe
   const pPr = pPrEnd >= 0 ? src.slice(0, pPrEnd) : '';
   const style = /<w:pStyle[^>]*w:val="([^"]*)"/.exec(pPr)?.[1] ?? '';
   const level = /^Heading([1-6])$/.exec(style)?.[1];
-  // Presentation the writer emitted: size, family, alignment, spacing and page breaks.
+  // Presentation the writer emitted: size, family, alignment, spacing, page breaks, frames.
+  const frame = pPr.includes('<w:framePr')
+    ? {
+        x: Number(/<w:framePr[^>]*w:x="(-?\d+)"/.exec(pPr)?.[1] ?? 0) / 20,
+        y: Number(/<w:framePr[^>]*w:y="(-?\d+)"/.exec(pPr)?.[1] ?? 0) / 20,
+        w: Number(/<w:framePr[^>]*w:w="(\d+)"/.exec(pPr)?.[1] ?? 0) / 20,
+      }
+    : undefined;
   const presentation = {
+    ...(frame ? { frame } : {}),
     ...(/<w:sz w:val="(\d+)"/.test(src) ? { size: Number(/<w:sz w:val="(\d+)"/.exec(src)![1]) / 2 } : {}),
     ...(/<w:rFonts[^>]*w:ascii="([^"]*)"/.test(src) ? { family: /<w:rFonts[^>]*w:ascii="([^"]*)"/.exec(src)![1] } : {}),
     ...(/<w:jc w:val="(center|right)"/.test(pPr) ? { align: /<w:jc w:val="(center|right)"/.exec(pPr)![1] as 'center' | 'right' } : {}),
@@ -70,6 +78,8 @@ export function docxBlocks(documentXml: string, numbering: Record<string, 'bulle
   const bodyEnd = documentXml.indexOf('</w:body>', bodyStart);
   const body = documentXml.slice(documentXml.indexOf('>', bodyStart) + 1, bodyEnd < 0 ? documentXml.length : bodyEnd);
   const blocks: Block[] = [];
+  // A flow page break (an empty paragraph with just a break) belongs to the next block.
+  let pendingBreak = false;
   for (let i = 0; i < body.length; ) {
     if (opens(body, i, 'w:tbl')) {
       const end = closer(body, i, 'w:tbl');
@@ -89,13 +99,33 @@ export function docxBlocks(documentXml: string, numbering: Record<string, 'bulle
         if (cells.length) rows.push(cells);
         r = table.indexOf('<w:tr', rEnd);
       }
-      if (rows.length) blocks.push({ kind: 'table', rows });
+      if (rows.length) {
+        // A floating table carries its position in tblpPr.
+        const tblPr = /<w:tblPr>[\s\S]*?<\/w:tblPr>/.exec(table)?.[0] ?? '';
+        const frame = tblPr.includes('<w:tblpPr')
+          ? {
+              x: Number(/w:tblpX="(-?\d+)"/.exec(tblPr)?.[1] ?? 0) / 20,
+              y: Number(/w:tblpY="(-?\d+)"/.exec(tblPr)?.[1] ?? 0) / 20,
+              w: Number(/<w:tblW[^>]*w:w="(\d+)"/.exec(tblPr)?.[1] ?? 0) / 20,
+            }
+          : undefined;
+        blocks.push({ kind: 'table', rows, ...(frame ? { frame } : {}), ...(pendingBreak ? { pageBreak: true } : {}) });
+      }
+      pendingBreak = false;
       i = end + '</w:tbl>'.length;
     } else if (opens(body, i, 'w:p')) {
       const end = body.indexOf('</w:p>', i);
       if (end < 0) break;
-      const b = paragraphBlock(body.slice(i, end), numbering);
-      if (b) blocks.push(b);
+      const span = body.slice(i, end);
+      // A bare page-break paragraph is flow plumbing for the framed blocks after it.
+      if (/<w:br w:type="page"/.test(span) && !paragraphText(span).trim()) {
+        pendingBreak = true;
+        i = end + '</w:p>'.length;
+        continue;
+      }
+      const b = paragraphBlock(span, numbering);
+      if (b) blocks.push(pendingBreak ? { ...b, pageBreak: true } : b);
+      pendingBreak = false;
       i = end + '</w:p>'.length;
     } else {
       const next = body.indexOf('<', i + 1);

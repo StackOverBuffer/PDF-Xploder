@@ -24,10 +24,15 @@ const run = (b: Extract<Block, { kind: 'heading' | 'para' | 'list' }>, text: str
 };
 
 function paragraph(b: Extract<Block, { kind: 'heading' | 'para' | 'list' }>): string {
-  // Schema order inside pPr: pStyle, pageBreakBefore, numPr, spacing, jc.
+  // Schema order inside pPr: pStyle, pageBreakBefore, framePr, numPr, spacing, jc.
   let pPr = '';
   if (b.kind === 'heading') pPr += `<w:pStyle w:val="Heading${Math.min(6, Math.max(1, Math.round(b.level)))}"/>`;
-  if (b.pageBreak) pPr += '<w:pageBreakBefore/>';
+  if (b.pageBreak && !b.frame) pPr += '<w:pageBreakBefore/>';
+  if (b.frame) {
+    // Page-anchored frame: the block sits where the page had it; Word wraps inside the width.
+    pPr += `<w:framePr w:wrap="none" w:vAnchor="page" w:hAnchor="page"`
+      + ` w:x="${Math.round(b.frame.x * 20)}" w:y="${Math.round(b.frame.y * 20)}" w:w="${Math.round(b.frame.w * 20)}"/>`;
+  }
   if (b.kind === 'list') pPr += `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${b.marker === 'number' ? 2 : 1}"/></w:numPr>`;
   if (b.after !== undefined) pPr += `<w:spacing w:before="0" w:after="${Math.max(0, Math.round(b.after * 20))}" w:line="240" w:lineRule="auto"/>`;
   if (b.align) pPr += `<w:jc w:val="${b.align}"/>`;
@@ -40,7 +45,12 @@ const BORDERS = '<w:tblBorders>'
 
 function table(b: Extract<Block, { kind: 'table' }>): string {
   const row = (cells: string[]) => `<w:tr>${cells.map((c) => `<w:tc><w:p>${run({ kind: 'para', text: c }, c)}</w:p></w:tc>`).join('')}</w:tr>`;
-  return `<w:tbl><w:tblPr>${BORDERS}</w:tblPr>${b.rows.map(row).join('')}</w:tbl>`;
+  // A framed table floats at its page position (like the text frames).
+  const tblPr = b.frame
+    ? `<w:tblpPr w:leftFromText="0" w:rightFromText="0" w:horzAnchor="page" w:vertAnchor="page"`
+      + ` w:tblpX="${Math.round(b.frame.x * 20)}" w:tblpY="${Math.round(b.frame.y * 20)}"/><w:tblW w:w="${Math.round(b.frame.w * 20)}" w:type="dxa"/>`
+    : '';
+  return `<w:tbl><w:tblPr>${tblPr}${BORDERS}</w:tblPr>${b.rows.map(row).join('')}</w:tbl>`;
 }
 
 const CONTENT_TYPES = `${XMLDECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
@@ -75,7 +85,14 @@ const NUMBERING = `${XMLDECL}<w:numbering ${W}>`
 
 /** A .docx package for the blocks; `pageSize` (points) keeps the original page size. */
 export function docxFromBlocks(blocks: Block[], o: { title?: string; pageSize?: [number, number] } = {}): Uint8Array {
-  const body = blocks.map((b) => (b.kind === 'table' ? table(b) : paragraph(b))).join('');
+  const body = blocks
+    .map((b) => {
+      // Framed blocks are out of the text flow: a page change needs a real flow break,
+      // so the following frames anchor to the new page.
+      const pageBreak = b.pageBreak && b.frame ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '';
+      return `${pageBreak}${b.kind === 'table' ? table(b) : paragraph(b)}`;
+    })
+    .join('');
   const sect = o.pageSize
     ? `<w:sectPr><w:pgSz w:w="${Math.round(o.pageSize[0] * 20)}" w:h="${Math.round(o.pageSize[1] * 20)}"/>`
       + '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>'

@@ -4,6 +4,13 @@
  * markdownToPdf — which brings headings-as-bookmarks, lists and tables along for free.
  */
 
+/** Page-anchored rectangle in points: distance from the page's top-left corner. */
+export interface Frame {
+  x: number;
+  y: number;
+  w: number;
+}
+
 /** Presentation the readers and writers both understand (everything optional). */
 export interface Presentation {
   /** Font size in points. */
@@ -15,9 +22,11 @@ export interface Presentation {
   family?: string;
   /** The original page ended before this block. */
   pageBreak?: boolean;
+  /** The block's position on its page (positioned export). */
+  frame?: Frame;
 }
 
-export type Block = ({ kind: 'heading'; level: number; text: string } | { kind: 'para'; text: string } | { kind: 'list'; marker: 'bullet' | 'number'; text: string }) & Presentation | { kind: 'table'; rows: string[][] };
+export type Block = ({ kind: 'heading'; level: number; text: string } | { kind: 'para'; text: string } | { kind: 'list'; marker: 'bullet' | 'number'; text: string } | { kind: 'table'; rows: string[][] }) & Presentation;
 
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 

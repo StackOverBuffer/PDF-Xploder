@@ -47,3 +47,11 @@ it('round-trips sheets through our own writer and reader', async () => {
   expect(read.map((s) => s.name)).toEqual(['Prices', 'A very long sheet name that exc']);
   expect(read[0].rows).toEqual(sheets[0].rows);
 });
+
+it('reports where each table sits on the page', () => {
+  const t: Table = { box: { x0: 0, y0: 20, x1: 100, y1: 40 }, rows: [0, 20, 40], cols: [10, 60, 110], cells: [] };
+  const hit = fillTables([{ x: 15, y: 285, text: 'left' }], [t], 2, 300);
+  expect(hit[0].x).toBe(5);
+  expect(hit[0].w).toBe(50);
+  expect(hit[0].y).toBe(290);
+});

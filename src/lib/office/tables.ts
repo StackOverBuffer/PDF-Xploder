@@ -8,6 +8,9 @@ import type { Table } from '../ocr/types';
 export interface TableHit {
   /** Top edge of the table in user space, for splicing into exported blocks. */
   y: number;
+  /** Left edge and width in user space (for positioning the exported table). */
+  x: number;
+  w: number;
   rows: string[][];
 }
 
@@ -18,11 +21,17 @@ export function fillTables(
   scale: number,
   pageHeight: number,
 ): TableHit[] {
-  const hits: { y: number; rows: string[][]; used: boolean }[] = [];
+  const hits: { y: number; x: number; w: number; rows: string[][]; used: boolean }[] = [];
   for (const t of tables) {
     const grid: string[][] = [];
     for (let r = 0; r + 1 < t.rows.length; r++) grid.push(new Array(Math.max(0, t.cols.length - 1)).fill(''));
-    hits.push({ y: pageHeight - t.box.y0 / scale, rows: grid, used: false });
+    hits.push({
+      y: pageHeight - t.box.y0 / scale,
+      x: t.cols[0] / scale,
+      w: (t.cols[t.cols.length - 1] - t.cols[0]) / scale,
+      rows: grid,
+      used: false,
+    });
   }
   for (const line of lines) {
     const imgX = line.x * scale;
@@ -40,6 +49,6 @@ export function fillTables(
   }
   return hits
     .filter((h) => h.used)
-    .map(({ y, rows }) => ({ y, rows }))
+    .map(({ y, x, w, rows }) => ({ y, x, w, rows }))
     .sort((a, b) => b.y - a.y);
 }

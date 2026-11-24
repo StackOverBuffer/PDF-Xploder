@@ -10,11 +10,12 @@ import { tf } from '../lib/i18n';
 import type { Sheet } from '../lib/office/xlsxRead';
 import type { PDFDocumentProxy } from '../lib/pdfjs';
 import type { PositionedLine } from '../lib/textLines';
+import type { TableHit } from '../lib/office/tables';
 
 const S = useStore.getState;
 
 /** Ruling-line tables of one page, filled with that page's text lines (geometry at 150 dpi). */
-async function tablesOfPage(pdf: PDFDocumentProxy, pageIndex: number, lines: PositionedLine[]): Promise<{ y: number; rows: string[][] }[]> {
+async function tablesOfPage(pdf: PDFDocumentProxy, pageIndex: number, lines: PositionedLine[]): Promise<TableHit[]> {
   const [{ fillTables }, ocrRaster, ocrTables, { renderToCanvas }] = await Promise.all([
     import('../lib/office/tables'),
     import('../lib/ocr/raster'),
@@ -44,10 +45,10 @@ export async function exportDocx(): Promise<void> {
       import('../lib/textLines'),
       import('../lib/office/docxWrite'),
     ]);
-    const { blocksFromLines } = await import('../lib/office/lines');
+    const { layoutBlocks } = await import('../lib/office/layout');
     const name = baseName(s.fileName || 'document');
     const lines = await textLines(s.pdf!, s.pageIds.map((_, i) => i), reportProgress);
-    const tables: { page: number; y: number; rows: string[][] }[] = [];
+    const tables: { page: number; y: number; x: number; w: number; rows: string[][] }[] = [];
     let pageSize: [number, number] | undefined;
     const n = s.pageIds.length;
     for (const [i] of s.pageIds.entries()) {
@@ -55,10 +56,10 @@ export async function exportDocx(): Promise<void> {
       const page = await s.pdf!.getPage(i + 1);
       const viewport = page.getViewport({ scale: 1 });
       pageSize ??= [viewport.width, viewport.height];
-      for (const hit of await tablesOfPage(s.pdf!, i, lines)) tables.push({ page: i, y: hit.y, rows: hit.rows });
+      for (const hit of await tablesOfPage(s.pdf!, i, lines)) tables.push({ page: i, y: hit.y, x: hit.x, w: hit.w, rows: hit.rows });
     }
     downloadBlob(
-      docxFromBlocks(blocksFromLines(lines, tables, { pageWidth: pageSize?.[0] }), { title: name, pageSize }),
+      docxFromBlocks(layoutBlocks(lines, tables, { pageWidth: pageSize?.[0], pageHeight: pageSize?.[1] }), { title: name, pageSize }),
       `${name}.docx`,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     );
