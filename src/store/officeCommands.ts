@@ -11,6 +11,7 @@ import type { Sheet } from '../lib/office/xlsxRead';
 import type { PDFDocumentProxy } from '../lib/pdfjs';
 import type { PositionedLine } from '../lib/textLines';
 import type { TableHit } from '../lib/office/tables';
+import type { ArtPage } from '../lib/office/docxWrite';
 
 const S = useStore.getState;
 
@@ -46,20 +47,30 @@ export async function exportDocx(): Promise<void> {
       import('../lib/office/docxWrite'),
     ]);
     const { layoutBlocks } = await import('../lib/office/layout');
+    const content = await import('../lib/content/page');
+    const { decorateLines, artFromPage } = await import('../lib/office/art');
     const name = baseName(s.fileName || 'document');
     const lines = await textLines(s.pdf!, s.pageIds.map((_, i) => i), reportProgress);
+    // The content parser (Edit Objects' model) supplies colours, weights and the artwork.
+    const editDoc = await content.loadForEditing(s.bytes!);
     const pageSizes: [number, number][] = [];
+    const art: ArtPage[] = [];
+    const perPage: typeof lines[] = [];
     const n = s.pageIds.length;
     for (const [i] of s.pageIds.entries()) {
       reportProgress(i, n);
       const page = await s.pdf!.getPage(i + 1);
       const viewport = page.getViewport({ scale: 1 });
       pageSizes.push([viewport.width, viewport.height]);
+      const editPage = editDoc.getPages()[i];
+      const pc = content.readPage(editPage);
+      const infos = content.describeObjects(pc);
+      perPage.push(decorateLines(lines.filter((l) => l.page === i), infos));
+      const { shapes, images } = await artFromPage(pc, editPage);
+      art.push({ page: i, shapes, images: images.map((img) => ({ ...img, name: '' })) });
     }
     downloadBlob(
-      // Tables stay out of the Word file until the detection is trustworthy (the Excel
-      // export has them); the positions come from layoutBlocks over every page.
-      docxFromBlocks(layoutBlocks(lines, [], { pageWidth: pageSizes[0]?.[0], pageHeight: pageSizes[0]?.[1] }), { title: name, pageSizes }),
+      docxFromBlocks(layoutBlocks(perPage.flat(), [], { pageWidth: pageSizes[0]?.[0], pageHeight: pageSizes[0]?.[1] }), { title: name, pageSizes, art }),
       `${name}.docx`,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     );

@@ -20,6 +20,10 @@ export interface Presentation {
   align?: 'center' | 'right';
   /** Font family without its subset prefix, when the text layer names one. */
   family?: string;
+  /** Text colour as #rrggbb, from the content stream. */
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
   /** The original page ended before this block. */
   pageBreak?: boolean;
   /** The block's position on its page (positioned export). */

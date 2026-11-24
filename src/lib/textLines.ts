@@ -6,7 +6,7 @@
 import type { PDFDocumentProxy } from './pdfjs';
 import type { TextLine } from './bookmarkTools';
 
-export type PositionedLine = TextLine & { x: number; w: number; family?: string };
+export type PositionedLine = TextLine & { x: number; w: number; family?: string; color?: string; bold?: boolean; italic?: boolean };
 
 /** Text lines of `pages` (0-based) with font size, position and width, from the renderer. */
 export async function textLines(pdf: PDFDocumentProxy, pages: number[], onProgress?: (done: number, total: number) => void): Promise<PositionedLine[]> {

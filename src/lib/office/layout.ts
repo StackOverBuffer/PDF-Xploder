@@ -62,7 +62,10 @@ export function layoutBlocks(
     const common = {
       size: first.size,
       ...(first.family ? { family: first.family } : {}),
-      ...(opts.pageHeight !== undefined ? { page: g.page, frame: { x: g.x0, y: opts.pageHeight - first.y, w: g.x1 - g.x0 } } : {}),
+      ...(first.color ? { color: first.color } : {}),
+      ...(first.bold ? { bold: true } : {}),
+      ...(first.italic ? { italic: true } : {}),
+      ...(opts.pageHeight !== undefined ? { page: g.page, frame: { x: g.x0, y: opts.pageHeight - first.y, w: (g.x1 - g.x0) * 1.15 + 4 } } : {}),
       ...(i > 0 && g.page > groups[i - 1].page ? { pageBreak: true } : {}),
     };
     const level = headingSizes.indexOf(Math.round(first.size));

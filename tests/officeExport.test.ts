@@ -135,9 +135,9 @@ it('groups nearby lines into positioned blocks', () => {
     kind: 'para',
     text: 'Body text one. Body text two continues here.',
     size: 11,
-    frame: { x: 40, y: 842 - 640, w: 480 },
+    frame: { x: 40, y: 842 - 640, w: Math.round((480 * 1.15 + 4) * 100) / 100 },
   });
-  expect(blocks[0]).toMatchObject({ kind: 'heading', frame: { x: 40, y: 142, w: 300 } });
+  expect(blocks[0]).toMatchObject({ kind: 'heading', frame: { x: 40, y: 142, w: Math.round((300 * 1.15 + 4) * 100) / 100 } });
   expect(blocks[2]).toMatchObject({ frame: { y: 442 } });
 });
 
