@@ -9,13 +9,51 @@ import { readZip } from './zipRead';
 
 /** Text of a paragraph: its runs' w:t contents, with tabs and breaks as spaces. */
 function paragraphText(src: string): string {
-  return decode(
+  return collapseLetterSpacing(decode(
     src
       .replace(/<w:tab[^>]*\/>/g, ' ')
       .replace(/<w:br[^>]*\/>/g, ' ')
       .replace(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g, '$1')
       .replace(/<[^>]*>/g, ''),
-  );
+  ));
+}
+
+/** Documents converted from PDFs often store per-glyph runs with real spaces between
+ * them ("1 8 / 0 9 / 2 3"): a run of three or more single-character tokens re-joins.
+ * Short runs stay as they are — normal text like "a b c" is left alone. */
+function collapseLetterSpacing(text: string): string {
+  const single = (t: string) => [...t].length === 1;
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = () => {
+    if (run.length >= 3) {
+      const joined = run.join('');
+      const prev = out[out.length - 1];
+      if (prev && /[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(joined)) out[out.length - 1] = prev + joined;
+      else out.push(joined);
+    } else {
+      out.push(...run);
+    }
+    run = [];
+  };
+  const push = (token: string) => {
+    // Hyphenated and slashed codes survive letter-spacing too: "WU1 5 4 5 -GDG".
+    const prev = out[out.length - 1];
+    if (prev && /[A-Za-z0-9]$/.test(prev) && /^[-/][A-Za-z0-9]/.test(token)) out[out.length - 1] = prev + token;
+    else out.push(token);
+  };
+  for (const token of text.split(' ')) {
+    if (!token) continue;
+    // A run starts on an alphanumeric glyph (a ':' or '-' on its own is a separator);
+    // once a run is open, any single character continues it ('18/09/23' keeps its slashes).
+    if (single(token) && (run.length > 0 || /[A-Za-z0-9]/.test(token))) run.push(token);
+    else {
+      flush();
+      push(token);
+    }
+  }
+  flush();
+  return out.join(' ');
 }
 
 function paragraphBlock(src: string, numbering: Record<string, 'bullet' | 'number'>): Block | null {

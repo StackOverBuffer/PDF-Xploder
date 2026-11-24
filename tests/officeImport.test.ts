@@ -162,3 +162,17 @@ it('names word and sheet files', () => {
   expect(textKind({ name: 'notes.txt', type: 'text/plain' })).toBe('text');
   expect(textKind({ name: 'scan.pdf', type: 'application/pdf' })).toBeNull();
 });
+
+it('collapses letter-spaced text from converted documents', () => {
+  const xml = `<w:document xmlns:w="u"><w:body>`
+    + P(null, 'WU1 5 4 5 -GDG')
+    + P(null, 'Revision Date : 1 8 / 0 9 / 2 3 done')
+    + P(null, 'Emergency telephone : 0 2 0 8 8 8 4 0 0 9 9 (8.00– 17.00 Monday to Friday)')
+    + P(null, 'Normal text with real words stays untouched.')
+    + `</w:body></w:document>`;
+  const texts = docxBlocks(xml).map((b) => (b as { text: string }).text);
+  expect(texts[0]).toBe('WU1545-GDG');
+  expect(texts[1]).toBe('Revision Date : 18/09/23 done');
+  expect(texts[2]).toContain('02088840099 (8.00– 17.00');
+  expect(texts[3]).toBe('Normal text with real words stays untouched.');
+});
