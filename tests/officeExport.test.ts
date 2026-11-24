@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { resolve } from 'node:path';
 import { docxBlocks, numberingMarkers } from '../src/lib/office/docxRead';
 import { docxFromBlocks } from '../src/lib/office/docxWrite';
 import { readZip } from '../src/lib/office/zipRead';
@@ -7,9 +8,9 @@ import type { Block } from '../src/lib/office/blocks';
 const decoder = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
 const blocks: Block[] = [
-  { kind: 'heading', level: 1, text: 'Report' },
-  { kind: 'para', text: 'Tom & Jerry <fine>' },
-  { kind: 'list', marker: 'bullet', text: 'point' },
+  { kind: 'heading', level: 1, text: 'Report', size: 20, after: 6 },
+  { kind: 'para', text: 'Tom & Jerry <fine>', size: 11.5, family: 'Calibri', align: 'right', after: 0 },
+  { kind: 'list', marker: 'bullet', text: 'point', pageBreak: true },
   { kind: 'list', marker: 'number', text: 'step' },
   { kind: 'table', rows: [['a', '1'], ['b', '2']] },
 ];
@@ -22,7 +23,9 @@ it('round-trips blocks through our own writer and reader', async () => {
 });
 
 it('writes a complete minimal package', async () => {
-  const m = await readZip(docxFromBlocks([{ kind: 'para', text: 'x' }]));
+  const m = await readZip(docxFromBlocks([{ kind: 'para', text: 'x' }], { pageSize: [595.28, 841.89] }));
+  const xml = new TextDecoder().decode(m.get('word/document.xml')!);
+  expect(xml).toContain('<w:pgSz w:w="11906" w:h="16838"/>');
   expect(m.has('[Content_Types].xml')).toBe(true);
   expect(m.has('word/styles.xml')).toBe(true);
   expect(m.has('word/numbering.xml')).toBe(true);
@@ -31,7 +34,7 @@ it('writes a complete minimal package', async () => {
 
 import { blocksFromLines } from '../src/lib/office/lines';
 
-const line = (text: string, size = 11, page = 0, y = 700, x = 20) => ({ text, size, page, y, x });
+const line = (text: string, size = 11, page = 0, y = 700, x = 20, w = 0) => ({ text, size, page, y, x, w });
 
 it('assigns heading levels by body size ratio and marks lists', () => {
   const blocks = blocksFromLines([
@@ -41,11 +44,11 @@ it('assigns heading levels by body size ratio and marks lists', () => {
     line('1. first step'),
     line('Another normal line.', 11, 0, 640),
   ]);
-  expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: 'Quarterly report' });
-  expect(blocks[1]).toEqual({ kind: 'para', text: 'Normal text follows here.' });
-  expect(blocks[2]).toEqual({ kind: 'list', marker: 'bullet', text: 'first bullet' });
-  expect(blocks[3]).toEqual({ kind: 'list', marker: 'number', text: 'first step' });
-  expect(blocks[4]).toEqual({ kind: 'para', text: 'Another normal line.' });
+  expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: 'Quarterly report', size: 20, after: 0 });
+  expect(blocks[1]).toEqual({ kind: 'para', text: 'Normal text follows here.', size: 11, after: 0 });
+  expect(blocks[2]).toEqual({ kind: 'list', marker: 'bullet', text: 'first bullet', size: 11, after: 0 });
+  expect(blocks[3]).toEqual({ kind: 'list', marker: 'number', text: 'first step', size: 11, after: 49 });
+  expect(blocks[4]).toEqual({ kind: 'para', text: 'Another normal line.', size: 11 });
 });
 
 it('splices tables in before the lines that follow them', () => {
@@ -58,4 +61,57 @@ it('splices tables in before the lines that follow them', () => {
 
 it('returns nothing for empty input', () => {
   expect(blocksFromLines([])).toEqual([]);
+});
+
+import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { textLines } from '../src/lib/textLines';
+
+it('carries each line width and font family from the text layer', async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([300, 200]);
+  const text = 'Hello world';
+  page.drawText(text, { x: 20, y: 180, size: 12, font });
+  const bytes = await doc.save();
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf = await pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: `${resolve('node_modules/pdfjs-dist/standard_fonts')}/` }).promise;
+  const lines = await textLines(pdf, [0]);
+  expect(lines).toHaveLength(1);
+  expect(lines[0].w).toBeCloseTo(font.widthOfTextAtSize(text, 12), 0);
+  // pdf.js maps standard fonts to generic CSS families; embedded fonts keep their real names.
+  expect(lines[0].family).toBe('sans-serif');
+});
+
+it('aligns lines by position and spaces paragraphs by their gaps', () => {
+  const blocks = blocksFromLines(
+    [
+      line('Centered headline', 18, 0, 700, 150, 300),
+      line('Right at the edge', 11, 0, 660, 380, 200),
+      line('Body line one.', 11, 0, 620, 20, 400),
+      line('Body line two.', 11, 0, 500, 20, 400),
+      line('Page two starts', 11, 1, 700, 20, 400),
+    ],
+    [],
+    { pageWidth: 600 },
+  );
+  expect(blocks[0]).toMatchObject({ align: 'center', size: 18, after: 22 });
+  expect(blocks[1]).toMatchObject({ align: 'right', after: 29 });
+  expect(blocks[2]).toMatchObject({ after: 109 });
+  expect(blocks[3]).toMatchObject({ after: 0 });
+  expect(blocks[4]).toMatchObject({ pageBreak: true });
+});
+
+it('leaves alignment and spacing out without a page width', () => {
+  const blocks = blocksFromLines([line('Only line', 11, 0, 700, 20, 500)]);
+  expect(blocks[0]).toEqual({ kind: 'para', text: 'Only line', size: 11 });
+});
+
+it('keeps real font families and skips generic ones', async () => {
+  const m = await readZip(docxFromBlocks([
+    { kind: 'para', text: 'x', family: 'Calibri', size: 11 },
+    { kind: 'para', text: 'y', family: 'sans-serif' },
+  ]));
+  const xml = new TextDecoder().decode(m.get('word/document.xml')!);
+  expect(xml).toContain('w:ascii="Calibri"');
+  expect(xml).not.toContain('w:ascii="sans-serif"');
 });

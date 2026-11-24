@@ -3,7 +3,7 @@
  * paragraphs and tables. A best-effort single-pass string walker — no XML parser
  * dependency — good enough for the tags Word and LibreOffice actually write.
  */
-import { blocksToMarkdown, type Block } from './blocks';
+import { blocksToMarkdown, type Block, type Presentation } from './blocks';
 import { closerOf as closer, decodeEntities as decode, opensAt as opens } from './xml';
 import { readZip } from './zipRead';
 
@@ -25,14 +25,22 @@ function paragraphBlock(src: string, numbering: Record<string, 'bullet' | 'numbe
   const pPr = pPrEnd >= 0 ? src.slice(0, pPrEnd) : '';
   const style = /<w:pStyle[^>]*w:val="([^"]*)"/.exec(pPr)?.[1] ?? '';
   const level = /^Heading([1-6])$/.exec(style)?.[1];
-  if (level) return { kind: 'heading', level: Number(level), text };
+  // Presentation the writer emitted: size, family, alignment, spacing and page breaks.
+  const presentation = {
+    ...(/<w:sz w:val="(\d+)"/.test(src) ? { size: Number(/<w:sz w:val="(\d+)"/.exec(src)![1]) / 2 } : {}),
+    ...(/<w:rFonts[^>]*w:ascii="([^"]*)"/.test(src) ? { family: /<w:rFonts[^>]*w:ascii="([^"]*)"/.exec(src)![1] } : {}),
+    ...(/<w:jc w:val="(center|right)"/.test(pPr) ? { align: /<w:jc w:val="(center|right)"/.exec(pPr)![1] as 'center' | 'right' } : {}),
+    ...(/<w:spacing[^>]*w:after="(\d+)"/.test(pPr) ? { after: Number(/<w:spacing[^>]*w:after="(\d+)"/.exec(pPr)![1]) / 20 } : {}),
+    ...(pPr.includes('<w:pageBreakBefore/>') ? { pageBreak: true } : {}),
+  } as Presentation;
+  if (level) return { kind: 'heading', level: Number(level), text, ...presentation };
   if (pPr.includes('<w:numPr')) {
     // Numbering lives in numbering.xml; a numFmt inline in the paragraph is the fallback.
     const numId = /<w:numId[^>]*w:val="(\d+)"/.exec(pPr)?.[1] ?? '';
     const marker = numbering[numId] ?? (/w:numFmt[^>]*w:val="decimal"/.test(pPr) ? 'number' : 'bullet');
-    return { kind: 'list', marker, text };
+    return { kind: 'list', marker, text, ...presentation };
   }
-  return { kind: 'para', text };
+  return { kind: 'para', text, ...presentation };
 }
 
 /** numId → list marker, from a numbering.xml (the abstract numbering's first level). */

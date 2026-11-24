@@ -12,18 +12,26 @@ const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const run = (text: string) => `<w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+const run = (b: Extract<Block, { kind: 'heading' | 'para' | 'list' }>, text: string) => {
+  // Real font sizes keep the page's hierarchy; the family only when it is a real name
+  // (pdf.js reports standard fonts as generic CSS families, which Word needs not hear).
+  const GENERIC = /^(sans-serif|serif|monospace|cursive|fantasy|system-ui)$/i;
+  const realFamily = b.family && !GENERIC.test(b.family) ? b.family : undefined;
+  const rPr = b.size === undefined && !realFamily ? ''
+    : `<w:rPr>${realFamily ? `<w:rFonts w:ascii="${esc(realFamily)}" w:hAnsi="${esc(realFamily)}"/>` : ''}`
+      + `${b.size === undefined ? '' : `<w:sz w:val="${Math.round(b.size * 2)}"/><w:szCs w:val="${Math.round(b.size * 2)}"/>`}</w:rPr>`;
+  return `<w:r>${rPr}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+};
 
 function paragraph(b: Extract<Block, { kind: 'heading' | 'para' | 'list' }>): string {
-  if (b.kind === 'heading') {
-    const level = Math.min(6, Math.max(1, Math.round(b.level)));
-    return `<w:p><w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>${run(b.text)}</w:p>`;
-  }
-  if (b.kind === 'list') {
-    const numId = b.marker === 'number' ? 2 : 1;
-    return `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr></w:pPr>${run(b.text)}</w:p>`;
-  }
-  return `<w:p>${run(b.text)}</w:p>`;
+  // Schema order inside pPr: pStyle, pageBreakBefore, numPr, spacing, jc.
+  let pPr = '';
+  if (b.kind === 'heading') pPr += `<w:pStyle w:val="Heading${Math.min(6, Math.max(1, Math.round(b.level)))}"/>`;
+  if (b.pageBreak) pPr += '<w:pageBreakBefore/>';
+  if (b.kind === 'list') pPr += `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${b.marker === 'number' ? 2 : 1}"/></w:numPr>`;
+  if (b.after !== undefined) pPr += `<w:spacing w:before="0" w:after="${Math.max(0, Math.round(b.after * 20))}" w:line="240" w:lineRule="auto"/>`;
+  if (b.align) pPr += `<w:jc w:val="${b.align}"/>`;
+  return `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${run(b, b.text)}</w:p>`;
 }
 
 const BORDERS = '<w:tblBorders>'
@@ -31,7 +39,7 @@ const BORDERS = '<w:tblBorders>'
   + '</w:tblBorders>';
 
 function table(b: Extract<Block, { kind: 'table' }>): string {
-  const row = (cells: string[]) => `<w:tr>${cells.map((c) => `<w:tc><w:p>${run(c)}</w:p></w:tc>`).join('')}</w:tr>`;
+  const row = (cells: string[]) => `<w:tr>${cells.map((c) => `<w:tc><w:p>${run({ kind: 'para', text: c }, c)}</w:p></w:tc>`).join('')}</w:tr>`;
   return `<w:tbl><w:tblPr>${BORDERS}</w:tblPr>${b.rows.map(row).join('')}</w:tbl>`;
 }
 
@@ -65,9 +73,13 @@ const NUMBERING = `${XMLDECL}<w:numbering ${W}>`
   + '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
   + '</w:numbering>';
 
-/** A .docx package for the blocks. */
-export function docxFromBlocks(blocks: Block[], o: { title?: string } = {}): Uint8Array {
+/** A .docx package for the blocks; `pageSize` (points) keeps the original page size. */
+export function docxFromBlocks(blocks: Block[], o: { title?: string; pageSize?: [number, number] } = {}): Uint8Array {
   const body = blocks.map((b) => (b.kind === 'table' ? table(b) : paragraph(b))).join('');
+  const sect = o.pageSize
+    ? `<w:sectPr><w:pgSz w:w="${Math.round(o.pageSize[0] * 20)}" w:h="${Math.round(o.pageSize[1] * 20)}"/>`
+      + '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>'
+    : '<w:sectPr/>';
   const core = o.title
     ? `${XMLDECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(o.title)}</dc:title></cp:coreProperties>`
     : '';
@@ -75,7 +87,7 @@ export function docxFromBlocks(blocks: Block[], o: { title?: string } = {}): Uin
     { name: '[Content_Types].xml', data: new TextEncoder().encode(core ? `${CONTENT_TYPES.slice(0, -8)}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` : CONTENT_TYPES) },
     { name: '_rels/.rels', data: new TextEncoder().encode(ROOT_RELS) },
     { name: 'word/_rels/document.xml.rels', data: new TextEncoder().encode(DOCUMENT_RELS) },
-    { name: 'word/document.xml', data: new TextEncoder().encode(`${XMLDECL}<w:document ${W}><w:body>${body}<w:sectPr/></w:body></w:document>`) },
+    { name: 'word/document.xml', data: new TextEncoder().encode(`${XMLDECL}<w:document ${W}><w:body>${body}${sect}</w:body></w:document>`) },
     { name: 'word/styles.xml', data: new TextEncoder().encode(STYLES) },
     { name: 'word/numbering.xml', data: new TextEncoder().encode(NUMBERING) },
     ...(core ? [{ name: 'docProps/core.xml', data: new TextEncoder().encode(core) }] : []),

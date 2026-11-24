@@ -4,11 +4,20 @@
  * markdownToPdf — which brings headings-as-bookmarks, lists and tables along for free.
  */
 
-export type Block =
-  | { kind: 'heading'; level: number; text: string }
-  | { kind: 'para'; text: string }
-  | { kind: 'list'; marker: 'bullet' | 'number'; text: string }
-  | { kind: 'table'; rows: string[][] };
+/** Presentation the readers and writers both understand (everything optional). */
+export interface Presentation {
+  /** Font size in points. */
+  size?: number;
+  /** Space after the block, in points (the original's vertical rhythm). */
+  after?: number;
+  align?: 'center' | 'right';
+  /** Font family without its subset prefix, when the text layer names one. */
+  family?: string;
+  /** The original page ended before this block. */
+  pageBreak?: boolean;
+}
+
+export type Block = ({ kind: 'heading'; level: number; text: string } | { kind: 'para'; text: string } | { kind: 'list'; marker: 'bullet' | 'number'; text: string }) & Presentation | { kind: 'table'; rows: string[][] };
 
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
