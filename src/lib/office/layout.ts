@@ -59,7 +59,7 @@ export function layoutBlocks(
     const common = {
       size: first.size,
       ...(first.family ? { family: first.family } : {}),
-      ...(opts.pageHeight !== undefined ? { frame: { x: g.x0, y: opts.pageHeight - first.y, w: g.x1 - g.x0 } } : {}),
+      ...(opts.pageHeight !== undefined ? { page: g.page, frame: { x: g.x0, y: opts.pageHeight - first.y, w: g.x1 - g.x0 } } : {}),
       ...(i > 0 && g.page > groups[i - 1].page ? { pageBreak: true } : {}),
     };
     const level = headingSizes.indexOf(Math.round(first.size));

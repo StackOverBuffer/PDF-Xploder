@@ -48,18 +48,18 @@ export async function exportDocx(): Promise<void> {
     const { layoutBlocks } = await import('../lib/office/layout');
     const name = baseName(s.fileName || 'document');
     const lines = await textLines(s.pdf!, s.pageIds.map((_, i) => i), reportProgress);
-    const tables: { page: number; y: number; x: number; w: number; rows: string[][] }[] = [];
-    let pageSize: [number, number] | undefined;
+    const pageSizes: [number, number][] = [];
     const n = s.pageIds.length;
     for (const [i] of s.pageIds.entries()) {
       reportProgress(i, n);
       const page = await s.pdf!.getPage(i + 1);
       const viewport = page.getViewport({ scale: 1 });
-      pageSize ??= [viewport.width, viewport.height];
-      for (const hit of await tablesOfPage(s.pdf!, i, lines)) tables.push({ page: i, y: hit.y, x: hit.x, w: hit.w, rows: hit.rows });
+      pageSizes.push([viewport.width, viewport.height]);
     }
     downloadBlob(
-      docxFromBlocks(layoutBlocks(lines, tables, { pageWidth: pageSize?.[0], pageHeight: pageSize?.[1] }), { title: name, pageSize }),
+      // Tables stay out of the Word file until the detection is trustworthy (the Excel
+      // export has them); the positions come from layoutBlocks over every page.
+      docxFromBlocks(layoutBlocks(lines, [], { pageWidth: pageSizes[0]?.[0], pageHeight: pageSizes[0]?.[1] }), { title: name, pageSizes }),
       `${name}.docx`,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     );

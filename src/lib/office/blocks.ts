@@ -24,6 +24,8 @@ export interface Presentation {
   pageBreak?: boolean;
   /** The block's position on its page (positioned export). */
   frame?: Frame;
+  /** The page the block sits on (positioned export). */
+  page?: number;
 }
 
 export type Block = ({ kind: 'heading'; level: number; text: string } | { kind: 'para'; text: string } | { kind: 'list'; marker: 'bullet' | 'number'; text: string } | { kind: 'table'; rows: string[][] }) & Presentation;

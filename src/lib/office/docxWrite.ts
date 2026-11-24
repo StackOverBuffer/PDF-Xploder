@@ -83,20 +83,37 @@ const NUMBERING = `${XMLDECL}<w:numbering ${W}>`
   + '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
   + '</w:numbering>';
 
-/** A .docx package for the blocks; `pageSize` (points) keeps the original page size. */
-export function docxFromBlocks(blocks: Block[], o: { title?: string; pageSize?: [number, number] } = {}): Uint8Array {
-  const body = blocks
-    .map((b) => {
-      // Framed blocks are out of the text flow: a page change needs a real flow break,
-      // so the following frames anchor to the new page.
-      const pageBreak = b.pageBreak && b.frame ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '';
-      return `${pageBreak}${b.kind === 'table' ? table(b) : paragraph(b)}`;
-    })
-    .join('');
-  const sect = o.pageSize
-    ? `<w:sectPr><w:pgSz w:w="${Math.round(o.pageSize[0] * 20)}" w:h="${Math.round(o.pageSize[1] * 20)}"/>`
-      + '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>'
-    : '<w:sectPr/>';
+/** A .docx package for the blocks; `pageSize` keeps one page size for all, `pageSizes`
+ * (per page, positioned export) gives every page its own section — mixed portrait/landscape
+ * documents keep each page's size. */
+export function docxFromBlocks(blocks: Block[], o: { title?: string; pageSize?: [number, number]; pageSizes?: [number, number][] } = {}): Uint8Array {
+  const sectOf = (size: [number, number]) =>
+    `<w:sectPr><w:pgSz w:w="${Math.round(size[0] * 20)}" w:h="${Math.round(size[1] * 20)}"/>`
+    + '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+  let body: string;
+  if (o.pageSizes) {
+    // One section per page: the section break at a page's end carries that page's size,
+    // and starts the next page — the flow-break paragraphs become unnecessary.
+    const parts: string[] = [];
+    let currentPage = 0;
+    for (const b of blocks) {
+      const page = b.page ?? currentPage;
+      while (currentPage < page) {
+        parts.push(`<w:p><w:pPr>${sectOf(o.pageSizes[Math.min(currentPage, o.pageSizes.length - 1)])}</w:pPr></w:p>`);
+        currentPage++;
+      }
+      parts.push(b.kind === 'table' ? table(b) : paragraph(b));
+    }
+    while (currentPage < o.pageSizes.length - 1) {
+      parts.push(`<w:p><w:pPr>${sectOf(o.pageSizes[currentPage])}</w:pPr></w:p>`);
+      currentPage++;
+    }
+    body = parts.join('');
+  } else {
+    body = blocks.map((b) => `${b.pageBreak && b.frame ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : ''}${b.kind === 'table' ? table(b) : paragraph(b)}`).join('');
+  }
+  const lastSize = o.pageSizes?.[o.pageSizes.length - 1] ?? o.pageSize;
+  const sect = lastSize ? sectOf(lastSize) : '<w:sectPr/>';
   const core = o.title
     ? `${XMLDECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(o.title)}</dc:title></cp:coreProperties>`
     : '';

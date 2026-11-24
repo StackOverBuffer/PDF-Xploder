@@ -180,3 +180,17 @@ it('writes positioned frames and floating tables that read back', async () => {
   const read = docxBlocks(xml, numberingMarkers(new TextDecoder().decode(m.get('word/numbering.xml')!)));
   expect(read).toEqual(framed);
 });
+
+it('gives every page its own section for mixed page sizes', async () => {
+  const m = await readZip(docxFromBlocks(
+    [
+      { kind: 'para', text: 'portrait', size: 11, frame: { x: 40, y: 60, w: 300 }, page: 0 },
+      { kind: 'para', text: 'landscape', size: 11, frame: { x: 40, y: 60, w: 300 }, page: 1 },
+    ],
+    { pageSizes: [[595.28, 841.89], [841.89, 595.28]] },
+  ));
+  const xml = new TextDecoder().decode(m.get('word/document.xml')!);
+  expect((xml.match(/<w:sectPr>/g) ?? []).length).toBe(2);
+  expect(xml).toContain('<w:pgSz w:w="11906" w:h="16838"/>');
+  expect(xml).toContain('<w:pgSz w:w="16838" w:h="11906"/>');
+});
