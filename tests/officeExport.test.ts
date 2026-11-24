@@ -194,3 +194,19 @@ it('gives every page its own section for mixed page sizes', async () => {
   expect(xml).toContain('<w:pgSz w:w="11906" w:h="16838"/>');
   expect(xml).toContain('<w:pgSz w:w="16838" w:h="11906"/>');
 });
+
+it('does not merge lines of clearly different sizes', () => {
+  const blocks = layoutBlocks(
+    [
+      line('PDF-XPLODER-BEISPIELDATEI', 9, 0, 720, 56, 120),
+      line('Ein Reparaturauftrag zum Ausprobieren', 28, 0, 700, 56, 322),
+      line('Body text at its own size.', 11, 0, 640, 56, 480),
+    ],
+    [],
+    { pageWidth: 595, pageHeight: 842 },
+  );
+  expect(blocks).toHaveLength(3);
+  expect(blocks[0]).toMatchObject({ kind: 'para', text: 'PDF-XPLODER-BEISPIELDATEI', size: 9 });
+  expect(blocks[1]).toMatchObject({ kind: 'heading', text: 'Ein Reparaturauftrag zum Ausprobieren', size: 28 });
+  expect(blocks[2]).toMatchObject({ size: 11 });
+});

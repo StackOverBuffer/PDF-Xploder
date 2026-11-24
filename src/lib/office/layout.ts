@@ -42,6 +42,9 @@ export function layoutBlocks(
     if (
       g && last && g.page === l.page
       && !startsList(l.text)
+      // Different sizes are different roles (a kicker above a headline, a row title above
+      // its description): they never share a block, however tight the vertical pitch is.
+      && Math.abs(last.size - l.size) <= Math.max(last.size, l.size) * 0.25
       && pitch <= Math.max(last.size, l.size) * 1.35 + 2
       && (l.w === 0 || overlap >= Math.min(g.x1 - g.x0, l.w) * 0.4)
     ) {
