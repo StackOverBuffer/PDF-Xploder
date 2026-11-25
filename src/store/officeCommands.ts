@@ -42,9 +42,10 @@ export async function exportDocx(): Promise<void> {
   const s = S();
   if (!s.pdf) return;
   await s.run('Exporting…', async () => {
-    const [{ textLines }, { docxFromBlocks }] = await Promise.all([
+    const [{ textLines }, { docxFromBlocks }, { renderToCanvas }] = await Promise.all([
       import('../lib/textLines'),
       import('../lib/office/docxWrite'),
+      import('../lib/pdfjs'),
     ]);
     const { layoutBlocks } = await import('../lib/office/layout');
     const content = await import('../lib/content/page');
@@ -53,9 +54,11 @@ export async function exportDocx(): Promise<void> {
     const lines = await textLines(s.pdf!, s.pageIds.map((_, i) => i), reportProgress);
     // The content parser (Edit Objects' model) supplies colours, weights and the artwork.
     const editDoc = await content.loadForEditing(s.bytes!);
+    const { drawingLike } = await import('../lib/office/art');
     const pageSizes: [number, number][] = [];
     const art: ArtPage[] = [];
     const perPage: typeof lines[] = [];
+    const imagePages = new Set<number>();
     const n = s.pageIds.length;
     for (const [i] of s.pageIds.entries()) {
       reportProgress(i, n);
@@ -65,12 +68,28 @@ export async function exportDocx(): Promise<void> {
       const editPage = editDoc.getPages()[i];
       const pc = content.readPage(editPage);
       const infos = content.describeObjects(pc);
+      // A drawing-heavy page (plans, diagrams) reconstructs as garbage in Word; such a
+      // page goes out as its rendered image with the text hidden but selectable instead.
+      if (drawingLike(infos, viewport.width * viewport.height)) {
+        imagePages.add(i);
+        const scale = 150 / 72;
+        const canvas = await renderToCanvas(page, scale);
+        const img = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+        const { pngFromRgba } = await import('../lib/office/art');
+        const data = await pngFromRgba(new Uint8Array(img.data), canvas.width, canvas.height);
+        art.push({ page: i, shapes: [], images: [{ id: 0, rect: { x: 0, y: 0, w: viewport.width, h: viewport.height }, data, png: true, name: '' }] });
+        perPage.push(lines.filter((l) => l.page === i));
+        continue;
+      }
       perPage.push(decorateLines(lines.filter((l) => l.page === i), infos));
       const { shapes, images } = await artFromPage(pc, editPage);
       art.push({ page: i, shapes, images: images.map((img) => ({ ...img, name: '' })) });
     }
+    const blocks = layoutBlocks(perPage.flat(), [], { pageWidth: pageSizes[0]?.[0], pageHeight: pageSizes[0]?.[1] });
+    // The text of image pages is hidden: the page image carries what is visible.
+    for (const b of blocks) if (b.page !== undefined && imagePages.has(b.page)) b.vanish = true;
     downloadBlob(
-      docxFromBlocks(layoutBlocks(perPage.flat(), [], { pageWidth: pageSizes[0]?.[0], pageHeight: pageSizes[0]?.[1] }), { title: name, pageSizes, art }),
+      docxFromBlocks(blocks, { title: name, pageSizes, art }),
       `${name}.docx`,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     );

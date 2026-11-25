@@ -232,3 +232,17 @@ it('carries vanish from the layout options', () => {
   const blocks = layoutBlocks([line('overlay')], [], { vanish: true });
   expect(blocks[0]).toMatchObject({ vanish: true });
 });
+
+it('clamps frame widths so a row-neighbor is not overlapped', () => {
+  const blocks = layoutBlocks(
+    [
+      line('Left block with headroom', 11, 0, 700, 40, 200),
+      line('Right neighbour', 11, 0, 700, 260, 100),
+    ],
+    [],
+    { pageWidth: 595, pageHeight: 842 },
+  );
+  // 200 * 1.15 + 4 = 234 would reach x = 274, past the neighbour at 260.
+  expect(blocks[0].frame?.w).toBeLessThanOrEqual(260 - 40 - 2);
+  expect(blocks[1].frame?.w).toBeGreaterThan(0);
+});

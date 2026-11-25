@@ -5,7 +5,7 @@
  * floating at their coordinates.
  */
 import type { PositionedLine } from '../textLines';
-import type { Block } from './blocks';
+import type { Block, Presentation } from './blocks';
 
 /** Page-anchored rectangle in points: distance from the page's top-left corner. */
 export interface Frame {
@@ -78,6 +78,21 @@ export function layoutBlocks(
     if (numbered) return { kind: 'list', marker: 'number', text: `${first.text.slice(numbered[0].length)}${g.lines.length > 1 ? ` ${g.lines.slice(1).map((l) => l.text).join(' ')}` : ''}`, ...common };
     return { kind: 'para', text, ...common };
   });
+
+  // The width headroom must not let a block reach into a row neighbour's column.
+  for (let i = 0; i < blocks.length; i++) {
+    const a = blocks[i] as Presentation & { frame?: { x: number; y: number; w: number } };
+    if (!a.frame) continue;
+    for (let k = i + 1; k < blocks.length; k++) {
+      const b = blocks[k] as Presentation & { frame?: { x: number; y: number; w: number } };
+      if (!b.frame) continue;
+      if ((b.page ?? a.page ?? 0) !== (a.page ?? 0)) break;
+      const verticalNeighbour = Math.abs(b.frame.y - a.frame.y) < 24;
+      if (verticalNeighbour && b.frame.x >= a.frame.x && a.frame.x + a.frame.w > b.frame.x - 2) {
+        a.frame.w = Math.max(20, b.frame.x - a.frame.x - 2);
+      }
+    }
+  }
 
   // Tables float at their coordinates, spliced where the reading order puts them.
   const sorted = [...tables].sort((a, b) => a.page - b.page || b.y - a.y);

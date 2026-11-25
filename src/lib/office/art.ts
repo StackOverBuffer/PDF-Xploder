@@ -102,6 +102,16 @@ export function vmlPath(segs: PathSeg[], box: { x: number; y: number; w: number;
   return out.join('');
 }
 
+/** Does a page carry more drawing than text? Such pages go out as page images in the
+ * editable export — reconstructing their shapes as Word drawing objects turns them into
+ * garbage, while their text labels would sit in a picture of nothing. */
+export function drawingLike(infos: ObjectInfo[], pageArea: number): boolean {
+  const paths = infos.filter((o) => o.kind === 'path');
+  const texts = infos.filter((o) => o.kind === 'text' && o.text).length;
+  if (paths.some((o) => o.bbox.w * o.bbox.h > pageArea * 0.12)) return true;
+  return paths.length >= 10 && paths.length > texts;
+}
+
 /** Colour and weight of the content object a line sits in (by containment of its centre). */
 export function decorateLines(lines: PositionedLine[], infos: ObjectInfo[]): PositionedLine[] {
   const texts = infos.filter((o) => o.kind === 'text' && o.text);
@@ -202,6 +212,10 @@ export async function artFromPage(pc: PageContent, page: PDFPage): Promise<PageA
       // Freeform shapes (curves and polygons) reconstruct badly in Word — out they stay.
       if (kind === 'poly') continue;
       if (kind !== 'line' && rect.w * rect.h < 0.5) continue;
+      // A shape that fills a quarter of the page is a plan wall or a background: as a Word
+      // rectangle its hollow interior would come out solid — leave it to the design copy.
+      const media = page.getMediaBox();
+      if (kind !== 'line' && rect.w * rect.h > media.width * media.height * 0.25) continue;
       const shape: ArtShape = {
         kind,
         rect,

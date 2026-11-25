@@ -80,3 +80,27 @@ it('encodes rendered page pixels as a PNG (4-channel input)', async () => {
   expect(view.getUint32(20)).toBe(h);
   expect(png[25]).toBe(6);
 });
+
+it('leaves page-filling shapes out (hollow walls reconstruct as solid blocks)', async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([300, 200]);
+  // The plan's wall: a huge dark rectangle over most of the page.
+  page.drawRectangle({ x: 10, y: 20, width: 280, height: 170, color: rgb(0.17, 0.35, 0.26) });
+  // A small filled badge, which must survive.
+  page.drawRectangle({ x: 20, y: 20, width: 12, height: 12, color: rgb(0.17, 0.35, 0.26) });
+  const pc = content.readPage(page);
+  const art = await artFromPage(pc, page);
+  expect(art.shapes.map((s) => Math.round(s.rect.w * s.rect.h))).toEqual([144]);
+});
+
+import { drawingLike } from '../src/lib/office/art';
+
+it('calls a page drawing-like when big shapes or many shapes dominate', () => {
+  const pageArea = 595.28 * 841.89;
+  const base = { clipped: false };
+  const big = { ...base, id: 0, kind: 'path' as const, bbox: { x: 0, y: 0, w: 400, h: 300 } };
+  const rule = { ...base, id: 0, kind: 'path' as const, bbox: { x: 40, y: 300, w: 480, h: 0.5 } };
+  const text = { ...base, id: 0, kind: 'text' as const, bbox: { x: 40, y: 500, w: 200, h: 12 } };
+  expect(drawingLike([big, rule, text, text, text], pageArea)).toBe(true);
+  expect(drawingLike([rule, text, text, text, text, text], pageArea)).toBe(false);
+});
