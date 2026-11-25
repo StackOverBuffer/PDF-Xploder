@@ -162,6 +162,7 @@ export function docxFromBlocks(blocks: Block[], o: { title?: string; pageSize?: 
         imageRels.push(`<Relationship Id="rIdImg${imageIndex}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name(img, imageIndex)}"/>`);
         if (!imageDefaults.length) imageDefaults.push(`<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>`);
         img.name = `rIdImg${imageIndex}`;
+        img.id = imageIndex;
       }
       const p = artParagraph(page, (o.pageSizes ?? [])[page.page]?.[1] ?? 0);
       if (p) artParagraphs.set(page.page, p);
