@@ -246,3 +246,13 @@ it('clamps frame widths so a row-neighbor is not overlapped', () => {
   expect(blocks[0].frame?.w).toBeLessThanOrEqual(260 - 40 - 2);
   expect(blocks[1].frame?.w).toBeGreaterThan(0);
 });
+
+it('starts a new block when the weight changes', () => {
+  const blocks = layoutBlocks([
+    { ...line('Brief an die Kundin', 11, 0, 700, 104, 120), bold: true },
+    line('Im zweiten Absatz steckt ein Tippfehler.', 11, 0, 686, 104, 300),
+  ]);
+  expect(blocks).toHaveLength(2);
+  expect(blocks[0]).toMatchObject({ kind: 'para', text: 'Brief an die Kundin', bold: true });
+  expect(blocks[1]).toMatchObject({ kind: 'para', text: 'Im zweiten Absatz steckt ein Tippfehler.' });
+});

@@ -45,6 +45,8 @@ export function layoutBlocks(
       // Different sizes are different roles (a kicker above a headline, a row title above
       // its description): they never share a block, however tight the vertical pitch is.
       && Math.abs(last.size - l.size) <= Math.max(last.size, l.size) * 0.25
+      // Nor do different weights: a bold row title stays apart from its regular text.
+      && !!last.bold === !!l.bold
       && pitch <= Math.max(last.size, l.size) * 1.35 + 2
       && (l.w === 0 || overlap >= Math.min(g.x1 - g.x0, l.w) * 0.4)
     ) {
@@ -80,6 +82,8 @@ export function layoutBlocks(
   });
 
   // The width headroom must not let a block reach into a row neighbour's column.
+  // Frames occupy [y, y + height]: a group of n lines stands about n × 1.3 × size tall.
+  const frameHeight = (i: number) => 6 + groups[i].lines.length * groups[i].lines[0].size * 1.3;
   for (let i = 0; i < blocks.length; i++) {
     const a = blocks[i] as Presentation & { frame?: { x: number; y: number; w: number } };
     if (!a.frame) continue;
@@ -87,8 +91,10 @@ export function layoutBlocks(
       const b = blocks[k] as Presentation & { frame?: { x: number; y: number; w: number } };
       if (!b.frame) continue;
       if ((b.page ?? a.page ?? 0) !== (a.page ?? 0)) break;
-      const verticalNeighbour = Math.abs(b.frame.y - a.frame.y) < 24;
-      if (verticalNeighbour && b.frame.x >= a.frame.x && a.frame.x + a.frame.w > b.frame.x - 2) {
+      const verticalOverlap = a.frame.y < b.frame.y + frameHeight(k) && b.frame.y < a.frame.y + frameHeight(i);
+      // Only a neighbour to the right clamps; the block below in the same column may not
+      // (it sits under this one, not beside it).
+      if (verticalOverlap && b.frame.x > a.frame.x + 2 && a.frame.x + a.frame.w > b.frame.x - 2) {
         a.frame.w = Math.max(20, b.frame.x - a.frame.x - 2);
       }
     }

@@ -564,9 +564,9 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<FileText size={L} />} label="From Markdown" title="Create a PDF from a Markdown or text file" onClick={cmd.newFromTextFiles} />
         </Group>
         <Group label="Export">
-          <Btn icon={<FileText size={L} />} label="To Word (design copy)" title="Export the document exactly as it looks (page images with selectable text)" disabled={noDoc} onClick={office.exportDocxDesign} />
-          <Btn icon={<FileText size={L} />} label="To Word (editable)" title="Export the text as editable Word paragraphs (layout approximate)" disabled={noDoc} onClick={office.exportDocx} />
-          <Btn icon={<FileSpreadsheet size={L} />} label="To Excel (.xlsx)" title="Save detected tables as an Excel workbook" disabled={noDoc} onClick={office.exportXlsx} />
+          <Btn icon={<FileText size={L} />} label="To Word (design copy, experimental)" title="Experimental: export the document exactly as it looks (page images with selectable text)" disabled={noDoc} onClick={office.exportDocxDesign} />
+          <Btn icon={<FileText size={L} />} label="To Word (editable, experimental)" title="Experimental: export the text as editable Word paragraphs (layout approximate)" disabled={noDoc} onClick={office.exportDocx} />
+          <Btn icon={<FileSpreadsheet size={L} />} label="To Excel (.xlsx, experimental)" title="Experimental: save detected tables as an Excel workbook" disabled={noDoc} onClick={office.exportXlsx} />
         </Group>
         <Group label="Convert">
           <Btn icon={<FileImage size={L} />} label="To image" title="Save pages as PNG, JPEG, WebP or TIFF images" disabled={!canCopy} onClick={() => show('exportImage')} />
