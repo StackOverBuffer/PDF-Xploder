@@ -149,7 +149,6 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Identify Forms Automatically | ⬜ propose text fields, check boxes and signature fields from text, lines and rulings for one-click accept |
 | Reset Forms | 🟡 discard unsaved form edits |
 | Rename Duplicated Form Fields | ⬜ |
-| Identify Forms Automatically | ⬜ |
 | Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | ⬜ |
 | Email Form Data | ⬜ |
 | Calculate / Validate Values (JavaScript) | ⬜ (run the form's scripts in a sandbox) |
