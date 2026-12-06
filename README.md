@@ -69,7 +69,7 @@ limits in `scripts/perf/budget.json`) fails a pull request when:
 - the JavaScript needed before the start page shows (the entry chunk and its static imports) grows
   past its gzipped budget, or the stylesheet does;
 - a feature that should load on demand ends up in that startup code: OCR, signatures, fonts, the
-  Markdown importer, the sample, Compress, Greyscale, the dialogs, the German texts, spell-check
+  Markdown importer, the sample, Compress, Greyscale, PDF/A, the dialogs, the German texts, spell-check
   dictionaries and the like (`lazyOnly`), or such a chunk is fetched while the app sits idle;
 - with the CPU slowed down 4×, the start page takes longer than its budget to show, or the sample's
   first page to draw (median of five fresh loads).
@@ -258,6 +258,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Export pages as PNG, JPEG, WebP or TIFF (Convert › To image): the current page, the thumbnail selection or all pages, as one file or a ZIP of several; WebP appears only where the browser can encode it. Rasterize (Convert › Rasterize) replaces the selected pages with pictures of themselves, comments burnt in first — their text is no longer selectable or searchable, and form fields on them are removed
 - Extract every image of the document into a ZIP file (JPEGs as stored, others as PNG)
 - Convert to greyscale (Convert › Greyscale): page content, form XObjects, comment appearances, gradients and images; spot colours are left as they are
+- Save a PDF/A copy for archiving (Convert › PDF/A): PDF/A-2b, or PDF/A-3b to keep attached files. Fonts the file only names are embedded (glyphs from Noto Sans with the original widths, so the layout stays), an sRGB output intent and PDF/A metadata are added, scripts, forbidden actions and hidden or media comments are removed, comments get a printable appearance, device CMYK becomes RGB. What cannot be fixed (for example fonts in CJK files that are not embedded) is named in the message. CI checks the results with veraPDF (scripts/pdfa/)
 - OCR for scanned documents (see below)
 - Share the PDF via the system share sheet (where the browser supports it)
 - Accessibility: quick check (tags, language, title, text, field tooltips, permissions) with one-click fixes; read aloud; inverted page colours

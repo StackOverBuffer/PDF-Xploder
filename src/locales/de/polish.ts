@@ -151,6 +151,26 @@ const DE: Record<string, string> = {
   '{n} hidden item(s)': '{n} versteckte(s) Element(e)', Removed: 'Entfernt',
   'The metadata was kept, because the file is PDF/A, which requires it.': 'Die Metadaten wurden behalten, weil die Datei PDF/A ist und sie dort vorgeschrieben sind.',
   'Nothing to remove: the document has none of the chosen items.': 'Nichts zu entfernen: Das Dokument enthält keines der gewählten Elemente.',
+  // PDF/A
+  'Save a copy for long-term archiving (PDF/A-2b or PDF/A-3b)': 'Eine Kopie für die Langzeitarchivierung speichern (PDF/A-2b oder PDF/A-3b)',
+  'Save as PDF/A': 'Als PDF/A speichern',
+  'Save copy': 'Kopie speichern',
+  'Converting to PDF/A…': 'Umwandlung in PDF/A…',
+  'PDF/A is the ISO standard for long-term archiving: the file contains everything needed to show it the same way in decades. The open document stays as it is; a copy is saved.': 'PDF/A ist der ISO-Standard für die Langzeitarchivierung: Die Datei enthält alles, um sie auch in Jahrzehnten gleich anzuzeigen. Das geöffnete Dokument bleibt unverändert; es wird eine Kopie gespeichert.',
+  'For archiving: what most archives and authorities ask for. Attached files are removed.': 'Zum Archivieren: Das verlangen die meisten Archive und Behörden. Dateianlagen werden entfernt.',
+  'Like PDF/A-2b, but attached files are kept (for example the XML of an e-invoice).': 'Wie PDF/A-2b, aber Dateianlagen bleiben erhalten (zum Beispiel das XML einer E-Rechnung).',
+  'Fonts are embedded, and the copy gets an sRGB colour profile and archive metadata. Scripts, actions that start programs, hidden comments, sounds and videos are removed; CMYK colours become RGB. Comments and form fields stay.': 'Schriften werden eingebettet, die Kopie erhält ein sRGB-Farbprofil und Archiv-Metadaten. Skripte, Aktionen, die Programme starten, ausgeblendete Kommentare, Töne und Videos werden entfernt; CMYK-Farben werden RGB. Kommentare und Formularfelder bleiben.',
+  'This document is digitally signed. The copy cannot keep the signatures: their fields are left empty.': 'Dieses Dokument ist digital signiert. Die Kopie kann die Signaturen nicht behalten: Ihre Felder bleiben leer.',
+  '{n} font(s) embedded': '{n} Schrift(en) eingebettet',
+  '{n} script(s) or action(s) removed': '{n} Skript(e) oder Aktion(en) entfernt',
+  '{n} hidden or media comment(s) removed': '{n} ausgeblendete oder Medien-Kommentar(e) entfernt',
+  '{n} attachment(s) removed': '{n} Dateianlage(n) entfernt',
+  'CMYK colours converted to RGB': 'CMYK-Farben in RGB umgewandelt',
+  '{n} font(s) could not be embedded': '{n} Schrift(en) konnten nicht eingebettet werden',
+  '{n} CMYK image(s) could not be converted': '{n} CMYK-Bild(er) konnten nicht umgewandelt werden',
+  '{n} CMYK colour(s) could not be converted': '{n} CMYK-Farbe(n) konnten nicht umgewandelt werden',
+  'Saved a {level} copy, but it will not pass validation: {problems}.': 'Eine {level}-Kopie wurde gespeichert, besteht die Prüfung aber nicht: {problems}.',
+  'Saved a {level} copy.': 'Eine {level}-Kopie wurde gespeichert.',
 };
 
 export default DE;

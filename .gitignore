@@ -5,3 +5,4 @@ dist
 test-results
 .corpus
 .perf
+.pdfa
