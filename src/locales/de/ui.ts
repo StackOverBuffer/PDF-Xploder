@@ -532,6 +532,20 @@ const DE: Record<string, string> = {
     '{n} Seite(n) in Bilder umwandeln? Sie werden zu Bildern: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar, und Formularfelder auf ihnen werden entfernt. Kommentare auf diesen Seiten werden ins Bild eingebrannt.',
   'Rasterizing…': 'Wird in Bilder umgewandelt…',
   'Rasterized {n} page(s).': '{n} Seite(n) in Bilder umgewandelt.',
+  // detect form fields (Form › Detect fields)
+  'Detect fields': 'Felder erkennen',
+  'Propose form fields from the lines, boxes and labels on the pages': 'Formularfelder anhand der Linien, Kästchen und Beschriftungen auf den Seiten vorschlagen',
+  'Detecting form fields…': 'Formularfelder werden erkannt…',
+  'No new form fields were found.': 'Es wurden keine neuen Formularfelder gefunden.',
+  'No form fields were found. This looks like a scan without text: run OCR first (Convert › OCR Pages), then detect again.':
+    'Es wurden keine Formularfelder gefunden. Dies scheint ein Scan ohne Text zu sein: Führen Sie zuerst eine Texterkennung aus (Umwandeln › Seiten OCR) und erkennen Sie die Felder dann erneut.',
+  'Found {n} possible field(s). Check them, then accept them.': '{n} mögliche(s) Feld(er) gefunden. Prüfen Sie sie und übernehmen Sie sie dann.',
+  'Detected fields': 'Erkannte Felder',
+  'Check the proposed fields on the pages. Accepted fields become real form fields; change a name or type first if needed.':
+    'Prüfen Sie die vorgeschlagenen Felder auf den Seiten. Übernommene Felder werden zu echten Formularfeldern; ändern Sie bei Bedarf vorher Name oder Typ.',
+  'Accept all': 'Alle übernehmen', 'Reject all': 'Alle verwerfen', Accept: 'Übernehmen', Reject: 'Verwerfen',
+  'Field name': 'Feldname', 'Field type': 'Feldtyp', 'Date field': 'Datumsfeld', 'Radio button': 'Optionsfeld',
+  'Adding fields…': 'Felder werden hinzugefügt…', 'Added {n} form field(s).': '{n} Formularfeld(er) hinzugefügt.',
 };
 
 export default DE;

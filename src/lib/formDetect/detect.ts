@@ -358,7 +358,9 @@ export function detectPage(input: DetectInput): Candidate[] {
       }
       const top = Math.min(...texts.map(bottomOf));
       const rightEdge = Math.max(...texts.map((p) => p.x1));
-      if (top - inner.y >= 12 && texts.every((p) => topOf(p) <= inner.y + inner.h + 2) && inner.y + inner.h - top < 0.5 * inner.h) {
+      // Column headers (centred, or over empty cells) are not captions.
+      const header = multi && (textStart - inner.x > 8 || cells.some((o, j) => j !== i && !full[j] && near(o.x, c.x, 3) && o.y < c.y));
+      if (!header && top - inner.y >= 12 && texts.every((p) => topOf(p) <= inner.y + inner.h + 2) && inner.y + inner.h - top < 0.5 * inner.h) {
         // A caption at the top of the box, room to write below it.
         const caption = [...texts].sort((a, b) => b.base - a.base || a.x0 - b.x0);
         const r = { x: inner.x, y: inner.y, w: inner.w, h: top - inner.y - 1 };
@@ -437,7 +439,10 @@ export function detectPage(input: DetectInput): Candidate[] {
       pg.phrases
         .filter((p) => near(p.base, m.base, 0.4 * m.size) && p.x1 <= m.x0 + 2 && m.x0 - p.x1 < pageW * 0.5)
         .sort((a, b) => b.x1 - a.x1)[0] ?? pg.below(m.x0, m.x1, bottomOf(m), 1.6 * m.size + 2) ?? pg.above(r, m.size);
-    add({ rect: r, kind: 'text', label: label?.text ?? '', source: 'underscores' });
+    // Signatures need more height than a line of text, where the space above is free.
+    const tall = { ...r, h: Math.max(r.h, 24) };
+    const rect = label && SIGNATURE.test(label.text) && !pg.textIn(tall, 0.1).length ? tall : r;
+    add({ rect, kind: 'text', label: label?.text ?? '', source: 'underscores' });
   }
 
   // --- free-standing horizontal rules (Signature ____________)

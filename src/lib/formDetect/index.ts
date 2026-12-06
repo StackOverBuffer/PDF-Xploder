@@ -117,8 +117,6 @@ function addSignatureField(doc: PDFDocument, page: number, r: Rect, name: string
     Rect: [r.x, r.y, r.x + r.w, r.y + r.h],
     F: 4,
     P: pg.ref,
-    MK: { BC: [0.5, 0.5, 0.5] },
-    BS: { W: 1, S: 'S' },
     AP: { N: ap },
   });
   const ref = ctx.register(widget);
@@ -138,7 +136,6 @@ export async function createProposedFields(bytes: Uint8Array, proposals: Proposa
   const form = doc.getForm();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const names: string[] = [];
-  const b = 0.5; // see placeField
   for (const p of proposals) {
     const existing = form.getFieldMaybe(p.name);
     if (p.kind === 'radio') {
@@ -147,14 +144,15 @@ export async function createProposedFields(bytes: Uint8Array, proposals: Proposa
       const group = existing instanceof PDFRadioGroup ? existing : form.createRadioGroup(p.name);
       let value = exportValue(p.label, options.length);
       for (let i = 2; options.includes(value); i++) value = `${exportValue(p.label, options.length)} ${i}`;
-      group.addOptionToPage(value, doc.getPage(p.page), { x: p.rect.x + b, y: p.rect.y + b, width: Math.max(4, p.rect.w - 2 * b), height: Math.max(4, p.rect.h - 2 * b) });
+      // Plain widgets: the page draws the circle (see placeField).
+      group.addOptionToPage(value, doc.getPage(p.page), { x: p.rect.x, y: p.rect.y, width: Math.max(4, p.rect.w), height: Math.max(4, p.rect.h), borderWidth: 0, borderColor: undefined, backgroundColor: undefined });
       if (!names.includes(p.name)) names.push(p.name);
       continue;
     }
     if (existing) throw new Error(`A field named “${p.name}” already exists.`);
     if (p.kind === 'signature') addSignatureField(doc, p.page, p.rect, p.name);
     else {
-      const f = placeField(doc, p.kind === 'checkbox' ? 'checkbox' : 'text', p.page, p.rect, p.name, font);
+      const f = placeField(doc, p.kind === 'checkbox' ? 'checkbox' : 'text', p.page, p.rect, p.name, font, true);
       if (f instanceof PDFTextField) {
         if (p.multiline) f.enableMultiline();
         if (p.comb && p.comb > 1) {
