@@ -56,8 +56,10 @@ BASE_PATH=/PDF-Xploder/dev/ APP_CHANNEL=dev npm run build
 
 ## Repository settings (for the owner)
 
-- **Settings → Environments → github-pages → Deployment branches and tags**: `main` and `dev` must both be
-  allowed, or pushes to `dev` cannot deploy.
+- **Environments**: deploys from `main` go through the `github-pages` environment (which allows only `main`),
+  deploys from `dev` through `github-pages-dev`, which the first dev deploy creates. To make sure nothing
+  else deploys through it, add a deployment branch rule for `dev` under **Settings → Environments →
+  github-pages-dev**. Each deploy, from either branch, replaces the whole site (both builds).
 - **Settings → Rules → Rulesets**: the `main` ruleset (no deletion, no force push, required checks) should
   cover `dev` as well.
 - Optional: **Settings → General → Default branch** set to `dev`, so new pull requests target `dev`

@@ -80,7 +80,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
+      # Pushes to dev deploy through their own environment (created on first use), so the
+      # github-pages environment can keep allowing main only. Both deploy the same, whole site.
+      name: ${{ github.ref_name == 'dev' && 'github-pages-dev' || 'github-pages' }}
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
