@@ -117,8 +117,8 @@ interface State {
   /** Page-content editing (Edit objects tool). */
   contentFilter: 'all' | 'text' | 'image' | 'shape';
   contentSelection: { page: number; ids: number[] } | null;
-  /** Inline text editor: an existing line (id) or new text at a user-space point. */
-  contentEditing: { page: number; id?: number; at?: { x: number; y: number } } | null;
+  /** Inline text editor: an existing line (id), new text at a user-space point, or a paragraph of text objects. */
+  contentEditing: { page: number; id?: number; at?: { x: number; y: number }; paragraph?: number[] } | null;
   /** Bumped whenever `pdf` is replaced, so caches can be invalidated. */
   docVersion: number;
   /** Bumped when a different document is opened or the document is closed (not on edits). */

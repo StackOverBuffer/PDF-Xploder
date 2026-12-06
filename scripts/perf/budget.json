@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 703,
+    "jsGzipKB": 595,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 703
+    "startupJsGzipKB": 595
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -29,6 +29,14 @@
     "src/components/FieldDetect",
     "src/locales/de/",
     "src/components/OcrDialog",
+    "src/components/ParagraphEditor",
+    "src/lib/content/page",
+    "src/lib/content/fonts",
+    "src/lib/content/ops",
+    "node_modules/@cantoo/pdf-lib/dist/standard-fonts",
+    "src/lib/content/paragraph",
+    "src/lib/content/reflow",
+    "src/store/paragraphCommands",
     "src/components/SecurityDialogs",
     "src/components/OrganizeDialogs",
     "src/components/BookmarkDialogs",

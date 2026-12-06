@@ -49,6 +49,9 @@ auch offline. Die Oberfläche ist vollständig auf Deutsch: [PDF-Xploder auf Deu
 
 ## Development
 
+Day-to-day work goes into the `dev` branch ([try it](https://stackoverbuffer.github.io/PDF-Xploder/dev/));
+`main` holds tested releases. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```bash
 npm install
 npm run dev        # http://localhost:5173
@@ -93,11 +96,12 @@ registers it as a handler for PDF files. The service worker is not used by `npm 
 
 ### Publishing to GitHub Pages
 
-`.github/workflows/pages.yml` builds the app and deploys it to GitHub Pages whenever the
-repository's default branch is pushed (or when run manually from the Actions tab). One-time
-setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The site
-is then served at `https://<owner>.github.io/<repo>/`; the build picks up that sub-path through
-the `BASE_PATH` environment variable (`BASE_PATH=/PDF-Xploder/ npm run build` reproduces it locally).
+`.github/workflows/pages.yml` deploys the released app (`main`) to the site's root and the
+development version (`dev`) under `/dev/` whenever either branch is pushed (or when run manually
+from the Actions tab). One-time setup: in the repository's **Settings → Pages**, set **Source** to
+**GitHub Actions**. The site is then served at `https://<owner>.github.io/<repo>/`; the build picks
+up that sub-path through the `BASE_PATH` environment variable (`BASE_PATH=/PDF-Xploder/ npm run build`
+reproduces it locally). Branches, releases and the dev site: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Search engines and link previews
 
@@ -206,6 +210,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Move (drag, arrow keys; Shift = 10 pt / constrain), resize with handles (pictures keep their proportions, Shift resizes them freely; other objects keep them with Shift), rotate with the green handle (Shift snaps to 15°), rotate ±90°, flip, numeric position/size/rotation
 - Arrange: bring to front/forward, send backward/to back; align left/centre/right/top/middle/bottom (to the selection, or to the page for one object); distribute; same width/height
 - Edit existing text in place (double-click a line): the original font is kept when it has the characters, otherwise Noto Sans is used; change font, size, colour, character and word spacing, horizontal scale, baseline shift
+- Edit whole paragraphs: double-click a line of a paragraph (or right-click → Edit Paragraph, or select several lines → Edit as One Paragraph) and the text wraps again as you type. The app finds the lines that belong together (same spacing and size, up to a short line or an indent), keeps their width, line spacing, first-line indent and alignment (left, centred, right or justified, which you can change), and lays the text out again in the page's own fonts. Each word keeps the style of the text it replaces, so bold words and coloured links stay as they were. Drag the box's right edge to change the width; Enter starts a new paragraph, Ctrl+Enter applies, Esc cancels. Text below a paragraph that grows does not move, and comments on the text (highlights) stay where they were
 - Shapes: fill and stroke colour (or none), line width; images: replace (scaled to the original's size), export any selection as a 300 dpi PNG; remove clipping paths; duplicate (Ctrl+D) and delete
 - Add text, images, rectangles, ellipses and lines to the page content itself
 - Paste an image from the clipboard with Ctrl+V (a screenshot, a picture copied in another app, or an image file copied in the file manager): it lands centred on the current page, selected for moving and resizing. With the Edit objects tool it becomes page content, otherwise an image comment

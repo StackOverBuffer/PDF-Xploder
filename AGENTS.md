@@ -5,6 +5,11 @@ Cursor, Copilot and others). They exist because AI assistants sometimes suggest 
 names that do not exist, and attackers register those names with malicious code
 ("slopsquatting"). See SECURITY.md for the full dependency policy.
 
+## Branches
+
+- Start every change from `dev` and open its pull request against `dev`, never against `main`.
+  `main` receives only release pull requests from `dev` (see CONTRIBUTING.md).
+
 ## Dependencies
 
 - **Never run a package install command without explicit human approval** in the current

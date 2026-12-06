@@ -1,7 +1,7 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useDocLang } from '../lib/docLang';
 import { useStore } from '../store/store';
-import { applyContentEdits, matchesFilter, pageObjects, ungroupForms } from '../store/content';
+import { applyContentEdits, editParagraph, matchesFilter, pageObjects, ungroupForms } from '../store/content';
 import { useCan } from '../store/permissions';
 import { inActivePane } from '../lib/activeViewer';
 import { pdfRectToView, pdfToView, viewToPdf, type VRect } from '../lib/geometry';
@@ -12,6 +12,9 @@ import { MousePointer2 } from 'lucide-react';
 import { objectMenu } from './contextMenus';
 import * as ca from '../store/contentActions';
 import type { PageGeom, Pt } from '../lib/types';
+
+// The paragraph editor and its layout code load when first used.
+const ParagraphEditor = lazy(() => import('./ParagraphEditor'));
 
 interface Props {
   index: number;
@@ -307,7 +310,8 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
     if (tool !== 'content' || !canEdit) return;
     const p = pt(e);
     const hit = [...visible].reverse().find((o) => (o.kind === 'text' || o.kind === 'form') && contains(vbox(o), p));
-    if (hit?.kind === 'text') useStore.setState({ contentEditing: { page: index, id: hit.id }, contentSelection: { page: index, ids: [hit.id] } });
+    // A line of a paragraph: edit the whole paragraph, so the text wraps again.
+    if (hit?.kind === 'text') void editParagraph(index, [hit.id], { lineIfAlone: true });
     // A form (a group, e.g. a flattened form field): take it apart, then edit the text clicked on.
     else if (hit) ungroupForms(index, [hit.id], hit.hasText ? viewToPdf(geom, p) : undefined);
   };
@@ -443,7 +447,12 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
         )}
       </svg>
       {/* Right after an edit the page's objects are re-read: wait for the one to edit. */}
-      {editing && objects && (editing.id === undefined || objects.some((o) => o.id === editing.id)) && <InlineTextEditor index={index} geom={geom} scale={S} objects={objects} editing={editing} />}
+      {editing && objects && !editing.paragraph && (editing.id === undefined || objects.some((o) => o.id === editing.id)) && <InlineTextEditor index={index} geom={geom} scale={S} objects={objects} editing={editing} />}
+      {editing?.paragraph && objects && editing.paragraph.every((id) => objects.some((o) => o.id === id)) && (
+        <Suspense fallback={null}>
+          <ParagraphEditor key={editing.paragraph.join()} index={index} geom={geom} scale={S} objects={objects} ids={editing.paragraph} />
+        </Suspense>
+      )}
       {menu.element}
     </div>
   );
@@ -500,3 +509,4 @@ function InlineTextEditor({ index, geom, scale: S, objects, editing }: { index: 
     />
   );
 }
+

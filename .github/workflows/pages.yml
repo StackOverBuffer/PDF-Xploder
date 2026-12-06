@@ -1,9 +1,10 @@
 name: Deploy to GitHub Pages
 
 on:
-  # Deploys whenever the repository's default branch is pushed (see the job condition),
-  # or on demand from the Actions tab.
+  # Every push to main (releases) or dev (day-to-day work) redeploys the whole site:
+  # main at the root, dev under /dev/. See CONTRIBUTING.md.
   push:
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -18,27 +19,62 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
+      - id: pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+
+      # GitHub Pages serves one artifact per site, so both branches are built into it on every deploy.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          path: main
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: dev
+          path: dev
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - id: pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
-      - name: Build
+          cache-dependency-path: |
+            main/package-lock.json
+            dev/package-lock.json
+
+      - name: Install
+        run: |
+          (cd main && npm ci)
+          (cd dev && npm ci)
+
+      - name: Test the pushed branch
+        working-directory: ${{ github.ref_name == 'dev' && 'dev' || 'main' }}
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build main (site root)
+        working-directory: main
         run: npm run build
         env:
           # "/<repo>" for project pages, "" for user/org pages or a custom domain.
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+
+      - name: Build dev (/dev/)
+        working-directory: dev
+        run: npm run build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/dev/
+          # Marks the build as the dev channel: own offline cache, "Dev" app name, not indexed (vite.config.ts).
+          APP_CHANNEL: dev
+
+      - name: Put dev under /dev/
+        run: |
+          test ! -e main/dist/dev || { echo "::error::main's build already has a dev/ folder"; exit 1; }
+          mv dev/dist main/dist/dev
+
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
-          path: dist
+          path: main/dist
 
   deploy:
     needs: build

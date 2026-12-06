@@ -7,7 +7,12 @@ import { create } from 'zustand';
 import { useStore } from './store';
 import { requirePermission } from './permissions';
 import { applyContentEdits, imageBytes, matchesFilter, pageObjects, type ContentFilter } from './content';
-import { createLayer, findLayer, isolateObjects, loadForEditing, type LayerInfo, type ObjectInfo, type ContentEdit } from '../lib/content/page';
+import type { LayerInfo, ObjectInfo, ContentEdit } from '../lib/content/page';
+import { loadForEdit as loadForEditing } from '../lib/pageTree';
+
+/** The page-content engine, loaded when first needed (it is not part of the start-up bundle). */
+const contentPage = () => import('../lib/content/page');
+const isolateObjects = async (...a: Parameters<typeof import('../lib/content/page').isolateObjects>) => (await contentPage()).isolateObjects(...a);
 import { about, scale as scaleM, translate } from '../lib/content/matrix';
 import { addBookmark, addLink, type LinkTarget } from '../lib/navigation';
 import { closePdf, openPdf } from '../lib/pdfjs';
@@ -280,6 +285,7 @@ export async function setObjectsLayer(page: number, ids: number[], layer: { ref:
   if (!requirePermission('modify')) return;
   await S().run(tr('Changing layer…'), async () => {
     const doc = await loadForEditing(S().bytes!);
+    const { createLayer, findLayer } = await contentPage();
     const ocg = layer === null ? null : 'ref' in layer ? findLayer(doc, layer.ref) ?? null : createLayer(doc, layer.name);
     const { editPage } = await import('../lib/content/page');
     const next = await editPage(doc.getPage(page), [{ type: 'layer', ids, ocg }]);
