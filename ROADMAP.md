@@ -16,7 +16,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 6. 🟡 **Comment workflow**: review status (accepted, rejected…), comment summary, FDF/XFDF import and export (review status, comment summary and CSV export done; FDF/XFDF still open).
 7. **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP; later, a saved chain of several actions. The same DOM-free editing code also becomes a Node command-line tool and an opt-in MCP server over stdio (Stirling-PDF's pipelines, REST API and MCP server show the demand for exactly this).
 8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
-9. **Auto-detect form fields**: propose text fields, check boxes and signature fields from a page's text, lines and rulings for one-click accept ("form field recognition" in Acrobat, Foxit and Nitro).
+9. ✅ **Auto-detect form fields**: done (Form › Detect fields: text, date, check box, radio and signature fields proposed from underscores, box glyphs, labelled rules, empty boxes and table cells, combs, and the rulings of scans with a text layer; reviewed on the page and in a list, accepted in one undoable step).
 10. **Scan cleanup and auto-rotate**: detect each page's orientation and turn it upright, plus binarize, denoise and contrast adjustments to prepare scans for OCR.
 11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
@@ -146,7 +146,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create/Edit Fillable Forms | ✅ Edit form mode with properties (read-only, required, locked, tooltip…) |
 | Highlight Form Fields | ✅ |
 | Fields Pane | ✅ |
-| Identify Forms Automatically | ⬜ propose text fields, check boxes and signature fields from text, lines and rulings for one-click accept |
+| Identify Forms Automatically | ✅ Form › Detect fields: proposals from text, lines, boxes and rulings, reviewed and accepted on the page |
 | Reset Forms | 🟡 discard unsaved form edits |
 | Rename Duplicated Form Fields | ⬜ |
 | Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | ⬜ |
@@ -336,5 +336,5 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create and Edit Fillable Forms | ✅ |
 | Create Customized Dynamic Stamps | 🟡 (dynamic variants of standard stamps; no appearance editor) |
 | Compare Documents | ⬜ |
-| Identify Forms Automatically | ⬜ |
+| Identify Forms Automatically | ✅ |
 | Add Placeholder Tool | ⬜ |

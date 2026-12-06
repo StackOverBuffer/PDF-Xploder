@@ -220,6 +220,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Fill text fields, checkboxes, radio buttons, dropdowns and list boxes directly on the page or in the Form fields pane (undoable, saved with the document; Unicode values supported)
 - Highlight fillable fields, flatten forms
 - Form design: create text fields, check boxes, radio buttons, dropdowns and list boxes; move, resize, rename and delete fields
+- Detect fields (Form › Detect fields): finds underscores, labelled lines, empty boxes and table cells, check boxes and signature lines on pages without fields, and proposes named text, date, check box, radio and signature fields to review and accept
 - Field properties: read only, required, value locked, excluded from export, **locked** (no moving, resizing, deleting or changing until unlocked), visibility (hidden, no-print, print-only), tooltip; text alignment, font size, max length, multi-line, password, comb, scrolling, spell checking; choice options, custom text, sorting, multiple selection
 
 ### Protect & sign
