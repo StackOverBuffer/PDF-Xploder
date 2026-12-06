@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 704,
+    "jsGzipKB": 595,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 704
+    "startupJsGzipKB": 595
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -30,6 +30,10 @@
     "src/locales/de/",
     "src/components/OcrDialog",
     "src/components/ParagraphEditor",
+    "src/lib/content/page",
+    "src/lib/content/fonts",
+    "src/lib/content/ops",
+    "node_modules/@cantoo/pdf-lib/dist/standard-fonts",
     "src/lib/content/paragraph",
     "src/lib/content/reflow",
     "src/store/paragraphCommands",

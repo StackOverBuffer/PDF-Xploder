@@ -7,7 +7,7 @@
 import * as realOps from '../pdfOps';
 import * as realOrg from '../organize';
 import * as realSec from '../security';
-import * as realContent from '../content/ops';
+import type * as ContentOps from '../content/ops';
 import * as realDb from '../sessionDb';
 import { useLang } from '../i18n';
 import { MISSING_REF, REF, type Reply, type ShareRequest, type WorkerModule } from './protocol';
@@ -124,7 +124,20 @@ export function routed<T extends object>(mod: WorkerModule, real: T): T {
 export const ops = routed('ops', realOps);
 export const org = routed('org', realOrg);
 export const sec = routed('sec', realSec);
-export const content = routed('content', realContent);
+/**
+ * Like routed, for a module that is only loaded when a function has to run here (no worker,
+ * or the worker gave up): the page-content engine stays out of the start-up bundle.
+ */
+export function lazyRouted<T extends object>(mod: WorkerModule, load: () => Promise<T>): T {
+  const out: Record<string, unknown> = {};
+  for (const name of IN_WORKER[mod]) {
+    const local = (...a: unknown[]) => load().then((m) => (m as Record<string, (...x: unknown[]) => unknown>)[name](...a));
+    out[name] = (...args: unknown[]) => call(mod, name, args, local);
+  }
+  return out as unknown as T;
+}
+
+export const content = lazyRouted<typeof ContentOps>('content', () => import('../content/ops'));
 export const db = routed('db', realDb);
 
 /**

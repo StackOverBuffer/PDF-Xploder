@@ -5,7 +5,8 @@
 import { useStore } from './store';
 import { requirePermission } from './permissions';
 import { tf } from '../lib/i18n';
-import { loadForEditing, type ContentEdit, type ObjectInfo } from '../lib/content/page';
+import type { ContentEdit, ObjectInfo } from '../lib/content/page';
+import { loadForEdit as loadForEditing } from '../lib/pageTree';
 import { content as contentW } from '../lib/worker';
 import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
 import { downloadBlob, baseName } from '../lib/download';
