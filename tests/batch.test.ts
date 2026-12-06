@@ -45,6 +45,18 @@ describe('batch inputs', () => {
   });
 });
 
+describe('signed files', () => {
+  it('skips digitally signed files: any change would break the signature', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 400]);
+    doc.context.register(doc.context.obj({ Type: 'Sig', Filter: 'Adobe.PPKLite', ByteRange: [0, 10, 20, 30] }));
+    const signed = await doc.save({ useObjectStreams: false });
+    await expect(prepareInput(signed)).rejects.toThrow(/signed/);
+    const r = await runBatch([input('signed.pdf', signed), input('plain.pdf', await pdf(1))], pass, { signal: never() });
+    expect(r.states.map((x) => x.status)).toEqual(['skipped', 'done']);
+  });
+});
+
 describe('runBatch', () => {
   it('goes on after a failed file and reports each file', async () => {
     const files = [input('one.pdf', await pdf(1)), input('notes.txt', new TextEncoder().encode('not a pdf')), input('two.pdf', await pdf(2)), input('one.pdf', await pdf(1))];
@@ -87,6 +99,27 @@ describe('runBatch', () => {
     expect(r.entries).toHaveLength(1);
   });
 
+  it('keeps the original when the finished result is not smaller than it', async () => {
+    const bytes = await pdf(1);
+    const grow: BatchStep = async (b) => ({ bytes: new Uint8Array([...b, ...new Uint8Array(100)]), onlyIfSmaller: true, detail: 'x' });
+    const r = await runBatch([input('a.pdf', bytes)], grow, { signal: never() });
+    expect(r.entries[0].data).toBe(bytes);
+    expect(r.states[0].detail).toMatch(/kept unchanged/);
+    const shrink: BatchStep = async (b) => ({ bytes: b.slice(0, Math.floor(b.length / 2)), onlyIfSmaller: true });
+    const s = await runBatch([input('a.pdf', bytes)], shrink, { signal: never() });
+    expect(s.entries[0].data.length).toBeLessThan(bytes.length);
+    expect(s.states[0].detail).toMatch(/−50%/);
+  });
+
+  it('compares an encrypted file with the original, not with its decrypted copy', async () => {
+    const open = await encrypt(await pdf(1), { userPassword: '', ownerPassword: 'owner', permissions: ALL_PERMISSIONS, algorithm: 'AES-256' });
+    // "Compression" that only removes a few bytes from the decrypted copy: re-encrypted, it is larger than the original.
+    const step: BatchStep = async (b) => ({ bytes: b.slice(0, b.length - 1), onlyIfSmaller: true });
+    const r = await runBatch([input('a.pdf', open)], step, { signal: never() });
+    expect(r.states[0].status).toBe('done');
+    expect(r.entries[0].data.length).toBeLessThanOrEqual(open.length);
+  });
+
   it('hands back an unchanged file as it was read', async () => {
     const bytes = await pdf(1);
     const r = await runBatch([input('a.pdf', bytes)], pass, { signal: never() });
@@ -100,10 +133,22 @@ describe('batch steps', () => {
     const step = batesStep({ prefix: 'ACME-', suffix: '', start: 7, digits: 4, position: 'bottom-right', fontSize: 9, color: '#000000', margin: 24 }, add);
     const ctx = { index: 0, signal: never(), progress: () => undefined };
     const a = await step(await pdf(3), ctx);
+    a.commit?.();
     const b = await step(await pdf(2), ctx);
     expect(add.mock.calls.map((c) => [c[1].start, c[1].pages])).toEqual([[7, [0, 1, 2]], [10, [0, 1]]]);
     expect(a.detail).toBe('ACME-0007 – ACME-0009');
     expect(b.detail).toBe('ACME-0010 – ACME-0011');
+    // A file that is not finished (b was never committed) uses no numbers: no gap.
+    const c = await step(await pdf(1), ctx);
+    expect(c.detail).toBe('ACME-0010');
+  });
+
+  it('numbers Bates pages without gaps through runBatch, past skipped and failed files', async () => {
+    const add = vi.fn(async (bytes: Uint8Array, _o: BatesOptions) => bytes.slice());
+    const step = batesStep({ prefix: '', suffix: '', start: 1, digits: 1, position: 'bottom-right', fontSize: 9, color: '#000000', margin: 24 }, add);
+    const r = await runBatch([input('a.pdf', await pdf(2)), input('b.txt', new TextEncoder().encode('x')), input('c.pdf', await pdf(1))], step, { signal: never() });
+    expect(r.states.map((x) => x.status)).toEqual(['done', 'skipped', 'done']);
+    expect(add.mock.calls.map((c) => c[1].start)).toEqual([1, 3]);
   });
 
   it('writes removable Bates numbers and watermarks on every page', async () => {

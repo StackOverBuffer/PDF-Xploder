@@ -38,6 +38,10 @@ export interface StepContext {
 export interface StepOutput {
   bytes: Uint8Array;
   detail?: string;
+  /** Keep the original file unless the finished result (re-encrypted where the input was) is smaller. */
+  onlyIfSmaller?: boolean;
+  /** Called once the file is finished and in the archive (a step's state moves on only then). */
+  commit?: () => void;
 }
 
 /** One action applied to one (unencrypted) file. */
@@ -64,6 +68,8 @@ export function looksLikePdf(bytes: Uint8Array): boolean {
  */
 export async function prepareInput(bytes: Uint8Array): Promise<{ bytes: Uint8Array; restore: (out: Uint8Array) => Promise<Uint8Array> }> {
   if (!looksLikePdf(bytes)) throw new BatchSkip(tr('Not a PDF file'));
+  // Every action rewrites the file, which makes a digital signature invalid.
+  if (containsAscii(bytes, '/ByteRange')) throw new BatchSkip(tr('Digitally signed: a change would make the signature invalid'));
   const keep = async (out: Uint8Array) => out;
   const info = await inspectEncryption(bytes);
   if (!info.encrypted) return { bytes, restore: keep };
@@ -122,9 +128,17 @@ export async function runBatch(
       const original = await files[i].read();
       const input = await prepareInput(original);
       const out = await step(input.bytes, { index: i, signal: hooks.signal, progress: (p) => set(i, { progress: Math.max(0, Math.min(1, p)) }) });
-      const bytes = out.bytes === input.bytes ? original : await input.restore(out.bytes);
+      let bytes = out.bytes === input.bytes ? original : await input.restore(out.bytes);
+      let detail = out.detail;
+      if (out.onlyIfSmaller && bytes !== original && bytes.length >= original.length) {
+        bytes = original;
+        detail = tr('Already as small as these settings make it; kept unchanged');
+      } else if (out.onlyIfSmaller && bytes !== original) {
+        detail = `${formatSize(original.length)} → ${formatSize(bytes.length)} (−${Math.round((1 - bytes.length / original.length) * 100)}%)`;
+      }
       entries.push({ name: names[i], data: bytes });
-      set(i, { status: 'done', progress: 1, detail: out.detail });
+      out.commit?.();
+      set(i, { status: 'done', progress: 1, detail });
     } catch (e) {
       if (e instanceof BatchCancelled) set(i, { status: 'cancelled', progress: 0, detail: undefined });
       else if (e instanceof BatchSkip) set(i, { status: 'skipped', progress: 1, detail: e.message });
@@ -144,8 +158,9 @@ export function compressStep(o: OptimizeOptions, codec: ImageCodec, compress = c
   return async (bytes, ctx) => {
     const { bytes: out, report, smaller } = await compress(bytes, o, codec, (done, total) => ctx.progress(total ? done / total : 0));
     if (!smaller) return { bytes, detail: tr('Already as small as these settings make it; kept unchanged') };
-    const pct = Math.round((1 - report.after / report.before) * 100);
-    return { bytes: out, detail: `${formatSize(report.before)} → ${formatSize(report.after)} (−${pct}%)` };
+    // The sizes shown are the finished file's against the original (runBatch), which for an
+    // encrypted input differ from the decrypted copy the compression worked on.
+    return { bytes: out, onlyIfSmaller: true, detail: `${formatSize(report.before)} → ${formatSize(report.after)}` };
   };
 }
 
@@ -173,8 +188,8 @@ export function batesStep(o: BatchBates, add = addBates, count = pageCount): Bat
     const n = await count(bytes);
     const out = await add(bytes, { ...o, start: next, pages: Array.from({ length: n }, (_, i) => i) });
     const detail = n > 1 ? `${batesLabel(o, next)} – ${batesLabel(o, next + n - 1)}` : n ? batesLabel(o, next) : undefined;
-    next += n;
-    return { bytes: out, detail };
+    // The numbers are used up only when the file is finished (re-encrypting it can still fail).
+    return { bytes: out, detail, commit: () => { next += n; } };
   };
 }
 

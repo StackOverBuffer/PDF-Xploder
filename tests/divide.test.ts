@@ -125,9 +125,19 @@ describe('dividing pages', () => {
     expect(doc.getPage(2).getWidth()).toBe(300);
     expect(res.parts[0]).toHaveLength(2);
     expect(res.parts[1]).toBeNull();
-    // The parts share the page's content: it is not stored twice.
-    expect(String(doc.getPage(0).node.get(N('Contents')))).toBe(String(doc.getPage(1).node.get(N('Contents'))));
-    expect(String(doc.getPage(0).node.get(N('Contents')))).toMatch(/\d+ 0 R/);
+    // The parts share the page's resources (images and fonts are not stored twice), but
+    // each has content streams of its own, so an edit to one part stays on that part.
+    expect(String(doc.getPage(0).node.get(N('Resources')))).toBe(String(doc.getPage(1).node.get(N('Resources'))));
+    expect(String(doc.getPage(0).node.get(N('Contents')))).not.toBe(String(doc.getPage(1).node.get(N('Contents'))));
+  });
+
+  it('keeps an edit to one part off the other parts', async () => {
+    const marked = await org.addWatermarkMark(await spread(), { text: 'DRAFT', fontSize: 40, color: '#ff0000', opacity: 0.3, angle: 45, pages: 'all' });
+    const divided = (await org.dividePages(marked, [0], HALVES)).bytes;
+    const left = await org.removePageMarks(divided, ['Watermark'], [0]);
+    expect(left.removed).toBe(1);
+    // The right part still has its watermark.
+    expect((await org.removePageMarks(left.bytes, ['Watermark'], [1])).removed).toBe(1);
   });
 
   it('places the cut at a detected gutter and orders right to left', async () => {

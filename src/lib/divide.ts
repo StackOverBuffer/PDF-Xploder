@@ -10,7 +10,7 @@
  *
  * Loaded on demand (organize.ts imports it lazily, the Divide dialog directly).
  */
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFPage, PDFRef, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFPage, PDFRef, PDFStream, type PDFContext, type PDFObject } from '@cantoo/pdf-lib';
 import { geomOf, load } from './pdfOps';
 import { saveDoc } from './pdfSave';
 import { viewRectToPdf, viewSize, type VRect } from './geometry';
@@ -244,6 +244,10 @@ export async function dividePages(bytes: Uint8Array, indices: number[], o: Divid
       const copy = node.clone();
       // Article beads belong to the original page alone.
       copy.delete(N('B'));
+      // Its own content streams: edits that rewrite a page's streams in place (removing a
+      // watermark, editing text) must not reach the other parts. Resources stay shared.
+      const contents = ownContents(ctx, node.get(N('Contents')));
+      if (contents) copy.set(N('Contents'), contents);
       return PDFPage.of(copy, ctx.register(copy), doc);
     });
     const targets = [pages[i], ...extra];
@@ -260,4 +264,16 @@ export async function dividePages(bytes: Uint8Array, indices: number[], o: Divid
     });
   }
   return { bytes: await saveDoc(doc), parts };
+}
+
+/** Copies of a page's content streams (a stream or an array of them), registered anew. */
+function ownContents(ctx: PDFContext, contents: PDFObject | undefined): PDFObject | undefined {
+  const copy = (o: PDFObject): PDFObject => {
+    const target = o instanceof PDFRef ? ctx.lookup(o) : o;
+    return target instanceof PDFStream ? ctx.register(target.clone(ctx)) : o;
+  };
+  if (!contents) return undefined;
+  const target = contents instanceof PDFRef ? ctx.lookup(contents) : contents;
+  if (target instanceof PDFArray) return ctx.obj(target.asArray().map(copy));
+  return copy(contents);
 }

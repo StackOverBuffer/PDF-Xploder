@@ -21,6 +21,8 @@ export async function detectGutter(i: number): Promise<number | null> {
   const vp = page.getViewport({ scale: 1 });
   const canvas = await renderToCanvas(page, Math.min(2, 500 / vp.width));
   const img = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  // Let the canvas go now: dividing hundreds of spreads renders one per page.
+  canvas.width = canvas.height = 0;
   return findGutter(img.data, img.width, img.height);
 }
 
