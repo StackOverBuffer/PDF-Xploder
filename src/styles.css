@@ -477,6 +477,26 @@ select.widget { padding: 0; }
 .perm-editor { display: flex; flex-direction: column; gap: 6px; }
 .perm-row { display: flex; gap: 8px; align-items: baseline; padding-left: 120px; }
 .modal h3.section { margin: 6px 0 0; font-size: 13px; }
+.batch-files { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.batch-files.drag-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.batch-files-head { display: flex; align-items: center; gap: 8px; }
+.batch-empty { margin: 0; padding: 18px 8px; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
+.batch-list { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; }
+.batch-list li { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-bottom: 1px solid var(--border); min-height: 26px; }
+.batch-list li:last-child { border-bottom: none; }
+.batch-list li.dragging { opacity: 0.5; }
+.batch-grip { flex: none; color: var(--muted); cursor: grab; }
+.batch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.batch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-size { flex: none; }
+.batch-tools { flex: none; display: flex; }
+.batch-status { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.batch-status > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-status progress { width: 70px; flex: none; }
+.batch-status.done b { color: var(--ok); }
+.batch-status.failed b { color: var(--danger); }
+.batch-status.skipped b { color: var(--warn); }
+.batch-options { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 
 .widget-layer.design { pointer-events: none; }
 .viewer.tool-select .widget-layer.design > *, .viewer.tool-hand .widget-layer.design > * { pointer-events: auto; }
