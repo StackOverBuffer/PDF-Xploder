@@ -69,6 +69,7 @@ const DE: Record<string, string> = {
   'Recognised text copied to the clipboard.': 'Erkannter Text in die Zwischenablage kopiert.',
   'Text recognised and selected. Press Ctrl+C to copy it.': 'Text erkannt und markiert. Drücken Sie Strg+C, um ihn zu kopieren.',
   'Text recognition failed: {error}': 'Texterkennung fehlgeschlagen: {error}',
+  'Text recognition failed.': 'Texterkennung fehlgeschlagen.',
 };
 
 export default DE;

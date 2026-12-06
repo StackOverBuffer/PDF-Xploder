@@ -4,6 +4,9 @@
  * start the engine again each time.
  */
 import { useStore } from './store';
+import { can } from './permissions';
+import { tf, tr } from '../lib/i18n';
+import { useTextBox } from '../components/TextBoxSelect';
 import { pdfjs } from '../lib/pdfjs';
 import type { VRect } from '../lib/geometry';
 import type { PageGeom } from '../lib/types';
@@ -75,5 +78,49 @@ export async function recogniseArea(index: number, geom: PageGeom, box: VRect, o
   } finally {
     canvas.width = canvas.height = 0;
     keepAlive();
+  }
+}
+
+/**
+ * Recognise the area, select its text and copy it to the clipboard (Select
+ * Text tool; started by TextBoxSelect's readArea, which shows the area as
+ * being read). `current` turns false when the reading was cancelled.
+ */
+export async function readArea(page: number, box: VRect, current: () => boolean): Promise<void> {
+  const s = useStore.getState();
+  const notify = s.notify;
+  const geom = s.geoms[page];
+  // The result belongs to this document version and page geometry (zoom aside).
+  const live = () => {
+    const n = useStore.getState();
+    return current() && n.docVersion === s.docVersion && n.pdf === s.pdf && n.geoms[page] === geom;
+  };
+  const stop = () => {
+    if (current()) useTextBox.setState({ reading: null });
+  };
+  if (!can('copy')) {
+    stop();
+    return notify(tr('Copying is not allowed by this document’s security settings.'), 'error');
+  }
+  if (!s.pdf || !geom) return stop();
+  try {
+    const res = await recogniseArea(page, geom, box, (status) => {
+      if (live()) useTextBox.setState({ reading: { page, box, status } });
+    });
+    if (!live()) return stop();
+    useTextBox.setState({ reading: null });
+    if (!res.text) return notify(tr('No text was recognised in this area.'));
+    useTextBox.setState({ sel: { page, rects: res.rects, text: res.text } });
+    try {
+      await navigator.clipboard.writeText(res.text);
+      notify(tr('Recognised text copied to the clipboard.'));
+    } catch {
+      // Some browsers allow clipboard writes only right after a click or key press.
+      notify(tr('Text recognised and selected. Press Ctrl+C to copy it.'));
+    }
+  } catch (e) {
+    if (!current()) return;
+    stop();
+    notify(tf('Text recognition failed: {error}', { error: e instanceof Error ? e.message : String(e) }), 'error');
   }
 }

@@ -10,8 +10,7 @@ import { styleFor, uid, useStore } from '../store/store';
 import { can, useCan } from '../store/permissions';
 import { viewRectToPdf, type VRect } from '../lib/geometry';
 import { activeViewer } from '../lib/activeViewer';
-import { tf, tr } from '../lib/i18n';
-import { isArea } from '../lib/ocr/areaText';
+import { tr } from '../lib/i18n';
 import { useContextMenu } from './Menu';
 import { textSelectionMenu } from './contextMenus';
 import type { PageGeom, Pt, TextMarkupKind } from '../lib/types';
@@ -36,6 +35,9 @@ export const useTextBox = create<{ sel: TextBoxSelection | null; reading: AreaRe
 
 let readingSeq = 0;
 
+/** A box worth recognising (view units at scale 1): a click or a sliver is not one. */
+const isArea = (b: VRect) => b.width >= 6 && b.height >= 6;
+
 /** Forget an area being recognised: its result is dropped when it arrives. */
 export function cancelReading() {
   readingSeq++;
@@ -52,42 +54,18 @@ useStore.subscribe((s, prev) => {
 
 /**
  * Recognise the text in `box` (view space at scale 1) of a page, select it and
- * copy it to the clipboard. For areas without a text layer: scans and pictures.
+ * copy it to the clipboard (store/areaOcr.ts, loaded on demand).
  */
-export async function readArea(page: number, box: VRect): Promise<void> {
-  const s = useStore.getState();
-  const notify = s.notify;
-  if (!can('copy')) return notify(tr('Copying is not allowed by this document’s security settings.'), 'error');
-  const geom = s.geoms[page];
-  if (!s.pdf || !geom) return;
+export function readArea(page: number, box: VRect): void {
   const seq = ++readingSeq;
-  // The result belongs to this document version and page geometry (zoom aside).
-  const live = () => {
-    const n = useStore.getState();
-    return seq === readingSeq && n.docVersion === s.docVersion && n.pdf === s.pdf && n.geoms[page] === geom;
-  };
   useTextBox.setState({ sel: null, reading: { page, box, status: 'Recognising text…' } });
-  try {
-    const { recogniseArea } = await import('../store/areaOcr');
-    const res = await recogniseArea(page, geom, box, (status) => {
-      if (live()) useTextBox.setState({ reading: { page, box, status } });
+  import('../store/areaOcr')
+    .then((m) => m.readArea(page, box, () => seq === readingSeq))
+    .catch(() => {
+      // The module could not load (offline before it was cached).
+      if (seq === readingSeq) useTextBox.setState({ reading: null });
+      useStore.getState().notify(tr('Text recognition failed.'), 'error');
     });
-    if (!live()) return;
-    useTextBox.setState({ reading: null });
-    if (!res.text) return notify(tr('No text was recognised in this area.'));
-    useTextBox.setState({ sel: { page, rects: res.rects, text: res.text } });
-    try {
-      await navigator.clipboard.writeText(res.text);
-      notify(tr('Recognised text copied to the clipboard.'));
-    } catch {
-      // Some browsers allow clipboard writes only right after a click or key press.
-      notify(tr('Text recognised and selected. Press Ctrl+C to copy it.'));
-    }
-  } catch (e) {
-    if (seq !== readingSeq) return;
-    useTextBox.setState({ reading: null });
-    notify(tf('Text recognition failed: {error}', { error: e instanceof Error ? e.message : String(e) }), 'error');
-  }
 }
 
 interface Seg {
@@ -269,7 +247,7 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
         if (!pageEl || !isArea(box)) return;
         const found = textInBox(pageEl, box, S);
         // No text there (a scan or a picture of text), or Alt held: recognise it.
-        if (e.altKey || !found.rects.length) void readArea(index, box);
+        if (e.altKey || !found.rects.length) readArea(index, box);
         else useTextBox.setState({ sel: { page: index, rects: found.rects, text: found.text } });
       }}
       onPointerCancel={() => setDrag(null)}

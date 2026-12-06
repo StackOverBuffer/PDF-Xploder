@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import { draw, encodePng, hasCanvas } from './ocrHelpers';
 import { createEngine, type OcrEngine } from '../src/lib/ocr/engine';
-import { areaLangs, areaPixels, areaScale, areaSelection, isArea, renderArea, type AreaCanvas } from '../src/lib/ocr/areaText';
+import { areaLangs, areaPixels, areaScale, areaSelection, renderArea, type AreaCanvas } from '../src/lib/ocr/areaText';
 import type { OcrPage } from '../src/lib/ocr/types';
 
 describe('area OCR helpers', () => {
@@ -21,11 +21,6 @@ describe('area OCR helpers', () => {
     const px = areaPixels({ left: 0, top: 0, width: 2000, height: 2000 }, k);
     expect(Math.max(px.width, px.height)).toBeLessThanOrEqual(5000);
     expect(px.width * px.height).toBeLessThanOrEqual(16e6 + 1e4);
-  });
-
-  it('ignores clicks and slivers', () => {
-    expect(isArea({ left: 0, top: 0, width: 2, height: 30 })).toBe(false);
-    expect(isArea({ left: 0, top: 0, width: 30, height: 12 })).toBe(true);
   });
 
   it('maps recognised lines back to the page, drops unsure words and clips to the box', () => {

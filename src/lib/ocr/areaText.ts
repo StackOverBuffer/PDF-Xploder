@@ -14,8 +14,6 @@ const MAX_SIDE = 5000;
 const MAX_PIXELS = 16e6;
 /** Words Tesseract is less sure of than this are noise (specks, lines, picture edges). */
 const MIN_CONF = 30;
-/** The smallest area (view units at scale 1, i.e. points) worth recognising: a click is not a box. */
-export const MIN_AREA_SIDE = 6;
 
 /** Scale (pixels per view unit) to draw `box` at. */
 export function areaScale(box: VRect, dpi = AREA_DPI): number {
@@ -26,9 +24,6 @@ export function areaScale(box: VRect, dpi = AREA_DPI): number {
   k = Math.min(k, Math.sqrt(MAX_PIXELS / (w * h)));
   return k;
 }
-
-/** Whether a box is big enough to recognise. */
-export const isArea = (box: VRect) => box.width >= MIN_AREA_SIDE && box.height >= MIN_AREA_SIDE;
 
 /** Pixel size of the image for `box` at scale `k`. */
 export const areaPixels = (box: VRect, k: number) => ({ width: Math.max(1, Math.round(box.width * k)), height: Math.max(1, Math.round(box.height * k)) });
