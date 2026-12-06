@@ -29,7 +29,6 @@ import { tr, useLang, useT } from '../lib/i18n';
 import { installApp, usePwa } from '../lib/pwa';
 import { CommandSearch } from './CommandSearch';
 import { exportMeasurementsCsv } from '../store/measureCommands';
-import { exportCommentData, importCommentData } from '../store/dataExchange';
 import { forgetRecent, setSessionEnabled, useSession, type RecentFile } from '../store/session';
 import { Menu, rectAnchor } from './Menu';
 import { setTheme, useTheme } from '../lib/theme';
@@ -608,10 +607,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<FileSpreadsheet size={L} />} label="Export comments CSV" title="Save every comment as a CSV file" disabled={noDoc} onClick={extra.exportCommentsCsv} />
         </Group>
         <Group label="Exchange">
-          <Btn icon={<FileInput size={L} />} label="Import data" title="Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)" disabled={noDoc || (!canAnnotate && !canSign)} onClick={importCommentData} />
+          <Btn icon={<FileInput size={L} />} label="Import data" title="Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)" disabled={noDoc || (!canAnnotate && !canSign)} onClick={() => void import('../store/dataExchange').then((m) => m.importCommentData())} />
           <Btn icon={<FileOutput size={L} />} label="Export data" title="Save the comments and form data as an FDF or XFDF file for Acrobat and other editors" disabled={noDoc} menu={[
-            { label: 'XFDF (XML)', onClick: () => void exportCommentData('xfdf') },
-            { label: 'FDF', onClick: () => void exportCommentData('fdf') },
+            { label: 'XFDF (XML)', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('xfdf')) },
+            { label: 'FDF', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('fdf')) },
           ]} />
         </Group>
         <Group label="Signatures">
