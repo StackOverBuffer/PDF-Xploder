@@ -283,11 +283,9 @@ function xfdfAnnot(a: PageAnnot, doc: PDFDocument): string {
   if (width !== undefined) add('width', fmt(width));
   const dash = bs instanceof PDFDict ? nameOrStr(bs.lookup(N('S'))) : undefined;
   const be = get('BE');
-  if (be instanceof PDFDict && nameOrStr(be.lookup(N('S'))) === 'C') {
-    add('style', 'cloudy');
-    add('intensity', fmt(num(be.lookup(N('I'))) ?? 1));
-  } else if (be instanceof PDFDict && nameOrStr(be.lookup(N('S'))) === 'Cloudy') {
-    // Some writers (and earlier versions of this app) spell it out.
+  const effect = be instanceof PDFDict ? nameOrStr(be.lookup(N('S'))) : undefined;
+  // The standard effect is /C; some writers (this app among them) spell it out.
+  if (be instanceof PDFDict && (effect === 'C' || effect === 'Cloudy')) {
     add('style', 'cloudy');
     add('intensity', fmt(num(be.lookup(N('I'))) ?? 1));
   } else if (dash === 'D') add('style', 'dash');
@@ -415,7 +413,7 @@ function toFdf(doc: PDFDocument, annots: PageAnnot[], fields: FieldEntry[], file
   for (const ref of list) visit(ref, true);
 
   const fdf = ctx.obj({}) as PDFDict;
-  fdf.set(N('F'), PDFString.of(fileName.replace(/[\\()]/g, '')));
+  fdf.set(N('F'), PDFHexString.fromText(fileName));
   const ids = fileIds(doc);
   if (ids) fdf.set(N('ID'), ctx.obj([PDFHexString.of(ids[0]), PDFHexString.of(ids[1])]));
   if (list.length) fdf.set(N('Annots'), ctx.obj(list));
@@ -674,7 +672,12 @@ function fieldValues(doc: PDFDocument, raw: Map<string, string[]>): { fields: Re
   for (const [name, values] of raw) {
     const f = form.getFieldMaybe(name);
     const v = values[0] ?? '';
-    if (f instanceof PDFTextField) fields[name] = values.join('\n').replace(/\r\n?/g, '\n');
+    if (f instanceof PDFTextField) {
+      // Longer than the field allows: pdf-lib refuses the value at every later save.
+      const max = f.getMaxLength();
+      const text = values.join('\n').replace(/\r\n?/g, '\n');
+      fields[name] = max !== undefined && max > 0 ? text.slice(0, max) : text;
+    }
     else if (f instanceof PDFCheckBox) fields[name] = v !== '' && v !== 'Off';
     else if (f instanceof PDFRadioGroup) {
       if (v === '' || v === 'Off') fields[name] = '';
@@ -697,7 +700,15 @@ function fieldValues(doc: PDFDocument, raw: Map<string, string[]>): { fields: Re
 export async function importData(pdfBytes: Uint8Array, data: Uint8Array, newId: () => string): Promise<ImportDataResult> {
   const format = detectFormat(data);
   if (!format) throw new Error('This is not an FDF or XFDF file.');
-  const raw = format === 'fdf' ? await readFdf(data) : readXfdf(new TextDecoder('utf-8').decode(data));
+  let raw: RawAnnots;
+  try {
+    raw = format === 'fdf' ? await readFdf(data) : readXfdf(new TextDecoder('utf-8').decode(data));
+  } catch (e) {
+    // Our own messages stay; a parser's error (with its byte offset) says nothing to people.
+    if (e instanceof Error && /^This /.test(e.message)) throw e;
+    console.error(e);
+    throw new Error(format === 'fdf' ? 'This FDF file is damaged and cannot be read.' : 'This XFDF file is damaged and cannot be read.');
+  }
   const doc = await load(pdfBytes);
   const pages = doc.getPages();
   // Only the file's annotations are read: the document's own stay out of the scratch copy.

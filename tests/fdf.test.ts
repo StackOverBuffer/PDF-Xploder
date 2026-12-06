@@ -164,7 +164,23 @@ describe('XFDF', () => {
     const pdf = await sampleDoc();
     await expect(importData(pdf, new TextEncoder().encode('hello'), () => 'x')).rejects.toThrow(/FDF or XFDF/);
     await expect(importData(pdf, new TextEncoder().encode('<?xml version="1.0"?><html/>'), () => 'x')).rejects.toThrow(/XFDF/);
-    await expect(importData(pdf, new TextEncoder().encode('<?xml version="1.0"?><xfdf><annots>'), () => 'x')).rejects.toThrow(/Invalid XML/);
+    await expect(importData(pdf, new TextEncoder().encode('<?xml version="1.0"?><xfdf><annots>'), () => 'x')).rejects.toThrow('This XFDF file is damaged and cannot be read.');
+  });
+});
+
+describe('field values', () => {
+  it('cuts a text value to the field\'s maximum length', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const f = doc.getForm().createTextField('zip');
+    f.setMaxLength(5);
+    f.addToPage(page, { x: 10, y: 10, width: 80, height: 20 });
+    const pdf = await doc.save();
+    const xfdf = '<xfdf xmlns="http://ns.adobe.com/xfdf/"><fields><field name="zip"><value>1234567</value></field></fields></xfdf>';
+    const res = await importData(pdf, new TextEncoder().encode(xfdf), () => 'x');
+    expect(res.fields).toEqual({ zip: '12345' });
+    // The store applies it at every save: that must not throw.
+    await expect(setFormValues(pdf, res.fields)).resolves.toBeInstanceOf(Uint8Array);
   });
 });
 
@@ -197,7 +213,7 @@ trailer
     const out = await exportData(await exportWithAnnotations(pdf, [MODEL.slice(0, 1), []], { privateData: false }), { format: 'fdf', fileName: 'doc.pdf' });
     const text = new TextDecoder('latin1').decode(out.data);
     expect(text.startsWith('%FDF-1.2\n')).toBe(true);
-    expect(text).toContain('/F (doc.pdf)');
+    expect(text).toMatch(/\/F <FEFF0064006F0063002E007000640066>/i);
     expect(text).toContain('/Page 0');
     expect(text).not.toMatch(/\/Type \/Page\b/);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
