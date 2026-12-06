@@ -39,7 +39,9 @@
     "dictionar",
     "node_modules/nspell",
     "hunspell",
-    "node_modules/typo-js"
+    "node_modules/typo-js",
+    "src/lib/divide",
+    "src/store/divideCommands"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"

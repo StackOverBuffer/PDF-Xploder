@@ -362,6 +362,17 @@ const DE: Record<string, string> = {
   'Use + to add one for the current view.': 'Mit + fügen Sie eines für die aktuelle Ansicht hinzu.',
   'Delete “{title}” and its {count} sub-bookmark(s)?': '„{title}“ und {count} untergeordnete(s) Lesezeichen löschen?',
   'Updating bookmarks…': 'Lesezeichen werden aktualisiert…',
+  // dividing pages (Organize › Divide Pages)
+  'Divide Pages': 'Seiten teilen', 'Divide pages': 'Seiten teilen', Divide: 'Teilen', 'Divide into': 'Teilen in',
+  'Cut pages into parts, such as the two pages of a scanned spread': 'Seiten in Teile zerlegen, etwa die zwei Seiten einer gescannten Doppelseite',
+  'Left and right halves': 'Linke und rechte Hälfte', 'Top and bottom halves': 'Obere und untere Hälfte', 'Columns and rows': 'Spalten und Zeilen', Rows: 'Zeilen',
+  'Find the gutter between the two pages': 'Bundsteg zwischen den beiden Seiten suchen',
+  'Right to left (Arabic, Hebrew, Japanese books)': 'Von rechts nach links (arabische, hebräische, japanische Bücher)',
+  'No gutter found: cut in the middle.': 'Kein Bundsteg gefunden: Es wird in der Mitte geteilt.', 'Cut at the gutter.': 'Es wird am Bundsteg geteilt.',
+  'Each part becomes a page of its own. Nothing is cut away: the new pages only show their part of the page.':
+    'Jeder Teil wird zu einer eigenen Seite. Es wird nichts entfernt: Die neuen Seiten zeigen nur ihren Teil der Seite.',
+  'Dividing pages…': 'Seiten werden geteilt…', 'Divided {n} page(s) into {m} pages.': '{n} Seite(n) in {m} Seiten geteilt.',
+  'Choose at least two parts.': 'Wählen Sie mindestens zwei Teile.', 'The parts would be too small.': 'Die Teile wären zu klein.',
   // Lifting restrictions without the permissions password
   'Lift restrictions without the password…': 'Einschränkungen ohne Kennwort aufheben…',
   'PDF permissions are not encryption: the restrictions are a request by the author that PDF software honours. PDF-Xploder can lift them for this session without the permissions password.': 'PDF-Berechtigungen sind keine Verschlüsselung: Die Einschränkungen sind eine Vorgabe des Autors, an die sich PDF-Programme halten. PDF-Xploder kann sie für diese Sitzung ohne Berechtigungskennwort aufheben.',

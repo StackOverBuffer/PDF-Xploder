@@ -20,7 +20,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 10. **Scan cleanup and auto-rotate**: detect each page's orientation and turn it upright, plus binarize, denoise and contrast adjustments to prepare scans for OCR.
 11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
-13. **Smaller jobs**: divide pages (cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and full-screen reading with autoscroll.
+13. **Smaller jobs**: ✅ divide pages (Organize › Divide Pages: cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and full-screen reading with autoscroll.
 
 ## 1. New in recent PDF-XChange versions
 
@@ -204,7 +204,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Delete, Duplicate, Extract, Insert, Move, Rotate, Reverse, Split Pages | ✅ (also copy pages between open documents by dragging thumbnails onto another tab) |
 | Interleave Pages (combine separately scanned front and back sides) | ✅ with a file, in reverse order too; leftover pages of the longer document are appended |
 | Booklet Imposition | ✅ saddle-stitch in the print dialog (two pages per sheet, blanks padded to a multiple of 4); saved as a file too |
-| Posterize (tile a large page over several sheets), Divide Pages (cut each page in halves/quarters) | 🟡 poster: the page enlarged over a chosen number of sheet columns, rows as needed, overlap for gluing, printed or saved; ⬜ divide pages |
+| Posterize (tile a large page over several sheets), Divide Pages (cut each page in halves/quarters) | 🟡 poster: the page enlarged over a chosen number of sheet columns, rows as needed, overlap for gluing, printed or saved; ✅ divide pages: left/right halves (gutter of a scanned spread found from a rendering, right-to-left order too), top/bottom halves or a grid; each part a copy of the page with its own boxes (content kept, not duplicated), comments and form fields go to the part they are on |
 | Rotate Pages by Any Angle (straighten scans) | ⬜ (90° steps and deskew with OCR exist) |
 | Delete Empty Pages, Merge, Normalize, Overlay, Replace, Resize, Swap Pages, Set Margins, Split by Size | ✅ |
 | Normalize Media Box Offsets | ✅ |

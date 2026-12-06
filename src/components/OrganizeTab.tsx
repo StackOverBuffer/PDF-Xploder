@@ -2,7 +2,7 @@ import {
   Hand, TextSelect, Wrench, MousePointer2, Camera, ZoomIn, SquareDashedMousePointer, FilePlus2, FileInput, ImagePlus, ClipboardPaste,
   Trash2, FileX2, FileOutput, ArrowRightLeft, Combine, Split, Copy, Replace, Repeat2, Layers, Shrink, CopyCheck, ArrowDownUp, RotateCcw,
   RotateCw, RefreshCcw, Crop, ScanLine, Scaling, Frame, Droplets, Eraser, PaintBucket, PanelTop, Hash, ListOrdered, Files, Bookmark,
-  FileStack, SquareSplitVertical, Shuffle,
+  FileStack, SquareSplitVertical, Shuffle, Columns2,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
@@ -97,6 +97,7 @@ export function OrganizeTab() {
         <Stack>
           <Btn size="small" icon={<Scaling size={I} />} label="Resize Pages" disabled={!canModify} onClick={open('orgResize')} />
           <Btn size="small" icon={<Frame size={I} />} label="Margins" title="Add page margins" disabled={!canModify} onClick={open('orgMargins')} />
+          <Btn size="small" icon={<Columns2 size={I} />} label="Divide Pages" title="Cut pages into parts, such as the two pages of a scanned spread" disabled={!canAssemble} onClick={open('orgDivide')} />
         </Stack>
       </Group>
       <Group label="Page marks">

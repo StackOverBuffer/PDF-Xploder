@@ -184,6 +184,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Find duplicate pages, by content (structural hash of content and resources) or by appearance (small renderings), then select or delete them
 - Reorder by drag and drop in thumbnails (multi-select with Ctrl/Shift)
 - Rotate pages (direction, odd/even, portrait/landscape only); crop pages or remove white margins automatically (from the rendered page)
+- Divide pages: cut scanned double-page spreads into single pages (finding the gutter, right-to-left order too), or pages into top/bottom halves or a grid; comments and form fields go to the part they are on
 - Resize pages to a paper size (scale the content or only change the page box, with an anchor), add margins, normalise pages (media box = crop box, bake the page rotation into the content, one common size); comments move with the content
 - Watermarks (in front of or behind the content), backgrounds (colour and/or image), headers and footers at six positions, Bates numbering: all written as `/Artifact <</Type /Pagination /Subtype …>>` marked content, so *Remove* finds exactly these marks (and Acrobat's or PDF-XChange's)
 - Page labels (*Seiten nummerieren*): ranges with decimal, roman or letter numbering, prefix and start number; shown in the status bar like PDF-XChange ("iv (4 / 20)")
