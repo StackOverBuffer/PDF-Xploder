@@ -5,7 +5,8 @@
 import { useStore } from './store';
 import { requirePermission } from './permissions';
 import { tf } from '../lib/i18n';
-import { loadForEditing, type ContentEdit, type ObjectInfo } from '../lib/content/page';
+import type { ContentEdit, ObjectInfo } from '../lib/content/page';
+import { loadForEdit as loadForEditing } from '../lib/pageTree';
 import { content as contentW } from '../lib/worker';
 import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
 import { downloadBlob, baseName } from '../lib/download';
@@ -180,6 +181,9 @@ export async function ungroupForms(page: number, ids: number[], editAt?: { x: nu
   const hit = objs.filter((o) => sel.ids.includes(o.id) && o.kind === 'text' && at(o.bbox)).pop();
   if (hit) useStore.setState({ contentEditing: { page, id: hit.id }, contentSelection: { page, ids: [hit.id] } });
 }
+
+/** Start editing text as one paragraph (see paragraphCommands; loaded when first used). */
+export const editParagraph = (page: number, ids: number[], opts?: { lineIfAlone?: boolean }) => import('./paragraphCommands').then((m) => m.editParagraph(page, ids, opts));
 
 /** Render a page region (user-space rect) at high resolution and download it as PNG. */
 export async function exportRegionAsImage(page: number, rect: Rect, label = 'selection') {

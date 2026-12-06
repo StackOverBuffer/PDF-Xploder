@@ -303,7 +303,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
       <>
         <Group label="Tools">
           <ToolBtn tool="hand" icon={<Hand size={L} />} label="Hand" keys="H" />
-          <ToolBtn tool="selectText" icon={<TextSelect size={L} />} label="Select Text" keys="X" />
+          <ToolBtn tool="selectText" icon={<TextSelect size={L} />} label="Select Text" keys="X" title="Drag a box to select text. On a scan the text in the box is recognised (OCR) and copied; hold Alt to recognise any area." />
           <ToolBtn tool="select" icon={<MousePointer2 size={L} />} label="Edit Comments" keys="V" />
           <Stack>
             <ToolBtn tool="snapshot" size="small" icon={<Camera size={I} />} label="Snapshot" keys="G" menu={[

@@ -8,7 +8,7 @@ import * as cmd from './store/commands';
 import { Ribbon } from './components/Ribbon';
 import { TabBar } from './components/TabBar';
 import { FOCUS_COMMAND_SEARCH } from './components/CommandSearch';
-import { copyBoxText, selectAllText, useTextBox } from './components/TextBoxSelect';
+import { cancelReading, copyBoxText, selectAllText, useTextBox } from './components/TextBoxSelect';
 import { addBookmarkAt, takeObjectPaste } from './store/contentActions';
 import { imageFromClipboard, insertImageBlob } from './store/extras';
 import { goToBookmark } from './store/bookmarkCommands';
@@ -124,8 +124,9 @@ function useShortcuts() {
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selected && can('annotate')) {
         e.preventDefault();
         s.deleteAnnotation(s.selected.pageId, s.selected.id);
-      } else if (e.key === 'Escape' && useTextBox.getState().sel) {
+      } else if (e.key === 'Escape' && (useTextBox.getState().sel || useTextBox.getState().reading)) {
         useTextBox.setState({ sel: null });
+        cancelReading();
       } else if (e.key === 'Escape') {
         // Cancel a partly drawn polygon/polyline/cloud before switching back to select.
         window.dispatchEvent(new Event('awesome-pdf:cancel-draft'));
