@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 701,
+    "jsGzipKB": 702,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 701
+    "startupJsGzipKB": 702
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -26,6 +26,10 @@
     "src/lib/printLayout",
     "src/locales/de/",
     "src/components/OcrDialog",
+    "src/components/ParagraphEditor",
+    "src/lib/content/paragraph",
+    "src/lib/content/reflow",
+    "src/store/paragraphCommands",
     "src/components/SecurityDialogs",
     "src/components/OrganizeDialogs",
     "src/components/BookmarkDialogs",

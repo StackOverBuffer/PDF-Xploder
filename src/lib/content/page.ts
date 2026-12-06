@@ -20,6 +20,9 @@ import {
 import { readFont, type FontInfo } from './fonts';
 import { emitObject, emitObjects, initialState, interpret, measureShow, objectBounds, tj, type ContentObject, type GState, type Resources, type TextRun } from './objects';
 import { IDENTITY, isIdentity, maxScale, mul, translate, type M } from './matrix';
+import type { Align, LineGeom } from './paragraph';
+import { lineGeom } from './lineGeom';
+import type { TextEngine } from '../appearance';
 import { isName, name as nm, parseContent, writeContent, type Op } from './syntax';
 import { hexToRgbTuple } from '../color';
 import type { Rect } from '../types';
@@ -170,15 +173,27 @@ export type ContentEdit =
   /** Put objects on an optional content group (layer), or take them off any layer with null. */
   | { type: 'layer'; ids: number[]; ocg: PDFRef | null }
   /** Replace Form XObjects by their content, as separate objects (other objects are left as they are). */
-  | { type: 'ungroup'; ids: number[] };
+  | { type: 'ungroup'; ids: number[] }
+  /**
+   * Replace text lines by `text`, wrapped into lines of the paragraph they form (a line feed
+   * starts a new paragraph). `width` (user space) and `align` override the paragraph's own.
+   */
+  | { type: 'paragraph'; ids: number[]; text: string; width?: number; align?: Align };
 
 const rgb = (hex: string, op: 'rg' | 'RG'): Op => ({ op, args: [...hexToRgbTuple(hex)] });
 
 /** Text drawing helpers with lazily embedded fonts. */
-class TextWriter {
+export class TextWriter {
   private std = new Map<string, PDFFont>();
   private keys = new Map<PDFFont, string>();
+  private engines = new Map<FontChoice, TextEngine>();
   constructor(private page: PDFPage, private fonts: Map<string, FontInfo>) {}
+
+  /** Embed Noto Sans once for all of `texts`, for the following calls of runs(). */
+  async prime(choice: 'NotoSans' | 'NotoSans-Bold', texts: string[]) {
+    const { createTextEngine } = await import('../fonts');
+    this.engines.set(choice, await createTextEngine(this.page.doc, texts, choice === 'NotoSans-Bold' ? 'bold' : 'regular'));
+  }
 
   private keyFor(font: PDFFont): string {
     let k = this.keys.get(font);
@@ -205,8 +220,12 @@ class TextWriter {
     const doc = this.page.doc;
     let pieces: { font: PDFFont; text: string }[];
     if (choice === 'NotoSans' || choice === 'NotoSans-Bold') {
-      const { createTextEngine } = await import('../fonts');
-      pieces = (await createTextEngine(doc, [text], choice === 'NotoSans-Bold' ? 'bold' : 'regular')).runs(text);
+      const primed = this.engines.get(choice);
+      if (primed) pieces = primed.runs(text);
+      else {
+        const { createTextEngine } = await import('../fonts');
+        pieces = (await createTextEngine(doc, [text], choice === 'NotoSans-Bold' ? 'bold' : 'regular')).runs(text);
+      }
     } else {
       let f = this.std.get(choice);
       if (!f) this.std.set(choice, (f = doc.embedStandardFont(choice as StandardFonts)));
@@ -459,6 +478,20 @@ export async function editPage(page: PDFPage, edits: ContentEdit[]): Promise<num
           reindex();
           next.push(...parts);
         }
+        selection = next;
+        break;
+      }
+      case 'paragraph': {
+        const objs = pick(e.ids).filter((o) => o.kind === 'text');
+        if (!objs.length) break;
+        // Loaded on demand: the wrapping code stays out of the start-up bundle.
+        const { reflowParagraph } = await import('./reflow');
+        const next = await reflowParagraph(objs, e, fonts, writer);
+        if (!next) break;
+        const at = Math.min(...objs.map((o) => pos.get(o)!));
+        for (const o of objs) list[pos.get(o)!] = null;
+        list.splice(at, 0, ...next);
+        reindex();
         selection = next;
         break;
       }
@@ -737,6 +770,8 @@ export interface ObjectInfo {
   fontKey?: string;
   /** A form whose content shows text (it can be ungrouped to edit that text). */
   hasText?: boolean;
+  /** For text: the baseline, to find the paragraph a line belongs to. */
+  baseline?: Omit<LineGeom, 'id' | 'text'>;
 }
 
 const toHex = (args: unknown[]): string | undefined => {
@@ -772,6 +807,8 @@ export function describeObjects(pc: PageContent): ObjectInfo[] {
       info.fontSize = Math.round(r.size * maxScale(mul(r.tm, o.state.ctm)) * 100) / 100;
       info.fill = colorOf(o.state.fill);
       Object.assign(info, { Tc: r.Tc, Tw: r.Tw, Tz: r.Tz, Ts: r.Ts });
+      const { origin, end, dir, size } = lineGeom(o, pc.fonts, id);
+      info.baseline = { origin, end, dir, size };
     }
     if (pc.textForms.has(id)) info.hasText = true;
     if (o.kind === 'path') {

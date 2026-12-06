@@ -192,7 +192,8 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Font Replacement | 🟡 change the font of text objects |
 | Enhanced Colour Options for Objects | 🟡 fill/stroke colours |
 | Text List Formatting, Tab Stops, Overtype | ⬜ |
-| Paragraph editing with reflow across lines, editing inside form XObjects, editing path points, convert text to curves | ⬜ |
+| Paragraph editing with reflow across lines | ✅ double-click a paragraph: the text wraps again in the paragraph's width, spacing, indent and alignment, keeping each word's font and colour |
+| Editing inside form XObjects, editing path points, convert text to curves | ⬜ |
 | Paste Copied Text as Plain Text / Paste Options | 🟡 paste objects, paste in place |
 | Crop Pages, Partial Cropping, Crop to White Margins | ✅ |
 | Delete, Duplicate, Extract, Insert, Move, Rotate, Reverse, Split Pages | ✅ (also copy pages between open documents by dragging thumbnails onto another tab) |

@@ -181,6 +181,9 @@ export async function ungroupForms(page: number, ids: number[], editAt?: { x: nu
   if (hit) useStore.setState({ contentEditing: { page, id: hit.id }, contentSelection: { page, ids: [hit.id] } });
 }
 
+/** Start editing text as one paragraph (see paragraphCommands; loaded when first used). */
+export const editParagraph = (page: number, ids: number[], opts?: { lineIfAlone?: boolean }) => import('./paragraphCommands').then((m) => m.editParagraph(page, ids, opts));
+
 /** Render a page region (user-space rect) at high resolution and download it as PNG. */
 export async function exportRegionAsImage(page: number, rect: Rect, label = 'selection') {
   if (!requirePermission('copy')) return;
