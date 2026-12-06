@@ -72,7 +72,12 @@ export async function reflowParagraph(objs: ContentObject[], e: Extract<ContentE
     st.noSpace = false;
     noto[choice].push(texts[i]);
   });
-  for (const choice of ['NotoSans', 'NotoSans-Bold'] as const) if (noto[choice].length) await writer.prime(choice, noto[choice]);
+  // Embed Noto Sans once for all the text that needs it.
+  for (const choice of ['NotoSans', 'NotoSans-Bold'] as const) {
+    if (!noto[choice].length) continue;
+    const { createTextEngine } = await import('../fonts');
+    writer.engines.set(choice, await createTextEngine(writer.page.doc, noto[choice], choice === 'NotoSans-Bold' ? 'bold' : 'regular'));
+  }
 
   // Advance of each character, in user space along the line.
   const widths = new Map<string, number>();

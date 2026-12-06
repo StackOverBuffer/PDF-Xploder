@@ -13,6 +13,7 @@ import { addBookmarkAt, takeObjectPaste } from './store/contentActions';
 import { imageFromClipboard, insertImageBlob } from './store/extras';
 import { goToBookmark } from './store/bookmarkCommands';
 import { turnPage } from './store/viewActions';
+import { toggleAutoscroll, toggleFullScreen, useReading } from './store/reading';
 import { Viewer } from './components/Viewer';
 import { usePanes } from './store/panes';
 import { Thumbnails } from './components/Thumbnails';
@@ -23,6 +24,8 @@ import { FormsPanel } from './components/FormsPanel';
 import { SearchPanel } from './components/SearchPanel';
 /** Loaded with the pane: the spell checker is not needed to open documents. */
 const SpellPanel = lazy(() => import('./components/SpellPanel').then((m) => ({ default: m.SpellPanel })));
+/** Full screen and autoscroll controls: loaded when first used. */
+const ReadingControls = lazy(() => import('./components/ReadingControls').then((m) => ({ default: m.ReadingControls })));
 import { DocBanner, SignaturesPanel, XfaBanner } from './components/SignaturesPanel';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { StatusBar } from './components/StatusBar';
@@ -96,6 +99,9 @@ function useShortcuts() {
         if (k === '-') return run(() => s.setScale(s.scale / 1.2));
         if (k === '0') return run(() => s.setScale(s.scale, 'width'));
         if (typing) return;
+        // As in Acrobat: Ctrl+L full screen, Ctrl+Shift+H autoscroll.
+        if (k === 'l' && !e.shiftKey) return run(toggleFullScreen);
+        if (k === 'h' && e.shiftKey) return run(toggleAutoscroll);
         const box = useTextBox.getState().sel;
         if (k === 'c' && box && s.tool === 'selectText') return run(copyBoxText);
         if (k === 'a' && s.tool === 'selectText') return run(() => selectAllText(s.currentPage));
@@ -110,6 +116,8 @@ function useShortcuts() {
         return;
       }
       if (typing || !s.pdf) return;
+      // Reading keys turn pages; a dialog on top keeps its own keys (Esc closes only the dialog).
+      if (!useDialog.getState().open && useReading.getState().onKey?.(e)) return e.preventDefault();
       if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedField && s.formDesign) {
         e.preventDefault();
         cmd.deleteField(s.selectedField.name);
@@ -350,6 +358,13 @@ export function App() {
   }, []);
   useShortcuts();
   useFormFields();
+  const full = useReading((r) => r.full);
+  const reading = useReading((r) => r.full || r.auto);
+  // Closing the document ends full screen and autoscroll.
+  useEffect(() => {
+    if (!hasDoc && useReading.getState().full) toggleFullScreen();
+    if (!hasDoc && useReading.getState().auto) toggleAutoscroll();
+  }, [hasDoc]);
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -362,7 +377,7 @@ export function App() {
 
 
   return (
-    <div className="app">
+    <div className={full ? 'app full-screen' : 'app'}>
       <Ribbon showProps={showProps} toggleProps={() => setShowProps(!showProps)} />
       {showTabs && <TabBar />}
       <div className="workspace" style={{ '--sidebar-w': `${sidebarWidth}px`, '--props-w': `${propsWidth}px` } as React.CSSProperties}>
@@ -393,6 +408,7 @@ export function App() {
         {hasDoc && showProps && <PropertiesPanel />}
       </div>
       {hasDoc && <StatusBar />}
+      {hasDoc && reading && <Suspense fallback={null}><ReadingControls /></Suspense>}
       <Dialogs />
       <BusyShield />
       <Toasts />

@@ -31,7 +31,7 @@ import { textString } from '../pdfStrings';
 
 // ---------------------------------------------------------------- reading
 
-function bytesOf(s: unknown): Uint8Array {
+export function bytesOf(s: unknown): Uint8Array {
   if (s instanceof PDFRawStream) return decodePDFRawStream(s).decode();
   // Streams created in memory (e.g. by drawText) hold their unencoded operators.
   const unencoded = (s as { getUnencodedContents?: () => Uint8Array }).getUnencodedContents;
@@ -40,7 +40,7 @@ function bytesOf(s: unknown): Uint8Array {
   return new Uint8Array(0);
 }
 
-function contentBytes(page: PDFPage): Uint8Array {
+export function contentBytes(page: PDFPage): Uint8Array {
   const c = page.node.Contents();
   const parts: Uint8Array[] = [];
   if (c instanceof PDFArray) for (const r of c.asArray()) parts.push(bytesOf(page.doc.context.lookup(r)), new Uint8Array([10]));
@@ -186,14 +186,9 @@ const rgb = (hex: string, op: 'rg' | 'RG'): Op => ({ op, args: [...hexToRgbTuple
 export class TextWriter {
   private std = new Map<string, PDFFont>();
   private keys = new Map<PDFFont, string>();
-  private engines = new Map<FontChoice, TextEngine>();
-  constructor(private page: PDFPage, private fonts: Map<string, FontInfo>) {}
-
-  /** Embed Noto Sans once for all of `texts`, for the following calls of runs(). */
-  async prime(choice: 'NotoSans' | 'NotoSans-Bold', texts: string[]) {
-    const { createTextEngine } = await import('../fonts');
-    this.engines.set(choice, await createTextEngine(this.page.doc, texts, choice === 'NotoSans-Bold' ? 'bold' : 'regular'));
-  }
+  /** Noto Sans engines made beforehand for several texts (see reflow.ts), used by runs(). */
+  engines = new Map<FontChoice, TextEngine>();
+  constructor(readonly page: PDFPage, private fonts: Map<string, FontInfo>) {}
 
   private keyFor(font: PDFFont): string {
     let k = this.keys.get(font);

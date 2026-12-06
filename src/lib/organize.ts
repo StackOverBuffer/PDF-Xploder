@@ -28,10 +28,13 @@ import { isName, parseContent, writeContent, type Op, type Operand } from './con
 import type { Annotation, PageGeom, Pt, Rect } from './types';
 import { saveDoc } from './pdfSave';
 import type * as MdT from './markdownPdf';
+import type * as DivT from './divide';
 
 // The Markdown parser and layout engine load on the first conversion (in the worker, usually).
 export const markdownToPdf = async (...a: Parameters<typeof MdT.markdownToPdf>) => (await import('./markdownPdf')).markdownToPdf(...a);
 export const textToPdf = async (...a: Parameters<typeof MdT.textToPdf>) => (await import('./markdownPdf')).textToPdf(...a);
+// Dividing pages (Organize › Divide Pages) loads on first use.
+export const dividePages = async (...a: Parameters<typeof DivT.dividePages>) => (await import('./divide')).dividePages(...a);
 
 const load = ops.load;
 const save = (doc: PDFDocument) => saveDoc(doc);

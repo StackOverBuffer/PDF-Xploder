@@ -29,6 +29,7 @@ feels familiar if you know desktop PDF editors like PDF-XChange or Adobe Acrobat
 - **Measure** distances, perimeters and areas on plans and drawings; add **QR codes and barcodes**
 - **Markdown and text to PDF**: open or drop a .md or .txt file and get a formatted PDF with bookmarks and working links
 - **Compress PDFs**: recompress and downsample images, merge duplicate fonts and images, remove unused objects and metadata; see the size before and after
+- **Batch processing**: OCR, compress, watermark or Bates-number many PDFs at once and download the results as a ZIP
 - **Comfortable**: tabs for several documents, command search (Ctrl+K), print dialog with N-up, booklets and posters, dark theme, English and German, session restore, installable as an app that opens PDFs from your desktop
 
 The full feature list, compared with PDF-XChange Editor, is in [ROADMAP.md](ROADMAP.md).
@@ -141,6 +142,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 ### View & navigate
 - Page layouts (View → Page layout): single page (the wheel turns the page at its end), continuous, facing pages and continuous facing, optionally with the first page alone as a cover; Page Down / Page Up move one page or spread. Lazy page rendering, HiDPI canvases
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
+- Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
 - Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy
@@ -184,6 +186,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Find duplicate pages, by content (structural hash of content and resources) or by appearance (small renderings), then select or delete them
 - Reorder by drag and drop in thumbnails (multi-select with Ctrl/Shift)
 - Rotate pages (direction, odd/even, portrait/landscape only); crop pages or remove white margins automatically (from the rendered page)
+- Divide pages: cut scanned double-page spreads into single pages (finding the gutter, right-to-left order too), or pages into top/bottom halves or a grid; comments and form fields go to the part they are on
 - Resize pages to a paper size (scale the content or only change the page box, with an anchor), add margins, normalise pages (media box = crop box, bake the page rotation into the content, one common size); comments move with the content
 - Watermarks (in front of or behind the content), backgrounds (colour and/or image), headers and footers at six positions, Bates numbering: all written as `/Artifact <</Type /Pagination /Subtype …>>` marked content, so *Remove* finds exactly these marks (and Acrobat's or PDF-XChange's)
 - Page labels (*Seiten nummerieren*): ranges with decimal, roman or letter numbering, prefix and start number; shown in the status bar like PDF-XChange ("iv (4 / 20)")
@@ -193,6 +196,10 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Images are downsampled by the resolution they are shown at on the page (also inside Form XObjects) and re-encoded as JPEG only when that makes them clearly smaller; soft masks, colour-key masks and black-and-white scans (1-bit, JBIG2, CCITT) stay lossless; CMYK, JPEG 2000 and other formats are drawn by pdf.js and converted to RGB
 - Identical fonts and images are stored once, uncompressed streams are compressed, unused objects and embedded page thumbnails are removed, object streams are written; metadata can be removed too (except the title, and kept for PDF/A)
 - The result replaces the document only if it is smaller, with the size before and after and Undo
+
+### Batch processing
+- File › Batch: pick or drop many PDF files, put them in order (drag and drop or arrows) and run one action on all of them: OCR (make searchable), Compress (with the presets above), Watermark or Bates numbering (numbers continue from file to file)
+- Files are processed one after the other, each with its own status; a file that fails does not stop the others, files that need a password to open are skipped. Cancel stops before the next file (OCR also stops the current one); the results download as one ZIP, each under the name of its input
 
 ### Edit content
 - **Edit objects** tool (Edit tab) with an *All / Text / Images / Shapes* filter, like PDF-XChange's Edit Content tool: click to select, Shift/Ctrl+click or drag a marquee for several; overlapping objects: click again on the same spot (or Alt+click) for the one underneath, right-click → Select, Tab / Shift+Tab
@@ -221,6 +228,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Fill text fields, checkboxes, radio buttons, dropdowns and list boxes directly on the page or in the Form fields pane (undoable, saved with the document; Unicode values supported)
 - Highlight fillable fields, flatten forms
 - Form design: create text fields, check boxes, radio buttons, dropdowns and list boxes; move, resize, rename and delete fields
+- Detect fields (Form › Detect fields): finds underscores, labelled lines, empty boxes and table cells, check boxes and signature lines on pages without fields, and proposes named text, date, check box, radio and signature fields to review and accept
 - Field properties: read only, required, value locked, excluded from export, **locked** (no moving, resizing, deleting or changing until unlocked), visibility (hidden, no-print, print-only), tooltip; text alignment, font size, max length, multi-line, password, comb, scrolling, spell checking; choice options, custom text, sorting, multiple selection
 
 ### Protect & sign
@@ -257,6 +265,8 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Text style recognition from the pixels of each word: colour, bold (stroke width), italic (stroke slant), underline and strikeout, serif / sans-serif / monospaced; Helvetica, Times and Courier with bold/italic variants, Noto Sans for characters outside WinAnsi
 - Table recognition: ruling lines and cell grids (with merged cells); lines are removed before recognition so they do not turn into characters
 - Detects (and optionally corrects) image skew up to ±15° and wrong page rotation (90°/180°/270°, corrected through the page's rotation)
+- **Auto-rotate** (Convert › Auto-rotate): turns the selected or all pages upright through their page rotation (undoable) — by the direction of their text where they have a text layer, otherwise from the text lines of the rendered page; pages without recognisable text keep their rotation
+- **Clean up scans** (Convert › Clean up scans): black and white by adaptive threshold, speck removal, dark-border removal, brightness and contrast, with a before/after preview; only the page's scanned image is replaced (1-bit when black and white), so the page size and an invisible OCR text layer stay
 - Multi-threaded: several Tesseract workers recognise pages in parallel, with per-page progress and cancel
 - *Limitation:* Style recognition is heuristic: bold serif text is often taken for sans-serif, and very small text (< 8 pt at 150 dpi) gives unreliable bold/italic results
 

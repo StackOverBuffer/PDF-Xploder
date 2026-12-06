@@ -14,7 +14,8 @@ const STORAGE_KEY = 'awesome-pdf.ocr';
 const NOFLEX = { flex: 'none' } as const;
 const INLINE = { display: 'inline-flex', alignItems: 'center', gap: 4 } as const;
 
-function initialSettings(): Settings {
+/** The settings last used for OCR (also the defaults of batch OCR). */
+export function initialSettings(): Settings {
   const defaults: Settings = {
     langs: ['deu', 'eng'],
     mode: 'searchable',
@@ -36,7 +37,7 @@ function initialSettings(): Settings {
   }
 }
 
-const OUTPUTS: { mode: OutputMode; label: string; hint: string }[] = [
+export const OUTPUTS: { mode: OutputMode; label: string; hint: string }[] = [
   { mode: 'searchable', label: 'Searchable Image', hint: 'Keeps the page as it is and adds invisible text, so it can be searched, selected and copied.' },
   { mode: 'editable', label: 'Editable Text and Images', hint: 'Recognised text becomes editable text and tables become lines; the rest of the page stays an image.' },
   { mode: 'fine', label: 'Fine Page Content', hint: 'Replaces the page with the recognised text, table lines and pictures on a white background.' },
