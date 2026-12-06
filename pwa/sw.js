@@ -1,8 +1,16 @@
 /* PDF-Xploder service worker: the whole app is cached at install, so it works offline.
-   Generated into the build by the pwa plugin in vite.config.ts (FILES and VERSION are filled in). */
+   Generated into the build by the pwa plugin in vite.config.ts (FILES, VERSION and CHANNEL are filled in). */
 const FILES = self.__FILES__;
 const VERSION = self.__VERSION__;
-const PRECACHE = `pdf-xploder-${VERSION}`;
+// "" for the released app, "dev" for the dev build that GitHub Pages serves under dev/ (CONTRIBUTING.md).
+// Both share one origin, so each keeps its own app cache and the released app leaves dev/ to the dev build.
+const CHANNEL = self.__CHANNEL__;
+const PREFIX = CHANNEL ? `pdf-xploder-${CHANNEL}-` : 'pdf-xploder-';
+const PRECACHE = `${PREFIX}${VERSION}`;
+/** An app cache of this channel (any version): "pdf-xploder-<hash>", or "pdf-xploder-dev-<hash>" for dev. */
+const isOwnPrecache = (key) => key.startsWith(PREFIX) && /^[0-9a-f]{12}$/.test(key.slice(PREFIX.length));
+/** The dev build's files, which its own service worker handles. */
+const DEV_SCOPE = CHANNEL ? null : new URL('dev/', self.registration.scope).href;
 // Fonts and OCR data loaded on demand from versioned CDN URLs: they never change, so this cache is kept across versions.
 const CDN_CACHE = 'pdf-xploder-cdn';
 const CDN = 'https://cdn.jsdelivr.net/';
@@ -27,7 +35,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        if (key.startsWith('pdf-xploder-') && key !== PRECACHE && key !== CDN_CACHE && key !== DICT_CACHE) await caches.delete(key);
+        if (isOwnPrecache(key) && key !== PRECACHE) await caches.delete(key);
       }
       await self.clients.claim();
     })(),
@@ -62,6 +70,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = req.url;
+  if (DEV_SCOPE && url.startsWith(DEV_SCOPE)) return;
   if (req.mode === 'navigate') e.respondWith(navigate(req));
   // Same-origin files belong to this version (precached, or added to its cache when fetched).
   else if (url.startsWith(self.registration.scope) && isDictionary(url)) e.respondWith(cacheFirst(req, DICT_CACHE));

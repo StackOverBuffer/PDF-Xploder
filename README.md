@@ -49,6 +49,9 @@ auch offline. Die Oberfläche ist vollständig auf Deutsch: [PDF-Xploder auf Deu
 
 ## Development
 
+Day-to-day work goes into the `dev` branch ([try it](https://stackoverbuffer.github.io/PDF-Xploder/dev/));
+`main` holds tested releases. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```bash
 npm install
 npm run dev        # http://localhost:5173
@@ -93,11 +96,12 @@ registers it as a handler for PDF files. The service worker is not used by `npm 
 
 ### Publishing to GitHub Pages
 
-`.github/workflows/pages.yml` builds the app and deploys it to GitHub Pages whenever the
-repository's default branch is pushed (or when run manually from the Actions tab). One-time
-setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The site
-is then served at `https://<owner>.github.io/<repo>/`; the build picks up that sub-path through
-the `BASE_PATH` environment variable (`BASE_PATH=/PDF-Xploder/ npm run build` reproduces it locally).
+`.github/workflows/pages.yml` deploys the released app (`main`) to the site's root and the
+development version (`dev`) under `/dev/` whenever either branch is pushed (or when run manually
+from the Actions tab). One-time setup: in the repository's **Settings → Pages**, set **Source** to
+**GitHub Actions**. The site is then served at `https://<owner>.github.io/<repo>/`; the build picks
+up that sub-path through the `BASE_PATH` environment variable (`BASE_PATH=/PDF-Xploder/ npm run build`
+reproduces it locally). Branches, releases and the dev site: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Search engines and link previews
 
