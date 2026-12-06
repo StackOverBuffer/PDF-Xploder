@@ -634,7 +634,10 @@ button.primary.danger-fill:hover:not(:disabled) { filter: brightness(1.08); back
 .textbox-layer svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .textbox-hit { fill: rgba(0, 90, 255, 0.28); }
 .textbox-marquee { fill: rgba(30, 136, 229, 0.06); stroke: #1e88e5; stroke-width: 1; stroke-dasharray: 4 3; }
-.textbox-note { position: absolute; left: 8px; top: 8px; background: var(--panel); border: 1px solid var(--border); padding: 2px 6px; font-size: 11px; border-radius: 3px; }
+.textbox-marquee.reading { stroke-width: 1.5; animation: textbox-reading 1s linear infinite; }
+@keyframes textbox-reading { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .textbox-marquee.reading { animation: none; } }
+.textbox-note { position: absolute; left: 8px; top: 8px; white-space: nowrap; pointer-events: none; background: var(--panel); border: 1px solid var(--border); padding: 2px 6px; font-size: 11px; border-radius: 3px; }
 .annot-layer.drawing.tool-zoom { cursor: zoom-in; }
 /* Menus: submenus and disabled entries */
 .rmenu button.is-disabled { opacity: 0.45; cursor: default; }

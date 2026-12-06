@@ -311,7 +311,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 |---|---|
 | Perform OCR on Documents | ✅ tesseract.js, runs locally in the browser (Convert → OCR Pages) |
 | Enhanced OCR: style and table recognition, three output types, multithreading, skew/rotation detection and correction | ✅ |
-| OCR Selected Region / Multiple Selected Images via the Context Menu | 🟡 OCR from an image's context menu (whole page); ⬜ region |
+| OCR Selected Region / Multiple Selected Images via the Context Menu | ✅ region: the Select Text rectangle over a scan (or with Alt) recognises and copies its text; 🟡 OCR from an image's context menu (whole page) |
 | Review Recognised Text Before Applying | ⬜ words coloured by confidence, jump between doubtful words, user dictionary, re-OCR a region, then apply |
 | Clean Up Scans Before OCR (denoise, binarize) and OCR a Folder of Files | ✅ clean up scans (Convert › Clean up scans) and OCR of many files at once (File › Batch, results as a ZIP) |
 | OCR when Converting to MS Office Formats | ⬜ (with the Office export) |
