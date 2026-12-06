@@ -559,6 +559,32 @@ const DE: Record<string, string> = {
     '{n} Seite(n) in Bilder umwandeln? Sie werden zu Bildern: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar, und Formularfelder auf ihnen werden entfernt. Kommentare auf diesen Seiten werden ins Bild eingebrannt.',
   'Rasterizing…': 'Wird in Bilder umgewandelt…',
   'Rasterized {n} page(s).': '{n} Seite(n) in Bilder umgewandelt.',
+
+  // scanned pages (Convert › Auto-rotate, Clean up scans)
+  'Auto-rotate': 'Automatisch drehen', 'Auto-rotate pages': 'Seiten automatisch drehen',
+  'Pages with text are turned by the direction of their text, scanned pages by the text lines in their picture. Pages without recognisable text (photos, blank pages) keep their rotation. This sets the page rotation only and can be undone.':
+    'Seiten mit Text werden anhand der Textrichtung gedreht, gescannte Seiten anhand der Textzeilen im Bild. Seiten ohne erkennbaren Text (Fotos, leere Seiten) behalten ihre Drehung. Dabei wird nur die Seitendrehung geändert; dies lässt sich rückgängig machen.',
+  'Turn pages upright by their text': 'Seiten anhand ihres Textes aufrecht drehen',
+  'Detecting page orientation…': 'Seitenausrichtung wird erkannt…',
+  'Turned {n} page(s) upright.': '{n} Seite(n) aufrecht gedreht.',
+  'All pages are already upright.': 'Alle Seiten stehen bereits aufrecht.',
+  '{n} page(s) without recognisable text were left as they are.': '{n} Seite(n) ohne erkennbaren Text wurden unverändert gelassen.',
+  'The document changed in the meantime; nothing was rotated.': 'Das Dokument wurde inzwischen geändert; es wurde nichts gedreht.',
+  'Clean up scans': 'Scans bereinigen', 'Clean-up': 'Bereinigung', 'Cleaning up scans…': 'Scans werden bereinigt…',
+  'Black and white (adaptive threshold)': 'Schwarzweiß (adaptiver Schwellenwert)',
+  'Turn the page into pure black and white with a threshold that adapts to shadows and uneven paper':
+    'Die Seite in reines Schwarzweiß umwandeln, mit einem Schwellenwert, der sich an Schatten und ungleichmäßiges Papier anpasst',
+  'Remove dark borders': 'Dunkle Ränder entfernen',
+  'Paint dark areas that run in from the image edges (scanner lid, page shadow) in the paper colour':
+    'Dunkle Bereiche, die von den Bildrändern hereinreichen (Scannerdeckel, Seitenschatten), in der Papierfarbe übermalen',
+  'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß',
+  'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
+  'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
+  'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.':
+    'Nur das gescannte Bild jeder Seite wird geändert: Die Seitengröße und erkannter Text (OCR) bleiben erhalten.',
+  'None of these pages has a scanned image to clean up.': 'Keine dieser Seiten enthält ein gescanntes Bild, das bereinigt werden kann.',
+  'Cleaned up {n} page(s).': '{n} Seite(n) bereinigt.',
+  '{n} page(s) without a scanned image were skipped.': '{n} Seite(n) ohne gescanntes Bild wurden übersprungen.',
 };
 
 export default DE;
