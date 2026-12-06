@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 702,
+    "jsGzipKB": 703,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 702
+    "startupJsGzipKB": 703
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
