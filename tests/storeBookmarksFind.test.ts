@@ -28,6 +28,8 @@ import { lastMessage, makeDoc, nodePdfjs, openFresh, order, S } from './storeHar
 
 await nodePdfjs();
 
+const ANY = { matchCase: false, wholeWord: false };
+
 /** Answer the app's questions with `answer`, recording them. */
 const asked: string[] = [];
 let answer: boolean = true;
@@ -69,7 +71,7 @@ describe('bookmark commands', () => {
     await withBookmarks([['intro to pdf', 0], ['the results', 2]]);
     await bm.changeCase('upper');
     expect(await titles()).toEqual(['INTRO TO PDF@0', 'THE RESULTS@2']);
-    await bm.replaceInTitles('THE ', '', {});
+    await bm.replaceInTitles('THE ', '', ANY);
     expect(await titles()).toEqual(['INTRO TO PDF@0', 'RESULTS@2']);
     expect(lastMessage()?.msg).toBe(tf('{count} title(s) changed.', { count: 1 }));
     await bm.addText('§ ', '.');
@@ -145,7 +147,7 @@ async function pageTexts(): Promise<string[]> {
 describe('find, replace and redact', () => {
   it('replaces every occurrence in the page text as one undo step', async () => {
     await openFresh(await makeDoc(3));
-    await replaceAll('Page', 'Seite', { matchCase: true });
+    await replaceAll('Page', 'Seite', { matchCase: true, wholeWord: false });
     expect(await pageTexts()).toEqual(['Seite 1', 'Seite 2', 'Seite 3']);
     expect(lastMessage()?.msg).toBe(tf('Replaced {n} occurrence(s) on {pages} page(s).', { n: 3, pages: 3 }));
     expect(S().past).toHaveLength(1);
@@ -154,24 +156,24 @@ describe('find, replace and redact', () => {
   it('says when nothing can be replaced, and ignores an empty query', async () => {
     await openFresh(await makeDoc(1));
     const before = S().bytes;
-    await replaceAll('', 'x', {});
-    await replaceAll('nowhere', 'x', {});
+    await replaceAll('', 'x', ANY);
+    await replaceAll('nowhere', 'x', ANY);
     expect(S().bytes).toBe(before);
     expect(lastMessage()?.msg).toMatch(/^No matches|^Keine/);
   });
 
   it('marks every match for redaction with a little padding, in one undo step', async () => {
     await openFresh(await makeDoc(2));
-    await markMatchesForRedaction('Page 2', {}, []);
+    await markMatchesForRedaction('Page 2', ANY, []);
     const marks = Object.values(S().annotations).flat();
     expect(marks).toHaveLength(1);
     expect(marks[0]).toMatchObject({ type: 'redact', text: 'Page 2' });
     expect(S().annotations[S().pageIds[1]]).toHaveLength(1);
     expect(S().past).toHaveLength(1);
     // A viewer hit where the content has no match (text in a graphic) is marked too.
-    await markMatchesForRedaction('Logo', {}, [{ page: 0, rect: { x: 100, y: 100, w: 30, h: 10 } } as never]);
+    await markMatchesForRedaction('Logo', ANY, [{ page: 0, rect: { x: 100, y: 100, w: 30, h: 10 } } as never]);
     expect(S().annotations[S().pageIds[0]]).toEqual([expect.objectContaining({ rect: { x: 99, y: 99, w: 32, h: 12 } })]);
-    await markMatchesForRedaction('nothing here', {}, []);
+    await markMatchesForRedaction('nothing here', ANY, []);
     expect(lastMessage()?.msg).toBe(tr('No matches.'));
   });
 });
