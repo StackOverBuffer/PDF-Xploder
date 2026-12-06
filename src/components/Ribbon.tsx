@@ -513,6 +513,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Design">
           <Btn icon={<PencilRuler size={L} />} label="Edit form" active={formDesign} disabled={!canDesign} title="Select, move and change form fields" onClick={() => useStore.setState({ formDesign: !formDesign, selectedField: null })} />
+          <Btn icon={<ScanText size={L} />} label="Detect fields" disabled={!canDesign} onClick={() => import('../store/fieldDetect').then((m) => m.detectFormFields())} />
           <ToolBtn tool="fieldText" icon={<TextCursorInput size={L} />} label="Text field" />
           <ToolBtn tool="fieldCheckbox" icon={<SquareCheck size={L} />} label="Check box" />
           <ToolBtn tool="fieldRadio" icon={<CircleDot size={L} />} label="Radio" />
