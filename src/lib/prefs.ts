@@ -24,10 +24,12 @@ export interface Prefs {
   pageLayout: PageLayout;
   /** In the facing layouts, the first page alone (a cover), so spreads pair even and odd pages as in print. */
   coverPage: boolean;
+  /** View › Autoscroll: screen pixels per second. */
+  autoscrollSpeed: number;
 }
 
 const KEY = 'pdf-xploder.prefs';
-export const DEFAULT_PREFS: Prefs = { defaultZoom: 'width', showProps: true, sidebarWidth: 240, propsWidth: 250, ribbonTab: 'Home', backgroundDrawing: 'auto', pageLayout: 'continuous', coverPage: false };
+export const DEFAULT_PREFS: Prefs = { defaultZoom: 'width', showProps: true, sidebarWidth: 240, propsWidth: 250, ribbonTab: 'Home', backgroundDrawing: 'auto', pageLayout: 'continuous', coverPage: false, autoscrollSpeed: 40 };
 
 export const PANE_MIN = 180;
 export const PANE_MAX = 520;

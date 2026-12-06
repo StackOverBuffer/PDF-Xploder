@@ -9,6 +9,7 @@ const DE: Record<string, string> = {
   Delete: 'Löschen', Arrange: 'Anordnen', Deselect: 'Abwählen', 'Select Page Thumbnail': 'Zugehörige Vorschau auswählen',
   'New Stamp from Selection…': 'Neuer Stempel aus Auswahl…', 'New Document from Selection…': 'Neues Dokument aus Auswahl…',
   Export: 'Exportieren', 'Properties…': 'Eigenschaften…', 'Edit Text': 'Text bearbeiten', 'Copy Text': 'Text kopieren',
+  'Edit Paragraph': 'Absatz bearbeiten', 'Edit as One Paragraph': 'Als einen Absatz bearbeiten', Justify: 'Blocksatz',
   'Rotate left': 'Links drehen', 'Rotate right': 'Rechts drehen', 'Flip horizontally': 'Horizontal spiegeln', 'Flip vertically': 'Vertikal spiegeln',
   'Convert to greyscale': 'In Graustufen umwandeln', 'Remove clipping': 'Beschneidungspfad entfernen',
   'Bring to front': 'In den Vordergrund', 'Bring forward': 'Eine Ebene nach vorne', 'Send backward': 'Eine Ebene nach hinten', 'Send to back': 'In den Hintergrund',

@@ -5,13 +5,13 @@
 import {
   ImageUp, Images, FileArchive, Download, Stamp, ScanText, ScanBarcode, BookmarkPlus, Link2, Layers, Hand, Camera, TextSelect,
   ZoomIn, Scissors, Copy, ClipboardPaste, Trash2, BringToFront, BoxSelect, SquareX, LayoutGrid, FilePlus2, FileOutput, Settings2,
-  Pencil, Highlighter, Underline, Strikethrough, Search, MousePointer2, Type, MessageSquareText, MessageSquareOff, Ungroup,
+  Pencil, Highlighter, Underline, Strikethrough, Search, MousePointer2, Type, MessageSquareText, MessageSquareOff, Ungroup, Pilcrow,
 } from 'lucide-react';
 import type { MenuItem } from './Menu';
 import { tr } from '../lib/i18n';
 import { useStore } from '../store/store';
 import { can } from '../store/permissions';
-import { applyContentEdits, exportRegionAsImage, ungroupForms } from '../store/content';
+import { applyContentEdits, editParagraph, exportRegionAsImage, ungroupForms } from '../store/content';
 import * as ca from '../store/contentActions';
 import { copyPageImage } from '../store/extras';
 import { copyBoxText, markupBox, selectAllText, useTextBox } from './TextBoxSelect';
@@ -141,9 +141,12 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
   if (one?.kind === 'text') {
     items.push(
       { label: 'Edit Text', icon: i(Type), disabled: !modify, onClick: () => useStore.setState({ contentEditing: { page, id: one.id } }) },
+      { label: 'Edit Paragraph', icon: i(Pilcrow), disabled: !modify, onClick: () => editParagraph(page, [one.id]) },
       { label: 'Copy Text', icon: i(Copy), disabled: !copy, onClick: () => navigator.clipboard?.writeText(one.text ?? '') },
       null,
     );
+  } else if (chosen.filter((o) => o.kind === 'text').length > 1) {
+    items.push({ label: 'Edit as One Paragraph', icon: i(Pilcrow), disabled: !modify, onClick: () => editParagraph(page, chosen.filter((o) => o.kind === 'text').map((o) => o.id)) }, null);
   }
   items.push(
     { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', disabled: !modify, onClick: () => ca.addBookmarkAt(page, box!.y + box!.h, text) },

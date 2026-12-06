@@ -25,10 +25,11 @@ feels familiar if you know desktop PDF editors like PDF-XChange or Adobe Acrobat
 - **Edit PDF content**: change existing text and images, add text, images and shapes, find and replace, check spelling (English and German)
 - **Forms**: fill any PDF form, create and edit form fields
 - **Sign and protect**: digital signatures with certificates (.p12/.pfx) and validation, AES-256 passwords and permissions, secure redaction (also search & redact)
-- **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition
+- **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition; or drag a box over part of a scan with Select Text to copy its text
 - **Measure** distances, perimeters and areas on plans and drawings; add **QR codes and barcodes**
 - **Markdown and text to PDF**: open or drop a .md or .txt file and get a formatted PDF with bookmarks and working links
 - **Compress PDFs**: recompress and downsample images, merge duplicate fonts and images, remove unused objects and metadata; see the size before and after
+- **Batch processing**: OCR, compress, watermark or Bates-number many PDFs at once and download the results as a ZIP
 - **Comfortable**: tabs for several documents, command search (Ctrl+K), print dialog with N-up, booklets and posters, dark theme, English and German, session restore, installable as an app that opens PDFs from your desktop
 
 The full feature list, compared with PDF-XChange Editor, is in [ROADMAP.md](ROADMAP.md).
@@ -47,6 +48,9 @@ Scans per OCR durchsuchbar machen, schwärzen und mit Passwort schützen – ohn
 auch offline. Die Oberfläche ist vollständig auf Deutsch: [PDF-Xploder auf Deutsch öffnen](https://stackoverbuffer.github.io/PDF-Xploder/?lang=de).
 
 ## Development
+
+Day-to-day work goes into the `dev` branch ([try it](https://stackoverbuffer.github.io/PDF-Xploder/dev/));
+`main` holds tested releases. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 npm install
@@ -92,11 +96,12 @@ registers it as a handler for PDF files. The service worker is not used by `npm 
 
 ### Publishing to GitHub Pages
 
-`.github/workflows/pages.yml` builds the app and deploys it to GitHub Pages whenever the
-repository's default branch is pushed (or when run manually from the Actions tab). One-time
-setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The site
-is then served at `https://<owner>.github.io/<repo>/`; the build picks up that sub-path through
-the `BASE_PATH` environment variable (`BASE_PATH=/PDF-Xploder/ npm run build` reproduces it locally).
+`.github/workflows/pages.yml` deploys the released app (`main`) to the site's root and the
+development version (`dev`) under `/dev/` whenever either branch is pushed (or when run manually
+from the Actions tab). One-time setup: in the repository's **Settings → Pages**, set **Source** to
+**GitHub Actions**. The site is then served at `https://<owner>.github.io/<repo>/`; the build picks
+up that sub-path through the `BASE_PATH` environment variable (`BASE_PATH=/PDF-Xploder/ npm run build`
+reproduces it locally). Branches, releases and the dev site: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Search engines and link previews
 
@@ -141,6 +146,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 ### View & navigate
 - Page layouts (View → Page layout): single page (the wheel turns the page at its end), continuous, facing pages and continuous facing, optionally with the first page alone as a cover; Page Down / Page Up move one page or spread. Lazy page rendering, HiDPI canvases
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
+- Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
 - Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy
@@ -184,6 +190,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Find duplicate pages, by content (structural hash of content and resources) or by appearance (small renderings), then select or delete them
 - Reorder by drag and drop in thumbnails (multi-select with Ctrl/Shift)
 - Rotate pages (direction, odd/even, portrait/landscape only); crop pages or remove white margins automatically (from the rendered page)
+- Divide pages: cut scanned double-page spreads into single pages (finding the gutter, right-to-left order too), or pages into top/bottom halves or a grid; comments and form fields go to the part they are on
 - Resize pages to a paper size (scale the content or only change the page box, with an anchor), add margins, normalise pages (media box = crop box, bake the page rotation into the content, one common size); comments move with the content
 - Watermarks (in front of or behind the content), backgrounds (colour and/or image), headers and footers at six positions, Bates numbering: all written as `/Artifact <</Type /Pagination /Subtype …>>` marked content, so *Remove* finds exactly these marks (and Acrobat's or PDF-XChange's)
 - Page labels (*Seiten nummerieren*): ranges with decimal, roman or letter numbering, prefix and start number; shown in the status bar like PDF-XChange ("iv (4 / 20)")
@@ -194,11 +201,16 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Identical fonts and images are stored once, uncompressed streams are compressed, unused objects and embedded page thumbnails are removed, object streams are written; metadata can be removed too (except the title, and kept for PDF/A)
 - The result replaces the document only if it is smaller, with the size before and after and Undo
 
+### Batch processing
+- File › Batch: pick or drop many PDF files, put them in order (drag and drop or arrows) and run one action on all of them: OCR (make searchable), Compress (with the presets above), Watermark or Bates numbering (numbers continue from file to file)
+- Files are processed one after the other, each with its own status; a file that fails does not stop the others, files that need a password to open are skipped. Cancel stops before the next file (OCR also stops the current one); the results download as one ZIP, each under the name of its input
+
 ### Edit content
 - **Edit objects** tool (Edit tab) with an *All / Text / Images / Shapes* filter, like PDF-XChange's Edit Content tool: click to select, Shift/Ctrl+click or drag a marquee for several; overlapping objects: click again on the same spot (or Alt+click) for the one underneath, right-click → Select, Tab / Shift+Tab
 - Move (drag, arrow keys; Shift = 10 pt / constrain), resize with handles (pictures keep their proportions, Shift resizes them freely; other objects keep them with Shift), rotate with the green handle (Shift snaps to 15°), rotate ±90°, flip, numeric position/size/rotation
 - Arrange: bring to front/forward, send backward/to back; align left/centre/right/top/middle/bottom (to the selection, or to the page for one object); distribute; same width/height
 - Edit existing text in place (double-click a line): the original font is kept when it has the characters, otherwise Noto Sans is used; change font, size, colour, character and word spacing, horizontal scale, baseline shift
+- Edit whole paragraphs: double-click a line of a paragraph (or right-click → Edit Paragraph, or select several lines → Edit as One Paragraph) and the text wraps again as you type. The app finds the lines that belong together (same spacing and size, up to a short line or an indent), keeps their width, line spacing, first-line indent and alignment (left, centred, right or justified, which you can change), and lays the text out again in the page's own fonts. Each word keeps the style of the text it replaces, so bold words and coloured links stay as they were. Drag the box's right edge to change the width; Enter starts a new paragraph, Ctrl+Enter applies, Esc cancels. Text below a paragraph that grows does not move, and comments on the text (highlights) stay where they were
 - Shapes: fill and stroke colour (or none), line width; images: replace (scaled to the original's size), export any selection as a 300 dpi PNG; remove clipping paths; duplicate (Ctrl+D) and delete
 - Add text, images, rectangles, ellipses and lines to the page content itself
 - Paste an image from the clipboard with Ctrl+V (a screenshot, a picture copied in another app, or an image file copied in the file manager): it lands centred on the current page, selected for moving and resizing. With the Edit objects tool it becomes page content, otherwise an image comment
@@ -220,6 +232,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Fill text fields, checkboxes, radio buttons, dropdowns and list boxes directly on the page or in the Form fields pane (undoable, saved with the document; Unicode values supported)
 - Highlight fillable fields, flatten forms
 - Form design: create text fields, check boxes, radio buttons, dropdowns and list boxes; move, resize, rename and delete fields
+- Detect fields (Form › Detect fields): finds underscores, labelled lines, empty boxes and table cells, check boxes and signature lines on pages without fields, and proposes named text, date, check box, radio and signature fields to review and accept
 - Field properties: read only, required, value locked, excluded from export, **locked** (no moving, resizing, deleting or changing until unlocked), visibility (hidden, no-print, print-only), tooltip; text alignment, font size, max length, multi-line, password, comb, scrolling, spell checking; choice options, custom text, sorting, multiple selection
 
 ### Protect & sign
@@ -256,6 +269,8 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Text style recognition from the pixels of each word: colour, bold (stroke width), italic (stroke slant), underline and strikeout, serif / sans-serif / monospaced; Helvetica, Times and Courier with bold/italic variants, Noto Sans for characters outside WinAnsi
 - Table recognition: ruling lines and cell grids (with merged cells); lines are removed before recognition so they do not turn into characters
 - Detects (and optionally corrects) image skew up to ±15° and wrong page rotation (90°/180°/270°, corrected through the page's rotation)
+- **Auto-rotate** (Convert › Auto-rotate): turns the selected or all pages upright through their page rotation (undoable) — by the direction of their text where they have a text layer, otherwise from the text lines of the rendered page; pages without recognisable text keep their rotation
+- **Clean up scans** (Convert › Clean up scans): black and white by adaptive threshold, speck removal, dark-border removal, brightness and contrast, with a before/after preview; only the page's scanned image is replaced (1-bit when black and white), so the page size and an invisible OCR text layer stay
 - Multi-threaded: several Tesseract workers recognise pages in parallel, with per-page progress and cancel
 - *Limitation:* Style recognition is heuristic: bold serif text is often taken for sans-serif, and very small text (< 8 pt at 150 dpi) gives unreliable bold/italic results
 

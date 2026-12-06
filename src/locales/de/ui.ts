@@ -375,6 +375,29 @@ const DE: Record<string, string> = {
   'Use + to add one for the current view.': 'Mit + fügen Sie eines für die aktuelle Ansicht hinzu.',
   'Delete “{title}” and its {count} sub-bookmark(s)?': '„{title}“ und {count} untergeordnete(s) Lesezeichen löschen?',
   'Updating bookmarks…': 'Lesezeichen werden aktualisiert…',
+  // dividing pages (Organize › Divide Pages)
+  'Divide Pages': 'Seiten teilen', 'Divide pages': 'Seiten teilen', Divide: 'Teilen', 'Divide into': 'Teilen in',
+  'Cut pages into parts, such as the two pages of a scanned spread': 'Seiten in Teile zerlegen, etwa die zwei Seiten einer gescannten Doppelseite',
+  'Left and right halves': 'Linke und rechte Hälfte', 'Top and bottom halves': 'Obere und untere Hälfte', 'Columns and rows': 'Spalten und Zeilen', Rows: 'Zeilen',
+  'Find the gutter between the two pages': 'Bundsteg zwischen den beiden Seiten suchen',
+  'Right to left (Arabic, Hebrew, Japanese books)': 'Von rechts nach links (arabische, hebräische, japanische Bücher)',
+  'No gutter found: cut in the middle.': 'Kein Bundsteg gefunden: Es wird in der Mitte geteilt.', 'Cut at the gutter.': 'Es wird am Bundsteg geteilt.',
+  'Each part becomes a page of its own. Nothing is cut away: the new pages only show their part of the page.':
+    'Jeder Teil wird zu einer eigenen Seite. Es wird nichts entfernt: Die neuen Seiten zeigen nur ihren Teil der Seite.',
+  'Dividing pages…': 'Seiten werden geteilt…', 'Divided {n} page(s) into {m} pages.': '{n} Seite(n) in {m} Seiten geteilt.',
+  'Choose at least two parts.': 'Wählen Sie mindestens zwei Teile.', 'The parts would be too small.': 'Die Teile wären zu klein.',
+  // full screen and autoscroll (View › Reading)
+  'Full Screen': 'Vollbild', 'Full screen': 'Vollbild', 'Exit full screen': 'Vollbild beenden', Autoscroll: 'Automatisch blättern',
+  'One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves':
+    'Eine Seite nach der anderen auf dem ganzen Bildschirm; Pfeiltasten oder ein Klick blättern um, Esc beendet',
+  'Scroll through the document by itself; Space pauses, + and − change the speed':
+    'Das Dokument von selbst durchlaufen lassen; die Leertaste hält an, + und − ändern die Geschwindigkeit',
+  'Page {i} of {n}': 'Seite {i} von {n}', Pause: 'Anhalten', Resume: 'Fortsetzen', Space: 'Leertaste', Slower: 'Langsamer', Faster: 'Schneller',
+  'Speed {n}': 'Tempo {n}', 'Stop autoscroll': 'Automatisches Blättern beenden', 'Pause autoscroll': 'Automatisches Blättern anhalten',
+  'Autoscroll faster / slower': 'Automatisch blättern schneller / langsamer',
+  'Autoscroll is paused because your system asks for reduced motion. Press Space to start it.':
+    'Das automatische Blättern ist angehalten, weil Ihr System reduzierte Bewegung wünscht. Drücken Sie die Leertaste, um es zu starten.',
+  'Autoscroll stopped at the end of the document.': 'Das automatische Blättern hat am Ende des Dokuments angehalten.',
   // Lifting restrictions without the permissions password
   'Lift restrictions without the password…': 'Einschränkungen ohne Kennwort aufheben…',
   'PDF permissions are not encryption: the restrictions are a request by the author that PDF software honours. PDF-Xploder can lift them for this session without the permissions password.': 'PDF-Berechtigungen sind keine Verschlüsselung: Die Einschränkungen sind eine Vorgabe des Autors, an die sich PDF-Programme halten. PDF-Xploder kann sie für diese Sitzung ohne Berechtigungskennwort aufheben.',
@@ -528,6 +551,34 @@ const DE: Record<string, string> = {
   'From Markdown or Text File…': 'Aus Markdown- oder Textdatei…',
   'A Markdown or text file is converted to pages first.': 'Eine Markdown- oder Textdatei wird zuerst in Seiten umgewandelt.',
 
+  // batch processing (File › Batch)
+  Batch: 'Stapel\u00adverarbeitung', 'Batch processing': 'Stapelverarbeitung',
+  'Process many PDF files at once: OCR, compress, watermark, Bates numbers': 'Viele PDF-Dateien auf einmal bearbeiten: OCR, Komprimieren, Wasserzeichen, Paginierung',
+  'Download ZIP': 'ZIP herunterladen', Run: 'Ausführen', Files: 'Dateien', 'Remove all': 'Alle entfernen', Action: 'Aktion', Preset: 'Vorgabe',
+  'Drop PDF files here, or choose them with “Add files…”.': 'Legen Sie PDF-Dateien hier ab oder wählen Sie sie mit „Dateien hinzufügen…“ aus.',
+  'No file was processed.': 'Es wurde keine Datei verarbeitet.', 'Processing…': 'Wird verarbeitet…', Error: 'Fehler', 'Not processed': 'Nicht verarbeitet',
+  'OCR (make searchable)': 'OCR (durchsuchbar machen)',
+  'Recognise the text of scanned pages, so it can be searched, selected and copied.':
+    'Den Text gescannter Seiten erkennen, damit er durchsucht, markiert und kopiert werden kann.',
+  'Make the files smaller: recompress images, remove unused objects.': 'Die Dateien verkleinern: Bilder neu komprimieren, unbenutzte Objekte entfernen.',
+  'Put a text watermark on every page.': 'Ein Text-Wasserzeichen auf jede Seite setzen.',
+  'Number all pages of all files consecutively, in the order of the list.': 'Alle Seiten aller Dateien fortlaufend nummerieren, in der Reihenfolge der Liste.',
+  'Skew, rotation, text styles and tables are handled as set in Convert › OCR Pages.':
+    'Schräglage, Drehung, Textstile und Tabellen werden wie unter Umwandeln › OCR-Seiten eingestellt behandelt.',
+  'A file that does not get smaller is kept as it is.': 'Eine Datei, die nicht kleiner wird, bleibt unverändert.',
+  'The numbers continue from file to file in the order of the list.': 'Die Nummern laufen von Datei zu Datei in der Reihenfolge der Liste weiter.',
+  'Files are processed one after the other, in your browser. Each result keeps the name of its file. Files that need a password to open are skipped.':
+    'Die Dateien werden nacheinander in Ihrem Browser verarbeitet. Jedes Ergebnis behält den Namen seiner Datei. Dateien, die zum Öffnen ein Kennwort benötigen, werden übersprungen.',
+  'Part of the app could not be loaded. Reload the page to get the current version.': 'Ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.',
+  'Not a PDF file': 'Keine PDF-Datei', 'Digitally signed: a change would make the signature invalid': 'Digital signiert: Eine Änderung würde die Signatur ungültig machen', 'Needs a password to open': 'Zum Öffnen ist ein Kennwort nötig',
+  'The author does not allow changes to this file': 'Der Autor erlaubt keine Änderungen an dieser Datei',
+  'Already as small as these settings make it; kept unchanged': 'Mit diesen Einstellungen schon so klein wie möglich; unverändert übernommen',
+  'Enter the watermark text.': 'Geben Sie den Text des Wasserzeichens ein.',
+  '{n} done': '{n} fertig', '{n} skipped': '{n} übersprungen', '{n} failed': '{n} fehlgeschlagen', '{n} cancelled': '{n} abgebrochen',
+  'Text recognition failed on every page.': 'Die Texterkennung ist auf allen Seiten fehlgeschlagen.',
+  'All pages already contain text; kept unchanged': 'Alle Seiten enthalten bereits Text; unverändert übernommen',
+  '{n} page(s) recognised, {words} words': '{n} Seite(n) erkannt, {words} Wörter', '{n} already with text': '{n} bereits mit Text',
+
   // image export dialog (Convert › To image)
   'Export pages as images': 'Seiten als Bilder exportieren',
   'No pages are selected in the thumbnail panel.': 'In der Miniaturenleiste sind keine Seiten ausgewählt.',
@@ -545,6 +596,46 @@ const DE: Record<string, string> = {
     '{n} Seite(n) in Bilder umwandeln? Sie werden zu Bildern: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar, und Formularfelder auf ihnen werden entfernt. Kommentare auf diesen Seiten werden ins Bild eingebrannt.',
   'Rasterizing…': 'Wird in Bilder umgewandelt…',
   'Rasterized {n} page(s).': '{n} Seite(n) in Bilder umgewandelt.',
+
+  // scanned pages (Convert › Auto-rotate, Clean up scans)
+  'Auto-rotate': 'Automatisch drehen', 'Auto-rotate pages': 'Seiten automatisch drehen',
+  'Pages with text are turned by the direction of their text, scanned pages by the text lines in their picture. Pages without recognisable text (photos, blank pages) keep their rotation. This sets the page rotation only and can be undone.':
+    'Seiten mit Text werden anhand der Textrichtung gedreht, gescannte Seiten anhand der Textzeilen im Bild. Seiten ohne erkennbaren Text (Fotos, leere Seiten) behalten ihre Drehung. Dabei wird nur die Seitendrehung geändert; dies lässt sich rückgängig machen.',
+  'Turn pages upright by their text': 'Seiten anhand ihres Textes aufrecht drehen',
+  'Detecting page orientation…': 'Seitenausrichtung wird erkannt…',
+  'Turned {n} page(s) upright.': '{n} Seite(n) aufrecht gedreht.',
+  'All pages are already upright.': 'Alle Seiten stehen bereits aufrecht.',
+  '{n} page(s) without recognisable text were left as they are.': '{n} Seite(n) ohne erkennbaren Text wurden unverändert gelassen.',
+  'The document changed in the meantime; nothing was rotated.': 'Das Dokument wurde inzwischen geändert; es wurde nichts gedreht.',
+  'Clean up scans': 'Scans bereinigen', 'Clean-up': 'Bereinigung', 'Cleaning up scans…': 'Scans werden bereinigt…',
+  'Black and white (adaptive threshold)': 'Schwarzweiß (adaptiver Schwellenwert)',
+  'Turn the page into pure black and white with a threshold that adapts to shadows and uneven paper':
+    'Die Seite in reines Schwarzweiß umwandeln, mit einem Schwellenwert, der sich an Schatten und ungleichmäßiges Papier anpasst',
+  'Remove dark borders': 'Dunkle Ränder entfernen',
+  'Paint dark areas that run in from the image edges (scanner lid, page shadow) in the paper colour':
+    'Dunkle Bereiche, die von den Bildrändern hereinreichen (Scannerdeckel, Seitenschatten), in der Papierfarbe übermalen',
+  'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß',
+  'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
+  'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
+  'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.':
+    'Nur das gescannte Bild jeder Seite wird geändert: Die Seitengröße und erkannter Text (OCR) bleiben erhalten.',
+  'None of these pages has a scanned image to clean up.': 'Keine dieser Seiten enthält ein gescanntes Bild, das bereinigt werden kann.',
+  'Cleaned up {n} page(s).': '{n} Seite(n) bereinigt.',
+  '{n} page(s) without a scanned image were skipped.': '{n} Seite(n) ohne gescanntes Bild wurden übersprungen.',
+  // detect form fields (Form › Detect fields)
+  'Detect fields': 'Felder erkennen',
+  'Propose form fields from the lines, boxes and labels on the pages': 'Formularfelder anhand der Linien, Kästchen und Beschriftungen auf den Seiten vorschlagen',
+  'Detecting form fields…': 'Formularfelder werden erkannt…',
+  'No new form fields were found.': 'Es wurden keine neuen Formularfelder gefunden.',
+  'No form fields were found. This looks like a scan without text: run OCR first (Convert › OCR Pages), then detect again.':
+    'Es wurden keine Formularfelder gefunden. Dies scheint ein Scan ohne Text zu sein: Führen Sie zuerst eine Texterkennung aus (Umwandeln › Seiten OCR) und erkennen Sie die Felder dann erneut.',
+  'Found {n} possible field(s). Check them, then accept them.': '{n} mögliche(s) Feld(er) gefunden. Prüfen Sie sie und übernehmen Sie sie dann.',
+  'Detected fields': 'Erkannte Felder',
+  'Check the proposed fields on the pages. Accepted fields become real form fields; change a name or type first if needed.':
+    'Prüfen Sie die vorgeschlagenen Felder auf den Seiten. Übernommene Felder werden zu echten Formularfeldern; ändern Sie bei Bedarf vorher Name oder Typ.',
+  'Accept all': 'Alle übernehmen', 'Reject all': 'Alle verwerfen', Accept: 'Übernehmen', Reject: 'Verwerfen',
+  'Field name': 'Feldname', 'Field type': 'Feldtyp', 'Date field': 'Datumsfeld', 'Radio button': 'Optionsfeld',
+  'Adding fields…': 'Felder werden hinzugefügt…', 'Added {n} form field(s).': '{n} Formularfeld(er) hinzugefügt.',
 };
 
 export default DE;

@@ -10,11 +10,17 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 
 1. ✅ **Interleave duplex scans and booklet printing**: done (Organize › Interleave Pages… combines a front-sides and a back-sides scan, in reverse order too, for stacks that were re-fed; Print › Imposition: Booklet orders the pages so two-sided printing folds them into a saddle-stitched booklet; Poster tiles a page over several sheets with an overlap for gluing; Save as PDF stores every print layout — N-up, booklet, poster — as a file).
 2. ✅ **Optimize / compress documents**: done (File › Compress, Share › Compress): presets plus custom quality and resolution, images downsampled by their resolution on the page, CMYK/JPEG 2000 images converted through pdf.js (except for the print preset), duplicate fonts and images merged, unused objects, thumbnails and metadata removed, object streams; size before and after with Undo. Still open: subsetting fully embedded fonts.
-3. **Compare documents**: side by side, with changed text and changed areas marked.
-4. ✅ **Fill & Sign and dynamic stamps**: done (Comment › Fill & Sign: check, cross, date and initials tools for forms without fields; Stamp menu: dynamic variants of Approved, Reviewed and Received that fill in author and date when placed).
-5. 🟡 **Comment workflow**: review status (accepted, rejected…), comment summary, FDF/XFDF import and export (review status, comment summary and CSV export done; FDF/XFDF still open).
-6. **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP; later, a saved chain of several actions.
-7. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
+3. **Compare documents**: side by side, with a word-level text diff from the text layer, a raster-difference overlay for changed areas, and a change list that jumps between edits.
+4. **Pattern-based redaction**: find and redact personal data by pattern — IBAN and credit-card numbers with checksum validation, phone numbers, email addresses, custom regex — review the matches on the page, then apply them like Find & Redact; plus redaction code sets and blurred/pixelated overlays.
+5. ✅ **Fill & Sign and dynamic stamps**: done (Comment › Fill & Sign: check, cross, date and initials tools for forms without fields; Stamp menu: dynamic variants of Approved, Reviewed and Received that fill in author and date when placed).
+6. 🟡 **Comment workflow**: review status (accepted, rejected…), comment summary, FDF/XFDF import and export (review status, comment summary and CSV export done; FDF/XFDF still open).
+7. 🟡 **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP — done (File › Batch: files in any order, one at a time, a status per file, password-protected files skipped, Bates numbers continued across the files). Still open: a saved chain of several actions, and the same DOM-free editing code as a Node command-line tool and an opt-in MCP server over stdio (Stirling-PDF's pipelines, REST API and MCP server show the demand for exactly this).
+8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
+9. ✅ **Auto-detect form fields**: done (Form › Detect fields: text, date, check box, radio and signature fields proposed from underscores, box glyphs, labelled rules, empty boxes and table cells, combs, and the rulings of scans with a text layer; reviewed on the page and in a list, accepted in one undoable step).
+10. ✅ **Scan cleanup and auto-rotate**: done (Convert › Auto-rotate turns pages upright by their text layer or, for scans, by the text lines in the picture; Convert › Clean up scans: adaptive black and white, speck removal, dark-border removal, brightness and contrast, with a before/after preview).
+11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
+12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
+13. **Smaller jobs**: ✅ divide pages (Organize › Divide Pages: cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and ✅ full-screen reading with autoscroll (View › Full Screen, View › Autoscroll).
 
 ## 1. New in recent PDF-XChange versions
 
@@ -106,7 +112,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 
 | Feature | Status |
 |---|---|
-| PDF to Word / Excel / PowerPoint | ⬜ |
+| PDF to Word / Excel / PowerPoint | ⬜ best-effort export from the text layer: .docx with headings, paragraphs, lists and tables, and tables — digital or from OCR — to .xlsx/.csv; to keep editing and reuse the data, not a pixel-perfect reproduction |
 | PDF to PDF/A / PDF/X | ⬜ |
 | PDF to Plain Text | ⬜ |
 | Export PDFs to WebP / TIFF Images | ✅ Convert › To image: PNG, JPEG, WebP or TIFF, one page or a ZIP of several |
@@ -140,9 +146,9 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create/Edit Fillable Forms | ✅ Edit form mode with properties (read-only, required, locked, tooltip…) |
 | Highlight Form Fields | ✅ |
 | Fields Pane | ✅ |
+| Identify Forms Automatically | ✅ Form › Detect fields: proposals from text, lines, boxes and rulings, reviewed and accepted on the page |
 | Reset Forms | 🟡 discard unsaved form edits |
 | Rename Duplicated Form Fields | ⬜ |
-| Identify Forms Automatically | ⬜ |
 | Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | ⬜ |
 | Email Form Data | ⬜ |
 | Calculate / Validate Values (JavaScript) | ⬜ (run the form's scripts in a sandbox) |
@@ -154,7 +160,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 |---|---|
 | Ribbon UI | ✅ PDF-XChange style tabs, groups, split buttons and menus |
 | Quick Launch / search for commands | ✅ search box beside the ribbon tabs (Ctrl+K): finds every ribbon button and menu entry in English or German, shows where it lives and its shortcut, recently used first |
-| Set the UI Language | ✅ German/English throughout, following the browser; ⬜ more languages (French, Spanish, …) |
+| Set the UI Language | ✅ German/English throughout, following the browser; ⬜ more languages — French, Spanish and Dutch first, from community translations of the per-language locale files |
 | Dark Page Mode | ✅ dark interface (View → Theme: same as system, light, dark) and inverted page colours |
 | Page Display Options / Default Page Layouts | ✅ single page, continuous, facing, continuous facing, cover page (View → Page layout; remembered) |
 | Right-to-Left Page Layout | ⬜ |
@@ -192,22 +198,23 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Font Replacement | 🟡 change the font of text objects |
 | Enhanced Colour Options for Objects | 🟡 fill/stroke colours |
 | Text List Formatting, Tab Stops, Overtype | ⬜ |
-| Paragraph editing with reflow across lines, editing inside form XObjects, editing path points, convert text to curves | ⬜ |
+| Paragraph editing with reflow across lines | ✅ double-click a paragraph: the text wraps again in the paragraph's width, spacing, indent and alignment, keeping each word's font and colour |
+| Editing inside form XObjects, editing path points, convert text to curves | ⬜ |
 | Paste Copied Text as Plain Text / Paste Options | 🟡 paste objects, paste in place |
 | Crop Pages, Partial Cropping, Crop to White Margins | ✅ |
 | Delete, Duplicate, Extract, Insert, Move, Rotate, Reverse, Split Pages | ✅ (also copy pages between open documents by dragging thumbnails onto another tab) |
 | Interleave Pages (combine separately scanned front and back sides) | ✅ with a file, in reverse order too; leftover pages of the longer document are appended |
 | Booklet Imposition | ✅ saddle-stitch in the print dialog (two pages per sheet, blanks padded to a multiple of 4); saved as a file too |
-| Posterize (tile a large page over several sheets), Divide Pages (cut each page in halves/quarters) | 🟡 poster: the page enlarged over a chosen number of sheet columns, rows as needed, overlap for gluing, printed or saved; ⬜ divide pages |
+| Posterize (tile a large page over several sheets), Divide Pages (cut each page in halves/quarters) | 🟡 poster: the page enlarged over a chosen number of sheet columns, rows as needed, overlap for gluing, printed or saved; ✅ divide pages: left/right halves (gutter of a scanned spread found from a rendering, right-to-left order too), top/bottom halves or a grid; each part a copy of the page with its own boxes (content kept, not duplicated), comments and form fields go to the part they are on |
 | Rotate Pages by Any Angle (straighten scans) | ⬜ (90° steps and deskew with OCR exist) |
 | Delete Empty Pages, Merge, Normalize, Overlay, Replace, Resize, Swap Pages, Set Margins, Split by Size | ✅ |
 | Normalize Media Box Offsets | ✅ |
 | Split Pages by Guide Lines | ⬜ |
 | Select Pages Options for Thumbnails | 🟡 multi-select with Ctrl/Shift |
 | Redact Documents | ✅ |
-| Find and Redact, Redaction Code Sets, Blurred/Pixelated Overlays | 🟡 find and redact (exact boxes around every match); ⬜ code sets, blurred/pixelated overlays |
+| Find and Redact, Redaction Code Sets, Blurred/Pixelated Overlays | 🟡 find and redact (exact boxes around every match); ⬜ pattern-based redaction (IBAN, credit card with checksum validation, email, phone, custom regex) with a review list; ⬜ code sets; ⬜ blurred/pixelated overlays |
 | Sanitize Documents | ✅ scripts (JavaScript, launch actions, XFA), form submission and remote actions, attachments, metadata, thumbnails and private data, each optional |
-| Compare Documents | ⬜ |
+| Compare Documents | ⬜ side by side, word-level text diff plus a raster-difference overlay; change list jumps between edits |
 | Layers Pane, Add/Edit/Merge/Remove/Reorder Layers, Links to Layers, Flatten Layers | 🟡 objects can be moved to existing or new layers; ⬜ layers pane |
 | Attachments, Comments, Signatures, Thumbnails, Properties Panes | ✅ |
 | Content, Destinations, Links, History, 3D Model Tree Panes | ⬜ |
@@ -233,7 +240,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Add Barcodes | ✅ QR code, Code 128, EAN-13 (placed like a stamp) |
 | Add JavaScript | ⬜ |
 | Convert Document Colours | 🟡 greyscale: page content, forms, comment appearances, gradients and images; ⬜ other colour conversions, spot colours |
-| Deskew / Enhance Scanned Pages | 🟡 deskew with OCR; ⬜ enhance |
+| Deskew / Enhance Scanned Pages | ✅ deskew with OCR; Convert › Clean up scans (adaptive black and white, specks, dark borders, brightness, contrast) and Convert › Auto-rotate |
 | Rasterize Pages | ✅ Convert › Rasterize (comments are burnt into the image first) |
 | Recompress Document Images | ✅ whole document (File › Compress) or one image (context menu) |
 | View/Edit Document Properties | ✅ |
@@ -262,7 +269,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Open Documents from a URL | ⬜ (works for servers that allow CORS) |
 | Optimize Documents | 🟡 compress: recompress and downsample images, merge duplicates, remove unused objects, thumbnails and metadata, object streams; linearize for fast web view and repair damaged files still open |
 | Print Documents | ✅ print dialog with preview: all / current / selected pages or a range, odd/even subset, reverse order, with or without comments, paper size and orientation, margins, fit / shrink / actual size / custom scale, 1–16 pages per sheet (horizontal or vertical order, page borders), booklet imposition for two-sided printing, poster tiling with overlap, Save as PDF for every layout; printer, copies and duplex in the browser's dialog |
-| Autoscroll, Playback, Page Transitions, Full-Screen Mode | ⬜ |
+| Autoscroll, Playback, Page Transitions, Full-Screen Mode | 🟡 full screen (Ctrl+L: one page at a time fitted to the screen, keys and clicks turn the page, Esc leaves) and autoscroll (Ctrl+Shift+H: smooth, adjustable speed, Space pauses, turns single pages, stops at the end, waits for Space with reduced motion); ⬜ playback, page transitions |
 | Split the Page View, Spreadsheet Split | 🟡 split view side by side or one above the other, each pane with its own zoom and position; ⬜ spreadsheet split (four panes) |
 | Loupe Tool, Pan and Zoom Pane | ⬜ |
 | Zoom Features | ✅ zoom box, presets, fit width/page, Zoom tool, rotate view |
@@ -304,9 +311,9 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 |---|---|
 | Perform OCR on Documents | ✅ tesseract.js, runs locally in the browser (Convert → OCR Pages) |
 | Enhanced OCR: style and table recognition, three output types, multithreading, skew/rotation detection and correction | ✅ |
-| OCR Selected Region / Multiple Selected Images via the Context Menu | 🟡 OCR from an image's context menu (whole page); ⬜ region |
+| OCR Selected Region / Multiple Selected Images via the Context Menu | ✅ region: the Select Text rectangle over a scan (or with Alt) recognises and copies its text; 🟡 OCR from an image's context menu (whole page) |
 | Review Recognised Text Before Applying | ⬜ words coloured by confidence, jump between doubtful words, user dictionary, re-OCR a region, then apply |
-| Clean Up Scans Before OCR (denoise, binarize) and OCR a Folder of Files | ⬜ |
+| Clean Up Scans Before OCR (denoise, binarize) and OCR a Folder of Files | ✅ clean up scans (Convert › Clean up scans) and OCR of many files at once (File › Batch, results as a ZIP) |
 | OCR when Converting to MS Office Formats | ⬜ (with the Office export) |
 
 ## 15. Secure documents
@@ -330,5 +337,5 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create and Edit Fillable Forms | ✅ |
 | Create Customized Dynamic Stamps | 🟡 (dynamic variants of standard stamps; no appearance editor) |
 | Compare Documents | ⬜ |
-| Identify Forms Automatically | ⬜ |
+| Identify Forms Automatically | ✅ |
 | Add Placeholder Tool | ⬜ |

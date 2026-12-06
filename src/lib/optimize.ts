@@ -18,12 +18,14 @@ import {
   PDFStream,
   PDFDocument,
   PDFObjectCopier,
+  type PDFPage,
   type PDFContext,
   type PDFObject,
 } from '@cantoo/pdf-lib';
 import { isName, parseContent } from './content/syntax';
 import { IDENTITY, mul, type M } from './content/matrix';
 import { isPdfA1, saveDoc } from './pdfSave';
+import { loadForEdit } from './pageTree';
 
 export interface OptimizeOptions {
   /** Re-encode images as JPEG at this quality (0–1); undefined leaves image encoding alone. */
@@ -97,6 +99,21 @@ const num = (o: PDFObject | undefined) => (o instanceof PDFNumber ? o.asNumber()
  */
 export function imageDisplaySizes(doc: PDFDocument): Map<string, { w: number; h: number }> {
   const sizes = new Map<string, { w: number; h: number }>();
+  for (const page of doc.getPages())
+    for (const { ref, ctm } of pageImageUses(doc, page)) {
+      // The image fills the unit square: its shown size is the length of the CTM's axes.
+      const w = Math.hypot(ctm[0], ctm[1]);
+      const h = Math.hypot(ctm[2], ctm[3]);
+      const key = ref.toString();
+      const old = sizes.get(key);
+      sizes.set(key, { w: Math.max(w, old?.w ?? 0), h: Math.max(h, old?.h ?? 0) });
+    }
+  return sizes;
+}
+
+/** Every image XObject a page draws (also inside Form XObjects), with the CTM it is drawn with. */
+export function pageImageUses(doc: PDFDocument, page: PDFPage): { ref: PDFRef; ctm: M }[] {
+  const out: { ref: PDFRef; ctm: M }[] = [];
   const ctx = doc.context;
   const walk = (content: Uint8Array, resources: PDFDict | undefined, ctm0: M, depth: number, seen: Set<string>) => {
     let ops;
@@ -117,14 +134,8 @@ export function imageDisplaySizes(doc: PDFDocument): Map<string, { w: number; h:
         const x = ctx.lookup(ref);
         if (!(x instanceof PDFStream)) continue;
         const sub = x.dict.lookup(N('Subtype'));
-        if (sub === N('Image') && ref instanceof PDFRef) {
-          // The image fills the unit square: its shown size is the length of the CTM's axes.
-          const w = Math.hypot(ctm[0], ctm[1]);
-          const h = Math.hypot(ctm[2], ctm[3]);
-          const key = ref.toString();
-          const old = sizes.get(key);
-          sizes.set(key, { w: Math.max(w, old?.w ?? 0), h: Math.max(h, old?.h ?? 0) });
-        } else if (sub === N('Form') && depth < 12) {
+        if (sub === N('Image') && ref instanceof PDFRef) out.push({ ref, ctm });
+        else if (sub === N('Form') && depth < 12) {
           const key = ref instanceof PDFRef ? ref.toString() : '';
           if (key && seen.has(key)) continue;
           const mat = x.dict.lookup(N('Matrix'));
@@ -138,24 +149,22 @@ export function imageDisplaySizes(doc: PDFDocument): Map<string, { w: number; h:
       }
     }
   };
-  for (const page of doc.getPages()) {
-    const c = page.node.Contents();
-    const parts: Uint8Array[] = [];
-    const list = c instanceof PDFArray ? c.asArray().map((r) => ctx.lookup(r)) : [c];
-    for (const s of list) {
-      const b = s instanceof PDFStream ? streamBytes(s) : undefined;
-      if (b) parts.push(b, new Uint8Array([10]));
-    }
-    const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let at = 0;
-    for (const p of parts) {
-      all.set(p, at);
-      at += p.length;
-    }
-    const res = page.node.Resources() ?? (page.node.getInheritableAttribute(N('Resources')) as PDFDict | undefined);
-    walk(all, res, IDENTITY, 0, new Set());
+  const c = page.node.Contents();
+  const parts: Uint8Array[] = [];
+  const list = c instanceof PDFArray ? c.asArray().map((r) => ctx.lookup(r)) : [c];
+  for (const s of list) {
+    const b = s instanceof PDFStream ? streamBytes(s) : undefined;
+    if (b) parts.push(b, new Uint8Array([10]));
   }
-  return sizes;
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.length;
+  }
+  const res = page.node.Resources() ?? (page.node.getInheritableAttribute(N('Resources')) as PDFDict | undefined);
+  walk(all, res, IDENTITY, 0, new Set());
+  return out;
 }
 
 /** A stream's decoded contents, or undefined if a filter is not supported. */
@@ -621,6 +630,25 @@ export async function optimizeDocument(
   const bytes = await saveDoc(doc);
   report.after = bytes.length;
   return { bytes, report };
+}
+
+/** A file size as shown to people: "850 KB", "1.4 MB". */
+export const formatSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/**
+ * Optimize a file, bytes in, bytes out (File › Compress and batch compression). When the
+ * result is not smaller, `bytes` is the input unchanged and `smaller` is false.
+ */
+export async function compressPdf(
+  input: Uint8Array,
+  o: OptimizeOptions,
+  codec: ImageCodec,
+  progress?: (done: number, total: number) => void,
+): Promise<{ bytes: Uint8Array; report: OptimizeReport; smaller: boolean }> {
+  const doc = await loadForEdit(input);
+  const { bytes, report } = await optimizeDocument(doc, o, codec, { before: input.length, progress });
+  const smaller = report.after < report.before;
+  return { bytes: smaller ? bytes : input, report, smaller };
 }
 
 /** The file claims conformance to any part of PDF/A. */

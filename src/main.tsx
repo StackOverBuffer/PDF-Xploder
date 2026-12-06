@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
-import { loadLanguage, useLang } from './lib/i18n';
+import { loadLanguage, tr, useLang } from './lib/i18n';
 import { warmUpWorker } from './lib/worker';
 import { setupPwa } from './lib/pwa';
 import { openFiles } from './store/commands';
@@ -20,6 +20,12 @@ void languageReady.then(() =>
     </StrictMode>,
   ),
 );
+
+// A part of the app that loads on first use could not be fetched (often: a newer version
+// was published while this tab was open). Say so instead of a button doing nothing.
+window.addEventListener('vite:preloadError', () => {
+  useStore.getState().notify(tr('Part of the app could not be loaded. Reload the page to get the current version.'), 'error');
+});
 
 // The command search matches German names too: fetch them when the browser is idle,
 // so the first search does not wait for them.

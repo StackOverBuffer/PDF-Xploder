@@ -1,6 +1,8 @@
 /**
  * Select Text tool, as in PDF-XChange: drag a rectangle and the text inside
- * it is selected (by character, across lines and columns).
+ * it is selected (by character, across lines and columns). Where the area has
+ * no text (a scan, a picture of text) or Alt is held, its text is recognised
+ * (OCR), selected and copied to the clipboard.
  */
 import { memo, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -20,12 +22,51 @@ export interface TextBoxSelection {
   text: string;
 }
 
-export const useTextBox = create<{ sel: TextBoxSelection | null }>()(() => ({ sel: null }));
+/** An area whose text is being recognised. */
+export interface AreaReading {
+  page: number;
+  /** View space at scale 1. */
+  box: VRect;
+  /** What the engine is doing (English; shown translated). */
+  status: string;
+}
+
+export const useTextBox = create<{ sel: TextBoxSelection | null; reading: AreaReading | null }>()(() => ({ sel: null, reading: null }));
+
+let readingSeq = 0;
+
+/** A box worth recognising (view units at scale 1): a click or a sliver is not one. */
+const isArea = (b: VRect) => b.width >= 6 && b.height >= 6;
+
+/** Forget an area being recognised: its result is dropped when it arrives. */
+export function cancelReading() {
+  readingSeq++;
+  if (useTextBox.getState().reading) useTextBox.setState({ reading: null });
+}
 
 // A selection belongs to one document: drop it when another tab becomes active.
 useStore.subscribe((s, prev) => {
-  if (s.activeTab !== prev.activeTab && useTextBox.getState().sel) useTextBox.setState({ sel: null });
+  if (s.activeTab !== prev.activeTab) {
+    if (useTextBox.getState().sel) useTextBox.setState({ sel: null });
+    cancelReading();
+  }
 });
+
+/**
+ * Recognise the text in `box` (view space at scale 1) of a page, select it and
+ * copy it to the clipboard (store/areaOcr.ts, loaded on demand).
+ */
+export function readArea(page: number, box: VRect): void {
+  const seq = ++readingSeq;
+  useTextBox.setState({ sel: null, reading: { page, box, status: 'Recognising text…' } });
+  import('../store/areaOcr')
+    .then((m) => m.readArea(page, box, () => seq === readingSeq))
+    .catch(() => {
+      // The module could not load (offline before it was cached).
+      if (seq === readingSeq) useTextBox.setState({ reading: null });
+      useStore.getState().notify(tr('Text recognition failed.'), 'error');
+    });
+}
 
 interface Seg {
   r: VRect;
@@ -148,6 +189,7 @@ export function markupBox(kind: TextMarkupKind) {
 
 export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }: { index: number; geom: PageGeom; scale: number }) {
   const sel = useTextBox((x) => (x.sel?.page === index ? x.sel : null));
+  const reading = useTextBox((x) => (x.reading?.page === index ? x.reading : null));
   const [drag, setDrag] = useState<{ start: Pt; end: Pt } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
@@ -187,6 +229,7 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
         window.getSelection()?.removeAllRanges();
         const p = pt(e);
         setDrag({ start: p, end: p });
+        cancelReading();
         useTextBox.setState({ sel: null });
       }}
       onPointerMove={(e) => {
@@ -195,7 +238,18 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
         setDrag(d);
         update(d);
       }}
-      onPointerUp={() => setDrag(null)}
+      onPointerUp={(e) => {
+        if (!drag) return;
+        setDrag(null);
+        cancelAnimationFrame(frame.current);
+        const pageEl = ref.current?.parentElement;
+        const box = boxOf({ ...drag, end: pt(e) });
+        if (!pageEl || !isArea(box)) return;
+        const found = textInBox(pageEl, box, S);
+        // No text there (a scan or a picture of text), or Alt held: recognise it.
+        if (e.altKey || !found.rects.length) readArea(index, box);
+        else useTextBox.setState({ sel: { page: index, rects: found.rects, text: found.text } });
+      }}
       onPointerCancel={() => setDrag(null)}
       onDoubleClick={() => selectAllText(index)}
       onContextMenu={(e) => {
@@ -205,11 +259,17 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
     >
       <svg width="100%" height="100%">
         {sel?.rects.map((r, i) => <rect key={i} className="textbox-hit" x={r.left * S} y={r.top * S} width={r.width * S} height={r.height * S} />)}
+        {reading && !drag && <rect className="textbox-marquee reading" x={reading.box.left * S} y={reading.box.top * S} width={reading.box.width * S} height={reading.box.height * S} />}
         {drag && (() => {
           const b = boxOf(drag);
           return <rect className="textbox-marquee" x={b.left * S} y={b.top * S} width={b.width * S} height={b.height * S} />;
         })()}
       </svg>
+      {reading && !drag && (
+        <span className="textbox-note" style={{ left: reading.box.left * S, top: Math.max(0, reading.box.top * S - 24) }}>
+          {tr(reading.status)}
+        </span>
+      )}
       {sel && !drag && !canCopy && <span className="textbox-note">{tr('Copying is not allowed by this document’s security settings.')}</span>}
       {menu.element}
     </div>
