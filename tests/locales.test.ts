@@ -41,11 +41,12 @@ describe('every translated string has a German entry', () => {
     ['src/store/batchCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/components/BatchDialog.tsx', /\bt\('([^']+)'/g],
     ['src/components/FieldDetect.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/components/ScanCleanupDialog.tsx', /\b(?:t|tf)\('([^']+)'|slider\('\w+', '([^']+)'\)/g],
     ['src/store/fieldDetect.ts', /(?:\btf\(|notify\(|run\(|: )'([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {
-      const keys = [...readFileSync(file, 'utf8').matchAll(re)].map((m) => m[1]);
+      const keys = [...readFileSync(file, 'utf8').matchAll(re)].map((m) => m[1] ?? m[2]);
       expect(keys.length, `scan found nothing in ${file}`).toBeGreaterThan(0);
       for (const key of keys) {
         expect(key, key).toBe(key.trim());
