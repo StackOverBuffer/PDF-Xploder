@@ -40,6 +40,19 @@ const DE: Record<string, string> = {
   'There are no comments to summarize.': 'Es gibt keine Kommentare zusammenzufassen.',
   'Export comments CSV': 'Kommentare als CSV exportieren', 'Save every comment as a CSV file': 'Alle Kommentare als CSV-Datei speichern',
   'There are no comments to export.': 'Es gibt keine Kommentare zu exportieren.',
+  // FDF / XFDF exchange (Review tab)
+  Exchange: 'Austausch', 'Import data': 'Daten importieren', 'Export data': 'Daten exportieren',
+  'Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)':
+    'Kommentare und Formulardaten aus einer FDF- oder XFDF-Datei hinzufügen (z. B. aus Acrobat exportiert)',
+  'Save the comments and form data as an FDF or XFDF file for Acrobat and other editors':
+    'Kommentare und Formulardaten als FDF- oder XFDF-Datei für Acrobat und andere Programme speichern',
+  'XFDF (XML)': 'XFDF (XML)', FDF: 'FDF', 'Exporting…': 'Wird exportiert…', 'Importing…': 'Wird importiert…',
+  'There are no comments or form fields to export.': 'Es gibt keine Kommentare oder Formularfelder zu exportieren.',
+  'Exported {c} comment(s) and {f} field value(s).': '{c} Kommentar(e) und {f} Feldwert(e) exportiert.',
+  'Imported {c} comment(s) and {f} field value(s).': '{c} Kommentar(e) und {f} Feldwert(e) importiert.',
+  '{n} comment(s) could not be imported.': '{n} Kommentar(e) konnten nicht importiert werden.',
+  '{n} field(s) are not in this document.': '{n} Feld(er) gibt es in diesem Dokument nicht.',
+  'The file has no comments or form data for this document.': 'Die Datei enthält keine Kommentare oder Formulardaten für dieses Dokument.',
   'Find text…': 'Text suchen…', 'Match case': 'Groß/Klein beachten', 'Highlight all matches': 'Alle Treffer hervorheben', 'Searching…': 'Suche läuft…',
   '{n} match(es)': '{n} Treffer', '{i} of {n}': '{i} von {n}', 'Highlighted {n} match(es).': '{n} Treffer hervorgehoben.',
   'Drag a box on the page for a visible signature': 'Ziehen Sie auf der Seite einen Rahmen für eine sichtbare Signatur auf', 'Sign…': 'Signieren…',
