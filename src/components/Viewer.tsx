@@ -6,6 +6,7 @@ import { PageView } from './PageView';
 import { ViewScale } from './viewScale';
 import { openDropped } from '../store/commands';
 import { usePrefs } from '../lib/prefs';
+import { layoutNow, useReading } from '../store/reading';
 import { activatePane, setOtherView, usePanes, type Pane } from '../store/panes';
 import { computeLayout, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
 import type { TextMarkupKind } from '../lib/types';
@@ -83,8 +84,12 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const storePage = useStore((s) => s.currentPage);
   const otherPage = usePanes((p) => p.other.currentPage);
   const current = active ? storePage : otherPage;
-  const mode = usePrefs((p) => p.pageLayout);
-  const cover = usePrefs((p) => p.coverPage);
+  // Full screen shows single pages whatever the preference.
+  const full = useReading((r) => r.full);
+  const prefMode = usePrefs((p) => p.pageLayout);
+  const prefCover = usePrefs((p) => p.coverPage);
+  const mode = full ? 'single' : prefMode;
+  const cover = !full && prefCover;
   const ref = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<RowRange>({ r0: 0, r1: 1, m0: 0, m1: 1 + BUFFER });
   const [dragOver, setDragOver] = useState(false);
@@ -150,7 +155,7 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
     const el = ref.current;
     const { fit, currentPage } = view();
     const { geoms } = useStore.getState();
-    const { pageLayout, coverPage } = usePrefs.getState();
+    const { pageLayout, coverPage } = layoutNow();
     if (!el || !fit || !geoms.length) return;
     const L1 = computeLayout(geoms, 1, pageLayout, coverPage, rowOfPage(currentPage, pageLayout, coverPage));
     const k = L1.rows.findIndex((r) => r.pages.includes(currentPage));
@@ -267,7 +272,7 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
     const onWheel = (e: WheelEvent) => {
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       if (!e.ctrlKey && !e.metaKey) {
-        const { pageLayout, coverPage } = usePrefs.getState();
+        const { pageLayout, coverPage } = layoutNow();
         if (isContinuous(pageLayout) || !dy) return;
         const atEnd = dy > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 2 : el.scrollTop <= 1;
         if (!atEnd) return;

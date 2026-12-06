@@ -542,6 +542,18 @@ select.widget { padding: 0; }
 .statusbar .nav, .statusbar .zoom { display: flex; align-items: center; gap: 4px; }
 .statusbar .nav input { width: 48px; text-align: center; padding: 2px 4px; }
 .statusbar select { padding: 2px 4px; }
+/* View › Full Screen: the page alone on a dark screen; View › Autoscroll controls. */
+.app.full-screen :is(.ribbon, .tabbar, .statusbar, .sidebar-rail, .sidebar, .pane-resizer, .props, .doc-banner) { display: none; }
+.app.full-screen .viewer { background: #111; display: flex; flex-direction: column; cursor: default; }
+.app.full-screen .viewer.inactive { display: none; }
+.app.full-screen .pages { margin: auto; }
+.reading-bar { position: fixed; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(0,0,0,0.3); font-size: 13px; transition: opacity 0.3s; }
+.reading-bar button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; }
+.reading-bar.faded { opacity: 0; pointer-events: none; }
+.reading-top { top: 10px; right: 12px; }
+.reading-bottom { bottom: 36px; left: 50%; transform: translateX(-50%); }
+.app.full-screen .reading-bottom { bottom: 14px; }
+@media (prefers-reduced-motion: reduce) { .reading-bar { transition: none; } }
 
 /* ---------------------------------------------------------- welcome */
 .welcome { flex: 1; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 30% 20%, var(--welcome-1), var(--welcome-2)); }

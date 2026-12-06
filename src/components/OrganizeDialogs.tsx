@@ -1,14 +1,17 @@
 /** Dialogs of the Organize ("Dokumentaufbau") tab. */
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useStore } from '../store/store';
 import * as cmd from '../store/commands';
 import * as oc from '../store/organizeCommands';
+import { detectGutter, dividePageList } from '../store/divideCommands';
 import * as org from '../lib/organize';
+import { partRects, type DivideOptions } from '../lib/divide';
+import { renderToCanvas } from '../lib/pdfjs';
 import type { Position } from '../lib/pdfOps';
 import { fileBytes, pickFile } from '../lib/download';
 import { OPEN_ACCEPT, textKind } from '../lib/textImport';
-import { tr, useT } from '../lib/i18n';
+import { tf, tr, useT } from '../lib/i18n';
 import { Modal, parseRange, useDialog } from './Dialogs';
 
 const S = useStore.getState;
@@ -543,6 +546,90 @@ function AutoCropDialog({ close }: Close) {
   );
 }
 
+/** The current page with the cut lines and the number of each part, as Divide Pages would cut it. */
+function DividePreview({ page, o, findGutter }: { page: number; o: DivideOptions; findGutter: boolean }) {
+  const t = useT();
+  const host = useRef<HTMLDivElement>(null);
+  const pdf = useStore((s) => s.pdf);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [gutter, setGutter] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const p = await pdf?.getPage(page + 1);
+      if (!p || !live) return;
+      const vp = p.getViewport({ scale: 1 });
+      const k = Math.min(240 / vp.width, 200 / vp.height);
+      const canvas = await renderToCanvas(p, k * (window.devicePixelRatio || 1));
+      if (!live || !host.current) return;
+      canvas.style.width = `${vp.width * k}px`;
+      canvas.style.height = `${vp.height * k}px`;
+      canvas.style.display = 'block';
+      host.current.replaceChildren(canvas);
+      setSize({ width: vp.width * k, height: vp.height * k });
+    })().catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [pdf, page]);
+  useEffect(() => {
+    let live = true;
+    setGutter(null);
+    if (findGutter && o.mode === 'leftRight') detectGutter(page).then((f) => live && setGutter(f)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [page, findGutter, o.mode]);
+  const parts = size ? partRects(size.width, size.height, o, gutter ?? undefined) : [];
+  return (
+    <div className="row" style={{ alignItems: 'flex-start' }}>
+      <span>{t('Preview')}</span>
+      <div>
+        <div style={{ position: 'relative', display: 'inline-block', boxShadow: '0 0 0 1px var(--border)' }} aria-label={tf('Page {n}', { n: page + 1 })}>
+          <div ref={host} style={{ minWidth: 120, minHeight: 80 }} />
+          {parts.map((r, k) => (
+            <div key={k} style={{ position: 'absolute', left: r.left, top: r.top, width: r.width, height: r.height, boxSizing: 'border-box', border: '1px dashed var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+              <span style={{ background: 'var(--accent)', color: '#fff', borderRadius: 9, minWidth: 18, padding: '0 4px', fontSize: 11, textAlign: 'center' }}>{k + 1}</span>
+            </div>
+          ))}
+        </div>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>
+          {tf('Page {n}', { n: page + 1 })}{findGutter && o.mode === 'leftRight' ? ` · ${t(gutter === null ? 'No gutter found: cut in the middle.' : 'Cut at the gutter.')}` : ''}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function DivideDialog({ close }: Close) {
+  const t = useT();
+  const [range, setRange] = useState(() => initialRange('all'));
+  const [o, setO] = useState<DivideOptions>({ mode: 'leftRight', columns: 2, rows: 2, rtl: false });
+  const [findGutter, setFindGutter] = useState(true);
+  const pages = resolvePages(range);
+  const current = S().currentPage;
+  const page = pages.includes(current) || !pages.length ? current : pages[0];
+  const parts = o.mode === 'grid' ? Math.max(1, Math.round(o.columns) || 1) * Math.max(1, Math.round(o.rows) || 1) : 2;
+  return (
+    <Modal title={t('Divide pages')} onClose={close} footer={<Foot close={close} label="Divide" disabled={parts < 2 || !pages.length} ok={() => dividePageList(pages, o, findGutter)} />}>
+      <Hint>Each part becomes a page of its own. Nothing is cut away: the new pages only show their part of the page.</Hint>
+      <Row label="Divide into">
+        <Choice value={o.mode} onChange={(mode) => setO({ ...o, mode })} options={[['leftRight', 'Left and right halves'], ['topBottom', 'Top and bottom halves'], ['grid', 'Columns and rows']]} />
+      </Row>
+      {o.mode === 'grid' && (
+        <>
+          <Row label="Columns"><Num value={o.columns} min={1} max={20} onChange={(columns) => setO({ ...o, columns })} /></Row>
+          <Row label="Rows"><Num value={o.rows} min={1} max={20} onChange={(rows) => setO({ ...o, rows })} /></Row>
+        </>
+      )}
+      {o.mode === 'leftRight' && <Check checked={findGutter} onChange={setFindGutter} label="Find the gutter between the two pages" />}
+      {o.mode !== 'topBottom' && <Check checked={o.rtl} onChange={(rtl) => setO({ ...o, rtl })} label="Right to left (Arabic, Hebrew, Japanese books)" />}
+      <PagesRow value={range} onChange={setRange} />
+      <DividePreview page={page} o={o} findGutter={findGutter} />
+    </Modal>
+  );
+}
+
 function AnchorGrid({ value, onChange }: { value: org.Anchor; onChange: (a: org.Anchor) => void }) {
   const t = useT();
   return (
@@ -729,6 +816,7 @@ export const ORGANIZE_DIALOGS = {
   orgRotate: RotateDialog,
   orgCrop: CropDialog,
   orgAutoCrop: AutoCropDialog,
+  orgDivide: DivideDialog,
   orgResize: ResizeDialog,
   orgMargins: MarginsDialog,
   orgWatermark: WatermarkDialog,

@@ -142,6 +142,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 ### View & navigate
 - Page layouts (View → Page layout): single page (the wheel turns the page at its end), continuous, facing pages and continuous facing, optionally with the first page alone as a cover; Page Down / Page Up move one page or spread. Lazy page rendering, HiDPI canvases
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
+- Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
 - Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy
@@ -185,6 +186,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Find duplicate pages, by content (structural hash of content and resources) or by appearance (small renderings), then select or delete them
 - Reorder by drag and drop in thumbnails (multi-select with Ctrl/Shift)
 - Rotate pages (direction, odd/even, portrait/landscape only); crop pages or remove white margins automatically (from the rendered page)
+- Divide pages: cut scanned double-page spreads into single pages (finding the gutter, right-to-left order too), or pages into top/bottom halves or a grid; comments and form fields go to the part they are on
 - Resize pages to a paper size (scale the content or only change the page box, with an anchor), add margins, normalise pages (media box = crop box, bake the page rotation into the content, one common size); comments move with the content
 - Watermarks (in front of or behind the content), backgrounds (colour and/or image), headers and footers at six positions, Bates numbering: all written as `/Artifact <</Type /Pagination /Subtype …>>` marked content, so *Remove* finds exactly these marks (and Acrobat's or PDF-XChange's)
 - Page labels (*Seiten nummerieren*): ranges with decimal, roman or letter numbering, prefix and start number; shown in the status bar like PDF-XChange ("iv (4 / 20)")

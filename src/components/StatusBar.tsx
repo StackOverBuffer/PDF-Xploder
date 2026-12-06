@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Fullscreen, ZoomIn, ZoomOut } from 'lucide-react';
+import { toggleFullScreen } from '../store/reading';
 import { useStore } from '../store/store';
 import { turnPage } from '../store/viewActions';
 import { usePrefs } from '../lib/prefs';
@@ -75,6 +76,7 @@ export function StatusBar() {
           <option value="page">{t('Fit page')}</option>
         </select>
         <button onClick={() => S().setScale(scale * 1.2)} title={t('Zoom in')}><ZoomIn size={16} /></button>
+        <button onClick={toggleFullScreen} title={`${t('Full screen')} (Ctrl+L)`}><Fullscreen size={16} /></button>
       </div>
     </footer>
   );
