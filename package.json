@@ -59,7 +59,7 @@
     "dictionary-en-gb": "3.0.0",
     "harfbuzzjs": "1.6.1",
     "lucide-react": "0.468.0",
-    "node-forge": "1.4.3",
+    "node-forge": "1.4.4",
     "nspell": "2.1.5",
     "pdfjs-dist": "6.5.438",
     "qrcode-generator": "1.4.4",

@@ -8,6 +8,7 @@ import {
   PDFDocument,
   PDFDropdown,
   PDFField,
+  PDFFont,
   PDFHexString,
   PDFName,
   PDFOptionList,
@@ -321,35 +322,46 @@ export async function createField(bytes: Uint8Array, kind: NewFieldKind, page: n
   const form = doc.getForm();
   const fieldName = name ?? uniqueFieldName(form.getFields().map((f) => f.getName()), kind);
   if (form.getFieldMaybe(fieldName)) throw new Error(`A field named “${fieldName}” already exists.`);
+  placeField(doc, kind, page, rect, fieldName, await doc.embedFont(StandardFonts.Helvetica));
+  return { bytes: await saveForm(doc), name: fieldName };
+}
+
+/** Add a new field with one widget at `rect` (user space) to a loaded document. */
+export function placeField(doc: PDFDocument, kind: NewFieldKind, page: number, rect: Rect, fieldName: string, font: PDFFont): PDFField {
+  const form = doc.getForm();
   const pg = doc.getPage(page);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
   // pdf-lib grows the widget by half its border width on each side; compensate.
   const b = 0.5;
   const at = { x: rect.x + b, y: rect.y + b, width: Math.max(4, rect.w - 2 * b), height: Math.max(4, rect.h - 2 * b), font };
   switch (kind) {
-    case 'text':
-      form.createTextField(fieldName).addToPage(pg, at);
-      break;
-    case 'checkbox':
-      form.createCheckBox(fieldName).addToPage(pg, at);
-      break;
+    case 'text': {
+      const f = form.createTextField(fieldName);
+      f.addToPage(pg, at);
+      return f;
+    }
+    case 'checkbox': {
+      const f = form.createCheckBox(fieldName);
+      f.addToPage(pg, at);
+      return f;
+    }
     case 'dropdown': {
       const d = form.createDropdown(fieldName);
       d.addOptions(['Option 1', 'Option 2', 'Option 3']);
       d.addToPage(pg, at);
-      break;
+      return d;
     }
     case 'list': {
       const l = form.createOptionList(fieldName);
       l.addOptions(['Option 1', 'Option 2', 'Option 3']);
       l.addToPage(pg, at);
-      break;
+      return l;
     }
-    case 'radio':
-      form.createRadioGroup(fieldName).addOptionToPage('Choice1', pg, at);
-      break;
+    case 'radio': {
+      const r = form.createRadioGroup(fieldName);
+      r.addOptionToPage('Choice1', pg, at);
+      return r;
+    }
   }
-  return { bytes: await saveForm(doc), name: fieldName };
 }
 
 /** Add another button to a radio group, below its last one. */

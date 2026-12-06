@@ -1,8 +1,7 @@
 /** Optimize / compress the whole document (File › Compress). */
 import { useStore, reportProgress } from './store';
 import { requirePermission } from './permissions';
-import { load } from '../lib/pdfOps';
-import { optimizeDocument, type ImageCodec, type ImageSource, type OptimizeOptions, type OptimizeReport } from '../lib/optimize';
+import { compressPdf, formatSize, type ImageCodec, type ImageSource, type OptimizeOptions, type OptimizeReport } from '../lib/optimize';
 import { tr } from '../lib/i18n';
 import { closePdf, openPdf } from '../lib/pdfjs';
 
@@ -104,16 +103,14 @@ export function hasSignature(bytes: Uint8Array): boolean {
   return false;
 }
 
-export const formatSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+export { formatSize } from '../lib/optimize';
 
 /** Optimize the open document; it is replaced only if it got smaller. */
 export async function optimize(o: OptimizeOptions): Promise<OptimizeReport | undefined> {
   if (!requirePermission('modify')) return undefined;
   return S().run('Compressing document…', async () => {
-    const before = S().bytes!;
-    const doc = await load(before);
-    const { bytes, report } = await optimizeDocument(doc, o, canvasCodec, { before: before.length, progress: reportProgress });
-    if (report.after >= report.before) {
+    const { bytes, report, smaller } = await compressPdf(S().bytes!, o, canvasCodec, reportProgress);
+    if (!smaller) {
       S().notify(tr('The document is already as small as these settings make it.'));
       return report;
     }

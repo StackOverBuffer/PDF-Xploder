@@ -33,8 +33,11 @@ function dosTime(d: Date): { time: number; date: number } {
   };
 }
 
-/** A ZIP archive of the entries, with UTF-8 file names. */
-export function zip(entries: ZipEntry[]): Uint8Array {
+/**
+ * The pieces of a ZIP archive of the entries, in order: put them in a Blob to hand out a
+ * big archive without copying every file into one more array.
+ */
+export function zipParts(entries: ZipEntry[]): Uint8Array[] {
   const enc = new TextEncoder();
   const locals: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
@@ -83,7 +86,12 @@ export function zip(entries: ZipEntry[]): Uint8Array {
   ev.setUint16(10, entries.length, true);
   ev.setUint32(12, centralSize, true);
   ev.setUint32(16, offset, true);
-  const parts = [...locals, ...centrals, end];
+  return [...locals, ...centrals, end];
+}
+
+/** A ZIP archive of the entries, with UTF-8 file names. */
+export function zip(entries: ZipEntry[]): Uint8Array {
+  const parts = zipParts(entries);
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) {

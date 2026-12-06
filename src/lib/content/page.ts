@@ -28,7 +28,7 @@ import { textString } from '../pdfStrings';
 
 // ---------------------------------------------------------------- reading
 
-function bytesOf(s: unknown): Uint8Array {
+export function bytesOf(s: unknown): Uint8Array {
   if (s instanceof PDFRawStream) return decodePDFRawStream(s).decode();
   // Streams created in memory (e.g. by drawText) hold their unencoded operators.
   const unencoded = (s as { getUnencodedContents?: () => Uint8Array }).getUnencodedContents;
@@ -37,7 +37,7 @@ function bytesOf(s: unknown): Uint8Array {
   return new Uint8Array(0);
 }
 
-function contentBytes(page: PDFPage): Uint8Array {
+export function contentBytes(page: PDFPage): Uint8Array {
   const c = page.node.Contents();
   const parts: Uint8Array[] = [];
   if (c instanceof PDFArray) for (const r of c.asArray()) parts.push(bytesOf(page.doc.context.lookup(r)), new Uint8Array([10]));
