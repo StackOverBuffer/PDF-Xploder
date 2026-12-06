@@ -33,6 +33,8 @@ export interface StepContext {
   index: number;
   signal: AbortSignal;
   progress(p: number): void;
+  /** A note shown while the file is being processed (e.g. "Loading OCR engine…"); undefined clears it. */
+  note?(text: string | undefined): void;
 }
 
 export interface StepOutput {
@@ -127,7 +129,12 @@ export async function runBatch(
     try {
       const original = await files[i].read();
       const input = await prepareInput(original);
-      const out = await step(input.bytes, { index: i, signal: hooks.signal, progress: (p) => set(i, { progress: Math.max(0, Math.min(1, p)) }) });
+      const out = await step(input.bytes, {
+        index: i,
+        signal: hooks.signal,
+        progress: (p) => set(i, { progress: Math.max(0, Math.min(1, p)) }),
+        note: (text) => set(i, { detail: text }),
+      });
       let bytes = out.bytes === input.bytes ? original : await input.restore(out.bytes);
       let detail = out.detail;
       if (out.onlyIfSmaller && bytes !== original && bytes.length >= original.length) {

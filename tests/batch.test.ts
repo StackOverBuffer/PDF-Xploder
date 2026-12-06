@@ -120,6 +120,18 @@ describe('runBatch', () => {
     expect(r.entries[0].data.length).toBeLessThanOrEqual(open.length);
   });
 
+  it('shows a step\'s note while the file is processed, then the result', async () => {
+    const seen: (string | undefined)[] = [];
+    const step: BatchStep = async (bytes, ctx) => {
+      ctx.note?.('Loading OCR engine…');
+      ctx.note?.(undefined);
+      return { bytes, detail: 'finished' };
+    };
+    const r = await runBatch([input('a.pdf', await pdf(1))], step, { signal: never(), onUpdate: (s) => seen.push(s[0].detail) });
+    expect(seen).toContain('Loading OCR engine…');
+    expect(r.states[0].detail).toBe('finished');
+  });
+
   it('hands back an unchanged file as it was read', async () => {
     const bytes = await pdf(1);
     const r = await runBatch([input('a.pdf', bytes)], pass, { signal: never() });

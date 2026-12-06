@@ -5,7 +5,7 @@
  */
 import {
   BatchCancelled, batesStep, compressStep, runBatch, watermarkStep,
-  type BatchBates, type BatchItemState, type BatchResult, type BatchStep, type BatchWatermark,
+  type BatchBates, type BatchItemState, type BatchResult, type BatchStep, type BatchWatermark, type StepContext,
 } from '../lib/batch';
 import type { OptimizeOptions } from '../lib/optimize';
 import type { OcrOptions } from '../lib/ocr/run';
@@ -30,16 +30,35 @@ export interface BatchSettings {
 /** OCR every page of each file, with one engine started for the whole run. */
 function ocrStep(o: Omit<OcrOptions, 'pages'>): { step: BatchStep; dispose: () => Promise<void> } {
   let engine: Promise<OcrEngine> | null = null;
+  // The file whose turn it is: the engine starts (and loads its language data, tens of MB
+  // the first time) during the first file, and that file shows the loading.
+  let current: StepContext | null = null;
   const start = async () => {
     const { createEngine } = await import('../lib/ocr/engine');
-    return createEngine({ langs: o.langs, threads: o.threads, dpi: o.dpi });
+    return createEngine({
+      langs: o.langs, threads: o.threads, dpi: o.dpi,
+      onLoad: (status, p) => {
+        current?.note?.(tr(status));
+        current?.progress(p * 0.1);
+      },
+    });
   };
   const step: BatchStep = async (bytes, ctx) => {
+    current = ctx;
+    let loading = true;
     const { ocrDocument } = await import('../lib/ocr/run');
     const { pdf } = await openPdf(bytes, () => null);
     try {
       const pages = Array.from({ length: pdf.numPages }, (_, i) => i);
-      const r = await ocrDocument(bytes, pdf, { ...o, pages }, (p) => ctx.progress(p.reduce((s, x) => s + x.progress, 0) / Math.max(1, p.length)), ctx.signal, {
+      const r = await ocrDocument(bytes, pdf, { ...o, pages }, (p) => {
+        const done = p.reduce((s, x) => s + x.progress, 0) / Math.max(1, p.length);
+        // Pages under way: the engine is running, so its loading note goes.
+        if (loading && done > 0) {
+          loading = false;
+          ctx.note?.(undefined);
+        }
+        if (!loading) ctx.progress(0.1 + done * 0.9);
+      }, ctx.signal, {
         engine: () => (engine ??= start()),
       });
       if (r.cancelled) throw new BatchCancelled();
