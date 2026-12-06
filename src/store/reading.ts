@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import { usePrefs } from '../lib/prefs';
+import { useStore } from './store';
 import type { PageLayout } from '../lib/viewLayout';
 
 export const useReading = create<{
@@ -17,7 +18,16 @@ export const useReading = create<{
 }>()(() => ({ full: false, auto: false, paused: false, onKey: null }));
 
 const mode = () => import('./readingMode');
-export const toggleFullScreen = () => void mode().then((m) => m.toggleFullScreen());
+export const toggleFullScreen = () => {
+  // Ask for full screen right in the click or key press: once the module has loaded, the
+  // browser may no longer count it as the user's gesture and refuse.
+  if (!useReading.getState().full && useStore.getState().pdf && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => undefined);
+  }
+  void mode().then((m) => m.toggleFullScreen(), () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  });
+};
 export const toggleAutoscroll = () => void mode().then((m) => m.toggleAutoscroll());
 
 /** The page layout in effect: full screen shows single pages whatever the preference. */

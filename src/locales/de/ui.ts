@@ -556,6 +556,7 @@ const DE: Record<string, string> = {
   'The numbers continue from file to file in the order of the list.': 'Die Nummern laufen von Datei zu Datei in der Reihenfolge der Liste weiter.',
   'Files are processed one after the other, in your browser. Each result keeps the name of its file. Files that need a password to open are skipped.':
     'Die Dateien werden nacheinander in Ihrem Browser verarbeitet. Jedes Ergebnis behält den Namen seiner Datei. Dateien, die zum Öffnen ein Kennwort benötigen, werden übersprungen.',
+  'Part of the app could not be loaded. Reload the page to get the current version.': 'Ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.',
   'Not a PDF file': 'Keine PDF-Datei', 'Digitally signed: a change would make the signature invalid': 'Digital signiert: Eine Änderung würde die Signatur ungültig machen', 'Needs a password to open': 'Zum Öffnen ist ein Kennwort nötig',
   'The author does not allow changes to this file': 'Der Autor erlaubt keine Änderungen an dieser Datei',
   'Already as small as these settings make it; kept unchanged': 'Mit diesen Einstellungen schon so klein wie möglich; unverändert übernommen',

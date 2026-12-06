@@ -17,6 +17,7 @@ import { cleanScan, type CleanupOptions } from '../lib/ocr/cleanup';
 
 export { DEFAULT_CLEANUP, cleanupDoesSomething, type CleanupOptions } from '../lib/ocr/cleanup';
 import { cleanPageImages, findScanImage } from '../lib/ocr/scanImages';
+import { softMasks } from '../lib/optimize';
 import type { Raster } from '../lib/ocr/raster';
 import type { OcrEngine } from '../lib/ocr/engine';
 
@@ -82,8 +83,15 @@ export async function autoRotate(pages: number[]) {
         return null;
       });
     const en = await engine;
-    if (!en) return { width: img.width, height: img.height, lines: [], confidence: 0 };
-    return en.recognize(await pngOf(img));
+    const none = { width: img.width, height: img.height, lines: [], confidence: 0 };
+    if (!en) return none;
+    try {
+      return await en.recognize(await pngOf(img));
+    } catch (e) {
+      // One page the reader fails on stays as it is; the other pages are still turned.
+      console.warn(e);
+      return none;
+    }
   };
   const result = await S().run('Detecting page orientation…', async () => {
     const byTurns: number[][] = [[], [], [], []];
@@ -122,9 +130,14 @@ export async function previewCleanup(index: number, o: CleanupOptions, dpi: numb
 }
 
 /** Which of the pages have a scanned image that clean-up can work on. */
+let parsed: { bytes: Uint8Array; doc: Promise<{ doc: Awaited<ReturnType<typeof load>>; masks: ReturnType<typeof softMasks> }> } | null = null;
+
 export async function scannedPages(pages: number[]): Promise<number[]> {
-  const doc = await load(S().bytes!);
-  return pages.filter((i) => !!findScanImage(doc, i));
+  // Parsed once per version of the document: the dialog asks again on every page change.
+  const bytes = S().bytes!;
+  if (parsed?.bytes !== bytes) parsed = { bytes, doc: load(bytes).then((doc) => ({ doc, masks: softMasks(doc.context) })) };
+  const { doc, masks } = await parsed.doc;
+  return pages.filter((i) => !!findScanImage(doc, i, masks));
 }
 
 /** Clean the scanned images of the given pages (0-based); one undoable change. */

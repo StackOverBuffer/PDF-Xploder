@@ -98,10 +98,10 @@ function useShortcuts() {
         if (k === '=' || k === '+') return run(() => s.setScale(s.scale * 1.2));
         if (k === '-') return run(() => s.setScale(s.scale / 1.2));
         if (k === '0') return run(() => s.setScale(s.scale, 'width'));
+        if (typing) return;
         // As in Acrobat: Ctrl+L full screen, Ctrl+Shift+H autoscroll.
         if (k === 'l' && !e.shiftKey) return run(toggleFullScreen);
         if (k === 'h' && e.shiftKey) return run(toggleAutoscroll);
-        if (typing) return;
         const box = useTextBox.getState().sel;
         if (k === 'c' && box && s.tool === 'selectText') return run(copyBoxText);
         if (k === 'a' && s.tool === 'selectText') return run(() => selectAllText(s.currentPage));
@@ -116,7 +116,8 @@ function useShortcuts() {
         return;
       }
       if (typing || !s.pdf) return;
-      if (useReading.getState().onKey?.(e)) return e.preventDefault();
+      // Reading keys turn pages; a dialog on top keeps its own keys (Esc closes only the dialog).
+      if (!useDialog.getState().open && useReading.getState().onKey?.(e)) return e.preventDefault();
       if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedField && s.formDesign) {
         e.preventDefault();
         cmd.deleteField(s.selectedField.name);

@@ -112,12 +112,14 @@ export function updateProposal(id: string, patch: Partial<Pick<Proposal, 'name' 
   const proposals = r.proposals.map((p) => {
     if (p.id !== id) return p;
     const next = { ...p, ...patch };
-    if (patch.name !== undefined) next.name = nameFromLabel(patch.name, 'text');
+    // A name the user typed is kept as typed: only dots (they separate a field's name
+    // parts in PDF forms) and surrounding spaces go.
+    if (patch.name !== undefined) next.name = patch.name.replace(/\./g, ' ').replace(/\s+/g, ' ').trim() || p.name;
     if (patch.kind && patch.kind !== p.kind) {
       if (patch.kind === 'radio') next.group = p.group ?? p.label;
-      // A text-like field changed to a date gets the hint in its name.
+      // A text-like field changed to a date gets the hint in its name, and loses it again.
       if (patch.kind === 'date' && patch.name === undefined && !/date/i.test(next.name)) next.name += '_date';
-      if (patch.kind === 'text' && p.kind !== 'text' && p.kind !== 'date' && (p.comb || p.multiline)) next.kind = 'text';
+      if (p.kind === 'date' && patch.kind !== 'date' && patch.name === undefined) next.name = next.name.replace(/_date$/, '') || next.name;
     }
     return next;
   });
