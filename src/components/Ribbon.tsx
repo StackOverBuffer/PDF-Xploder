@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Frame,
-  Images, SprayCan, Blend, SpellCheck, Files, Fullscreen, ChevronsDown,
+  Images, SprayCan, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -605,6 +605,13 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="highlight" icon={<Highlighter size={L} />} label="Highlight" />
           <Btn icon={<FileText size={L} />} label="Summarize comments" title="Generate a PDF listing every comment" disabled={noDoc} onClick={() => show('commentSummary')} />
           <Btn icon={<FileSpreadsheet size={L} />} label="Export comments CSV" title="Save every comment as a CSV file" disabled={noDoc} onClick={extra.exportCommentsCsv} />
+        </Group>
+        <Group label="Exchange">
+          <Btn icon={<FileInput size={L} />} label="Import data" title="Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)" disabled={noDoc || (!canAnnotate && !canSign)} onClick={() => void import('../store/dataExchange').then((m) => m.importCommentData())} />
+          <Btn icon={<FileOutput size={L} />} label="Export data" title="Save the comments and form data as an FDF or XFDF file for Acrobat and other editors" disabled={noDoc} menu={[
+            { label: 'XFDF (XML)', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('xfdf')) },
+            { label: 'FDF', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('fdf')) },
+          ]} />
         </Group>
         <Group label="Signatures">
           <SidebarBtn tab="signatures" icon={<ShieldCheck size={L} />} label="Validate" />

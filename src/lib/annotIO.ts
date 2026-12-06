@@ -592,7 +592,9 @@ function fromStandard(dict: PDFDict, env: ParseEnv): Annotation | null {
       const vertices: Pt[] = [];
       for (let i = 0; i + 1 < v.length; i += 2) vertices.push({ x: v[i], y: v[i + 1] });
       if (vertices.length < 2) return null;
-      const cloudy = (dict.lookup(PDFName.of('BE')) as PDFDict | undefined)?.lookup(PDFName.of('S'))?.toString() === '/Cloudy';
+      // The standard border effect is /C; earlier versions of this app wrote /Cloudy.
+      const effect = (dict.lookup(PDFName.of('BE')) as PDFDict | undefined)?.lookup(PDFName.of('S'))?.toString();
+      const cloudy = effect === '/C' || effect === '/Cloudy';
       const type: 'cloud' | 'polygon' | 'polyline' = cloudy ? 'cloud' : subtype === 'Polygon' ? 'polygon' : 'polyline';
       const measure = readMeasure(dict);
       const fits = measure && ((measure.kind === 'area' && type === 'polygon') || (measure.kind === 'perimeter' && type === 'polyline'));
