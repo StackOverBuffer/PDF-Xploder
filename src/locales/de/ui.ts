@@ -515,6 +515,33 @@ const DE: Record<string, string> = {
   'From Markdown or Text File…': 'Aus Markdown- oder Textdatei…',
   'A Markdown or text file is converted to pages first.': 'Eine Markdown- oder Textdatei wird zuerst in Seiten umgewandelt.',
 
+  // batch processing (File › Batch)
+  Batch: 'Stapel\u00adverarbeitung', 'Batch processing': 'Stapelverarbeitung',
+  'Process many PDF files at once: OCR, compress, watermark, Bates numbers': 'Viele PDF-Dateien auf einmal bearbeiten: OCR, Komprimieren, Wasserzeichen, Paginierung',
+  'Download ZIP': 'ZIP herunterladen', Run: 'Ausführen', Files: 'Dateien', 'Remove all': 'Alle entfernen', Action: 'Aktion', Preset: 'Vorgabe',
+  'Drop PDF files here, or choose them with “Add files…”.': 'Legen Sie PDF-Dateien hier ab oder wählen Sie sie mit „Dateien hinzufügen…“ aus.',
+  'No file was processed.': 'Es wurde keine Datei verarbeitet.', 'Processing…': 'Wird verarbeitet…', Error: 'Fehler', 'Not processed': 'Nicht verarbeitet',
+  'OCR (make searchable)': 'OCR (durchsuchbar machen)',
+  'Recognise the text of scanned pages, so it can be searched, selected and copied.':
+    'Den Text gescannter Seiten erkennen, damit er durchsucht, markiert und kopiert werden kann.',
+  'Make the files smaller: recompress images, remove unused objects.': 'Die Dateien verkleinern: Bilder neu komprimieren, unbenutzte Objekte entfernen.',
+  'Put a text watermark on every page.': 'Ein Text-Wasserzeichen auf jede Seite setzen.',
+  'Number all pages of all files consecutively, in the order of the list.': 'Alle Seiten aller Dateien fortlaufend nummerieren, in der Reihenfolge der Liste.',
+  'Skew, rotation, text styles and tables are handled as set in Convert › OCR Pages.':
+    'Schräglage, Drehung, Textstile und Tabellen werden wie unter Umwandeln › OCR-Seiten eingestellt behandelt.',
+  'A file that does not get smaller is kept as it is.': 'Eine Datei, die nicht kleiner wird, bleibt unverändert.',
+  'The numbers continue from file to file in the order of the list.': 'Die Nummern laufen von Datei zu Datei in der Reihenfolge der Liste weiter.',
+  'Files are processed one after the other, in your browser. Each result keeps the name of its file. Files that need a password to open are skipped.':
+    'Die Dateien werden nacheinander in Ihrem Browser verarbeitet. Jedes Ergebnis behält den Namen seiner Datei. Dateien, die zum Öffnen ein Kennwort benötigen, werden übersprungen.',
+  'Not a PDF file': 'Keine PDF-Datei', 'Needs a password to open': 'Zum Öffnen ist ein Kennwort nötig',
+  'The author does not allow changes to this file': 'Der Autor erlaubt keine Änderungen an dieser Datei',
+  'Already as small as these settings make it; kept unchanged': 'Mit diesen Einstellungen schon so klein wie möglich; unverändert übernommen',
+  'Enter the watermark text.': 'Geben Sie den Text des Wasserzeichens ein.',
+  '{n} done': '{n} fertig', '{n} skipped': '{n} übersprungen', '{n} failed': '{n} fehlgeschlagen', '{n} cancelled': '{n} abgebrochen',
+  'Text recognition failed on every page.': 'Die Texterkennung ist auf allen Seiten fehlgeschlagen.',
+  'All pages already contain text; kept unchanged': 'Alle Seiten enthalten bereits Text; unverändert übernommen',
+  '{n} page(s) recognised, {words} words': '{n} Seite(n) erkannt, {words} Wörter', '{n} already with text': '{n} bereits mit Text',
+
   // image export dialog (Convert › To image)
   'Export pages as images': 'Seiten als Bilder exportieren',
   'No pages are selected in the thumbnail panel.': 'In der Miniaturenleiste sind keine Seiten ausgewählt.',

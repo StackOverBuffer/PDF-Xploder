@@ -29,6 +29,7 @@ feels familiar if you know desktop PDF editors like PDF-XChange or Adobe Acrobat
 - **Measure** distances, perimeters and areas on plans and drawings; add **QR codes and barcodes**
 - **Markdown and text to PDF**: open or drop a .md or .txt file and get a formatted PDF with bookmarks and working links
 - **Compress PDFs**: recompress and downsample images, merge duplicate fonts and images, remove unused objects and metadata; see the size before and after
+- **Batch processing**: OCR, compress, watermark or Bates-number many PDFs at once and download the results as a ZIP
 - **Comfortable**: tabs for several documents, command search (Ctrl+K), print dialog with N-up, booklets and posters, dark theme, English and German, session restore, installable as an app that opens PDFs from your desktop
 
 The full feature list, compared with PDF-XChange Editor, is in [ROADMAP.md](ROADMAP.md).
@@ -193,6 +194,10 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Images are downsampled by the resolution they are shown at on the page (also inside Form XObjects) and re-encoded as JPEG only when that makes them clearly smaller; soft masks, colour-key masks and black-and-white scans (1-bit, JBIG2, CCITT) stay lossless; CMYK, JPEG 2000 and other formats are drawn by pdf.js and converted to RGB
 - Identical fonts and images are stored once, uncompressed streams are compressed, unused objects and embedded page thumbnails are removed, object streams are written; metadata can be removed too (except the title, and kept for PDF/A)
 - The result replaces the document only if it is smaller, with the size before and after and Undo
+
+### Batch processing
+- File › Batch: pick or drop many PDF files, put them in order (drag and drop or arrows) and run one action on all of them: OCR (make searchable), Compress (with the presets above), Watermark or Bates numbering (numbers continue from file to file)
+- Files are processed one after the other, each with its own status; a file that fails does not stop the others, files that need a password to open are skipped. Cancel stops before the next file (OCR also stops the current one); the results download as one ZIP, each under the name of its input
 
 ### Edit content
 - **Edit objects** tool (Edit tab) with an *All / Text / Images / Shapes* filter, like PDF-XChange's Edit Content tool: click to select, Shift/Ctrl+click or drag a marquee for several; overlapping objects: click again on the same spot (or Alt+click) for the one underneath, right-click → Select, Tab / Shift+Tab

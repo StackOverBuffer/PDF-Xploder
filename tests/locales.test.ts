@@ -37,6 +37,9 @@ describe('every translated string has a German entry', () => {
     ['src/lib/pageTree.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/lib/signature.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/lib/pdfOps.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/lib/batch.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/store/batchCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/BatchDialog.tsx', /\bt\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

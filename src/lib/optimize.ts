@@ -24,6 +24,7 @@ import {
 import { isName, parseContent } from './content/syntax';
 import { IDENTITY, mul, type M } from './content/matrix';
 import { isPdfA1, saveDoc } from './pdfSave';
+import { loadForEdit } from './pageTree';
 
 export interface OptimizeOptions {
   /** Re-encode images as JPEG at this quality (0–1); undefined leaves image encoding alone. */
@@ -621,6 +622,25 @@ export async function optimizeDocument(
   const bytes = await saveDoc(doc);
   report.after = bytes.length;
   return { bytes, report };
+}
+
+/** A file size as shown to people: "850 KB", "1.4 MB". */
+export const formatSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/**
+ * Optimize a file, bytes in, bytes out (File › Compress and batch compression). When the
+ * result is not smaller, `bytes` is the input unchanged and `smaller` is false.
+ */
+export async function compressPdf(
+  input: Uint8Array,
+  o: OptimizeOptions,
+  codec: ImageCodec,
+  progress?: (done: number, total: number) => void,
+): Promise<{ bytes: Uint8Array; report: OptimizeReport; smaller: boolean }> {
+  const doc = await loadForEdit(input);
+  const { bytes, report } = await optimizeDocument(doc, o, codec, { before: input.length, progress });
+  const smaller = report.after < report.before;
+  return { bytes: smaller ? bytes : input, report, smaller };
 }
 
 /** The file claims conformance to any part of PDF/A. */
