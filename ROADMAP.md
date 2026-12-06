@@ -20,7 +20,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 10. **Scan cleanup and auto-rotate**: detect each page's orientation and turn it upright, plus binarize, denoise and contrast adjustments to prepare scans for OCR.
 11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
-13. **Smaller jobs**: ✅ divide pages (Organize › Divide Pages: cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and full-screen reading with autoscroll.
+13. **Smaller jobs**: ✅ divide pages (Organize › Divide Pages: cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and ✅ full-screen reading with autoscroll (View › Full Screen, View › Autoscroll).
 
 ## 1. New in recent PDF-XChange versions
 
@@ -268,7 +268,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Open Documents from a URL | ⬜ (works for servers that allow CORS) |
 | Optimize Documents | 🟡 compress: recompress and downsample images, merge duplicates, remove unused objects, thumbnails and metadata, object streams; linearize for fast web view and repair damaged files still open |
 | Print Documents | ✅ print dialog with preview: all / current / selected pages or a range, odd/even subset, reverse order, with or without comments, paper size and orientation, margins, fit / shrink / actual size / custom scale, 1–16 pages per sheet (horizontal or vertical order, page borders), booklet imposition for two-sided printing, poster tiling with overlap, Save as PDF for every layout; printer, copies and duplex in the browser's dialog |
-| Autoscroll, Playback, Page Transitions, Full-Screen Mode | ⬜ |
+| Autoscroll, Playback, Page Transitions, Full-Screen Mode | 🟡 full screen (Ctrl+L: one page at a time fitted to the screen, keys and clicks turn the page, Esc leaves) and autoscroll (Ctrl+Shift+H: smooth, adjustable speed, Space pauses, turns single pages, stops at the end, waits for Space with reduced motion); ⬜ playback, page transitions |
 | Split the Page View, Spreadsheet Split | 🟡 split view side by side or one above the other, each pane with its own zoom and position; ⬜ spreadsheet split (four panes) |
 | Loupe Tool, Pan and Zoom Pane | ⬜ |
 | Zoom Features | ✅ zoom box, presets, fit width/page, Zoom tool, rotate view |

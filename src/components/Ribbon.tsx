@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Frame,
-  Images, SprayCan, Blend, SpellCheck,
+  Images, SprayCan, Blend, SpellCheck, Fullscreen, ChevronsDown,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -35,6 +35,7 @@ import { setTheme, useTheme } from '../lib/theme';
 import { ask } from '../lib/ask';
 import { Btn, Group, I, L, Row, SidebarBtn, Stack, ToolBtn, ZoomBox, type MenuItem } from './ribbonParts';
 import { setPrefs, usePrefs } from '../lib/prefs';
+import { toggleAutoscroll, toggleFullScreen, useReading } from '../store/reading';
 import { SOURCE_URL } from '../lib/project';
 
 // Greyscale and image extraction (with the image codecs they share with Compress) load on first use.
@@ -207,6 +208,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
   const pageLayout = usePrefs((p) => p.pageLayout);
   const coverPage = usePrefs((p) => p.coverPage);
   const split = usePanes((p) => p.split);
+  const fullScreen = useReading((r) => r.full);
+  const autoscroll = useReading((r) => r.auto);
   const noDoc = !hasDoc;
   const installPrompt = usePwa((p) => !!p.prompt);
   const measureScale = useStore((s) => s.measureScale);
@@ -396,6 +399,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Rotate">
           <Btn icon={<RotateCcw size={L} />} label="Rotate view left" disabled={noDoc} onClick={() => S().rotateView(-90)} />
           <Btn icon={<RotateCw size={L} />} label="Rotate view right" disabled={noDoc} onClick={() => S().rotateView(90)} />
+        </Group>
+        <Group label="Reading">
+          <Btn icon={<Fullscreen size={L} />} label="Full Screen" keys="Ctrl+L" title="One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves" active={fullScreen} disabled={noDoc} onClick={toggleFullScreen} />
+          <Btn icon={<ChevronsDown size={L} />} label="Autoscroll" keys="Ctrl+Shift+H" title="Scroll through the document by itself; Space pauses, + and − change the speed" active={autoscroll} disabled={noDoc} onClick={toggleAutoscroll} />
         </Group>
         <Group label="Interface">
           <Btn icon={theme === 'dark' ? <Moon size={L} /> : theme === 'light' ? <Sun size={L} /> : <SunMoon size={L} />} label="Theme" title="Light or dark interface" menu={[

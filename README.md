@@ -141,6 +141,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 ### View & navigate
 - Page layouts (View → Page layout): single page (the wheel turns the page at its end), continuous, facing pages and continuous facing, optionally with the first page alone as a cover; Page Down / Page Up move one page or spread. Lazy page rendering, HiDPI canvases
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
+- Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
 - Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy

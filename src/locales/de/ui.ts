@@ -373,6 +373,18 @@ const DE: Record<string, string> = {
     'Jeder Teil wird zu einer eigenen Seite. Es wird nichts entfernt: Die neuen Seiten zeigen nur ihren Teil der Seite.',
   'Dividing pages…': 'Seiten werden geteilt…', 'Divided {n} page(s) into {m} pages.': '{n} Seite(n) in {m} Seiten geteilt.',
   'Choose at least two parts.': 'Wählen Sie mindestens zwei Teile.', 'The parts would be too small.': 'Die Teile wären zu klein.',
+  // full screen and autoscroll (View › Reading)
+  'Full Screen': 'Vollbild', 'Full screen': 'Vollbild', 'Exit full screen': 'Vollbild beenden', Autoscroll: 'Automatisch blättern',
+  'One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves':
+    'Eine Seite nach der anderen auf dem ganzen Bildschirm; Pfeiltasten oder ein Klick blättern um, Esc beendet',
+  'Scroll through the document by itself; Space pauses, + and − change the speed':
+    'Das Dokument von selbst durchlaufen lassen; die Leertaste hält an, + und − ändern die Geschwindigkeit',
+  'Page {i} of {n}': 'Seite {i} von {n}', Pause: 'Anhalten', Resume: 'Fortsetzen', Space: 'Leertaste', Slower: 'Langsamer', Faster: 'Schneller',
+  'Speed {n}': 'Tempo {n}', 'Stop autoscroll': 'Automatisches Blättern beenden', 'Pause autoscroll': 'Automatisches Blättern anhalten',
+  'Autoscroll faster / slower': 'Automatisch blättern schneller / langsamer',
+  'Autoscroll is paused because your system asks for reduced motion. Press Space to start it.':
+    'Das automatische Blättern ist angehalten, weil Ihr System reduzierte Bewegung wünscht. Drücken Sie die Leertaste, um es zu starten.',
+  'Autoscroll stopped at the end of the document.': 'Das automatische Blättern hat am Ende des Dokuments angehalten.',
   // Lifting restrictions without the permissions password
   'Lift restrictions without the password…': 'Einschränkungen ohne Kennwort aufheben…',
   'PDF permissions are not encryption: the restrictions are a request by the author that PDF software honours. PDF-Xploder can lift them for this session without the permissions password.': 'PDF-Berechtigungen sind keine Verschlüsselung: Die Einschränkungen sind eine Vorgabe des Autors, an die sich PDF-Programme halten. PDF-Xploder kann sie für diese Sitzung ohne Berechtigungskennwort aufheben.',

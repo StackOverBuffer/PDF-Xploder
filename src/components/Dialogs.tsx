@@ -398,10 +398,11 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl + / Ctrl −', 'Zoom in / out'], ['Ctrl+0', 'Fit width'], ['Delete', 'Delete selected annotation'], ['Esc', 'Select tool / deselect'],
   ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['R', 'Rectangle'], ['O', 'Ellipse'],
   ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Sticky note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'],
+  ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
 ];
 
 /** German keyboards label the keys differently. */
-const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓']];
+const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓'], [/^Space$/, 'Leertaste']];
 
 function ShortcutsDialog({ close }: { close: () => void }) {
   const t = useT();

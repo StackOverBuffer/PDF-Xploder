@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 701,
+    "jsGzipKB": 702,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 701
+    "startupJsGzipKB": 702
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -41,7 +41,9 @@
     "hunspell",
     "node_modules/typo-js",
     "src/lib/divide",
-    "src/store/divideCommands"
+    "src/store/divideCommands",
+    "src/store/readingMode",
+    "src/components/ReadingControls"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"

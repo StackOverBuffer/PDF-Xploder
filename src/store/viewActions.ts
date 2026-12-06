@@ -1,7 +1,7 @@
 /** Zooming around a point or into a box (Zoom tool, context menu). */
 import { useStore } from './store';
 import { activeViewer } from '../lib/activeViewer';
-import { usePrefs } from '../lib/prefs';
+import { layoutNow } from './reading';
 import { stepPage } from '../lib/viewLayout';
 import { viewSize, viewToPdf, type VRect } from '../lib/geometry';
 import type { Pt } from '../lib/types';
@@ -58,6 +58,6 @@ export function currentViewTarget(): { page: number; y?: number } {
 /** The next or previous view: one page, or one spread in the facing layouts (Page Down / Page Up). */
 export function turnPage(dir: 1 | -1) {
   const s = S();
-  const { pageLayout, coverPage } = usePrefs.getState();
+  const { pageLayout, coverPage } = layoutNow();
   s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage));
 }
