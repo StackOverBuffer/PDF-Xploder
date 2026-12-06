@@ -36,6 +36,8 @@
     "src/components/MeasureDialogs",
     "src/components/ContentDialogs",
     "src/components/PropertiesTabs",
+    "src/components/ScanCleanupDialog",
+    "src/store/scanCommands",
     "dictionar",
     "node_modules/nspell",
     "hunspell",

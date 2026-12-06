@@ -214,6 +214,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
   const sessionOn = useSession((x) => x.enabled);
   const installed = usePwa((p) => p.installed);
   const canModify = useCan('modify');
+  const canAssemble = useCan('assemble');
   const canCopy = useCan('copy');
   const canPrint = useCan('print');
   const canAnnotate = useCan('annotate');
@@ -553,6 +554,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
       <>
         <Group label="OCR">
           <Btn icon={<ScanText size={L} />} label="OCR Pages" title="Recognise text in scanned pages (runs locally in the browser)" disabled={!canModify} onClick={() => show('ocr')} />
+          <Btn icon={<RotateCw size={L} />} label="Auto-rotate" title="Turn pages upright by their text" disabled={!canAssemble} onClick={() => show('scanCleanup', 'rotate')} />
+          <Btn icon={<Contrast size={L} />} label="Clean up scans" disabled={!canModify} onClick={() => show('scanCleanup')} />
         </Group>
         <Group label="Create">
           <Btn icon={<FileText size={L} />} label="From Markdown" title="Create a PDF from a Markdown or text file" onClick={cmd.newFromTextFiles} />
