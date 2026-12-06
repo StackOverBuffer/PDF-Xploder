@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import fontkit from '@pdf-lib/fontkit';
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
 import { createProposedFields, detectFields, type Proposal } from '../src/lib/formDetect';
 import { assignNames, detectPage, nameFromLabel, tokenize } from '../src/lib/formDetect/detect';
 import { rasterVectors } from '../src/lib/formDetect/raster';
@@ -262,5 +262,39 @@ describe('form field recognition', () => {
       existing: [],
     });
     expect(ps.map((p) => [p.label, p.kind])).toEqual([['Name', 'text'], ['Insured', 'checkbox']]);
+  });
+});
+
+describe('created fields', () => {
+  it('have no border or background over the boxes the page draws', async () => {
+    const bytes = await make((p, f) => {
+      text(p, f, 'Name', 50, 705);
+      box(p, 120, 700, 200, 18);
+      text(p, f, 'Jo', 124, 705);
+      box(p, 50, 670, 10, 10);
+      text(p, f, 'I agree', 66, 672);
+      text(p, f, 'Pick-up', 50, 563);
+      p.drawCircle({ x: 205, y: 566, size: 5, borderWidth: 0.75, borderColor: rgb(0, 0, 0) });
+      text(p, f, 'Collect', 216, 563);
+      p.drawCircle({ x: 205, y: 546, size: 5, borderWidth: 0.75, borderColor: rgb(0, 0, 0) });
+      text(p, f, 'Deliver', 216, 543);
+    });
+    const { bytes: out } = await createProposedFields(bytes, await detect(bytes));
+    const doc = await PDFDocument.load(out);
+    const widgets = doc.getForm().getFields().flatMap((fl) => fl.acroField.getWidgets());
+    expect(widgets).toHaveLength(4);
+    for (const w of widgets) {
+      expect(w.getAppearanceCharacteristics()?.getBackgroundColor()).toBeUndefined();
+      expect(w.getBorderStyle()?.getWidth()).toBe(0);
+      // The appearances (of an unchecked box) paint no white box or border over the page.
+      const n = w.dict.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'));
+      const streams = n instanceof PDFDict ? [n.lookup(PDFName.of('Off'))] : [n];
+      expect(streams.length).toBeGreaterThan(0);
+      for (const st of streams) {
+        const ops = new TextDecoder().decode(decodePDFRawStream(st as PDFRawStream).decode());
+        expect(ops).not.toMatch(/(^|\s)1 1 1 rg/);
+        expect(ops).not.toMatch(/(^|\s)0 0 0 RG/);
+      }
+    }
   });
 });

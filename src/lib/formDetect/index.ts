@@ -3,7 +3,7 @@
  * text, proposes fields (detect.ts), and turns accepted proposals into AcroForm fields.
  * Loaded on demand (Form › Detect fields).
  */
-import { PDFArray, PDFHexString, PDFName, PDFNumber, PDFRadioGroup, PDFTextField, StandardFonts, type PDFDocument } from '@cantoo/pdf-lib';
+import { PDFArray, PDFCheckBox, PDFHexString, PDFName, PDFNumber, PDFRadioGroup, PDFTextField, type PDFWidgetAnnotation, StandardFonts, type PDFDocument } from '@cantoo/pdf-lib';
 import type { PDFPageProxy } from 'pdfjs-dist';
 import type { FieldInfo } from '../forms';
 import { placeField, saveForm } from '../forms';
@@ -127,6 +127,18 @@ function addSignatureField(doc: PDFDocument, page: number, r: Rect, name: string
   else form.acroForm.dict.set(PDFName.of('Fields'), ctx.obj([ref]));
 }
 
+/**
+ * No border and no background: the page already draws the box or line the field sits on
+ * (and a flattened value in it stays visible). Redraw the appearance afterwards.
+ */
+function plain(w: PDFWidgetAnnotation, r: Rect) {
+  w.setRectangle({ x: r.x, y: r.y, width: Math.max(4, r.w), height: Math.max(4, r.h) });
+  const mk = w.getAppearanceCharacteristics();
+  mk?.dict.delete(PDFName.of('BG'));
+  mk?.dict.delete(PDFName.of('BC'));
+  w.getOrCreateBorderStyle().setWidth(0);
+}
+
 /** Radio export values: names without characters that need escaping. */
 const exportValue = (label: string, i: number) => label.replace(/[\s.]+/g, ' ').trim().slice(0, 40) || `Choice${i + 1}`;
 
@@ -144,15 +156,20 @@ export async function createProposedFields(bytes: Uint8Array, proposals: Proposa
       const group = existing instanceof PDFRadioGroup ? existing : form.createRadioGroup(p.name);
       let value = exportValue(p.label, options.length);
       for (let i = 2; options.includes(value); i++) value = `${exportValue(p.label, options.length)} ${i}`;
-      // Plain widgets: the page draws the circle (see placeField).
-      group.addOptionToPage(value, doc.getPage(p.page), { x: p.rect.x, y: p.rect.y, width: Math.max(4, p.rect.w), height: Math.max(4, p.rect.h), borderWidth: 0, borderColor: undefined, backgroundColor: undefined });
+      group.addOptionToPage(value, doc.getPage(p.page), { x: p.rect.x, y: p.rect.y, width: p.rect.w, height: p.rect.h });
+      const ws = group.acroField.getWidgets();
+      plain(ws[ws.length - 1], p.rect);
+      group.updateAppearances();
       if (!names.includes(p.name)) names.push(p.name);
       continue;
     }
     if (existing) throw new Error(`A field named “${p.name}” already exists.`);
     if (p.kind === 'signature') addSignatureField(doc, p.page, p.rect, p.name);
     else {
-      const f = placeField(doc, p.kind === 'checkbox' ? 'checkbox' : 'text', p.page, p.rect, p.name, font, true);
+      const f = placeField(doc, p.kind === 'checkbox' ? 'checkbox' : 'text', p.page, p.rect, p.name, font);
+      plain(f.acroField.getWidgets()[0], p.rect);
+      if (f instanceof PDFTextField) f.updateAppearances(font);
+      else if (f instanceof PDFCheckBox) f.updateAppearances();
       if (f instanceof PDFTextField) {
         if (p.multiline) f.enableMultiline();
         if (p.comb && p.comb > 1) {

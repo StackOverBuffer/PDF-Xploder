@@ -326,16 +326,13 @@ export async function createField(bytes: Uint8Array, kind: NewFieldKind, page: n
   return { bytes: await saveForm(doc), name: fieldName };
 }
 
-/**
- * Add a new field with one widget at `rect` (user space) to a loaded document. `plain`
- * widgets have no border and no background (for fields over boxes the page draws).
- */
-export function placeField(doc: PDFDocument, kind: NewFieldKind, page: number, rect: Rect, fieldName: string, font: PDFFont, plain = false): PDFField {
+/** Add a new field with one widget at `rect` (user space) to a loaded document. */
+export function placeField(doc: PDFDocument, kind: NewFieldKind, page: number, rect: Rect, fieldName: string, font: PDFFont): PDFField {
   const form = doc.getForm();
   const pg = doc.getPage(page);
   // pdf-lib grows the widget by half its border width on each side; compensate.
-  const b = plain ? 0 : 0.5;
-  const at = { x: rect.x + b, y: rect.y + b, width: Math.max(4, rect.w - 2 * b), height: Math.max(4, rect.h - 2 * b), font, ...(plain && { borderWidth: 0, borderColor: undefined, backgroundColor: undefined }) };
+  const b = 0.5;
+  const at = { x: rect.x + b, y: rect.y + b, width: Math.max(4, rect.w - 2 * b), height: Math.max(4, rect.h - 2 * b), font };
   switch (kind) {
     case 'text': {
       const f = form.createTextField(fieldName);
