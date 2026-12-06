@@ -17,7 +17,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 7. **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP; later, a saved chain of several actions. The same DOM-free editing code also becomes a Node command-line tool and an opt-in MCP server over stdio (Stirling-PDF's pipelines, REST API and MCP server show the demand for exactly this).
 8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
 9. **Auto-detect form fields**: propose text fields, check boxes and signature fields from a page's text, lines and rulings for one-click accept ("form field recognition" in Acrobat, Foxit and Nitro).
-10. **Scan cleanup and auto-rotate**: detect each page's orientation and turn it upright, plus binarize, denoise and contrast adjustments to prepare scans for OCR.
+10. ✅ **Scan cleanup and auto-rotate**: done (Convert › Auto-rotate turns pages upright by their text layer or, for scans, by the text lines in the picture; Convert › Clean up scans: adaptive black and white, speck removal, dark-border removal, brightness and contrast, with a before/after preview).
 11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
 13. **Smaller jobs**: divide pages (cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and full-screen reading with autoscroll.
@@ -239,7 +239,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Add Barcodes | ✅ QR code, Code 128, EAN-13 (placed like a stamp) |
 | Add JavaScript | ⬜ |
 | Convert Document Colours | 🟡 greyscale: page content, forms, comment appearances, gradients and images; ⬜ other colour conversions, spot colours |
-| Deskew / Enhance Scanned Pages | 🟡 deskew with OCR; ⬜ enhance (binarize, denoise, contrast) and auto-rotate (detect each page's orientation and turn it upright) |
+| Deskew / Enhance Scanned Pages | ✅ deskew with OCR; Convert › Clean up scans (adaptive black and white, specks, dark borders, brightness, contrast) and Convert › Auto-rotate |
 | Rasterize Pages | ✅ Convert › Rasterize (comments are burnt into the image first) |
 | Recompress Document Images | ✅ whole document (File › Compress) or one image (context menu) |
 | View/Edit Document Properties | ✅ |
@@ -312,7 +312,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Enhanced OCR: style and table recognition, three output types, multithreading, skew/rotation detection and correction | ✅ |
 | OCR Selected Region / Multiple Selected Images via the Context Menu | 🟡 OCR from an image's context menu (whole page); ⬜ region |
 | Review Recognised Text Before Applying | ⬜ words coloured by confidence, jump between doubtful words, user dictionary, re-OCR a region, then apply |
-| Clean Up Scans Before OCR (denoise, binarize) and OCR a Folder of Files | ⬜ |
+| Clean Up Scans Before OCR (denoise, binarize) and OCR a Folder of Files | 🟡 clean up scans (Convert › Clean up scans); ⬜ OCR a folder of files |
 | OCR when Converting to MS Office Formats | ⬜ (with the Office export) |
 
 ## 15. Secure documents

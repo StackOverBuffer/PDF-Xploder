@@ -256,6 +256,8 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Text style recognition from the pixels of each word: colour, bold (stroke width), italic (stroke slant), underline and strikeout, serif / sans-serif / monospaced; Helvetica, Times and Courier with bold/italic variants, Noto Sans for characters outside WinAnsi
 - Table recognition: ruling lines and cell grids (with merged cells); lines are removed before recognition so they do not turn into characters
 - Detects (and optionally corrects) image skew up to ±15° and wrong page rotation (90°/180°/270°, corrected through the page's rotation)
+- **Auto-rotate** (Convert › Auto-rotate): turns the selected or all pages upright through their page rotation (undoable) — by the direction of their text where they have a text layer, otherwise from the text lines of the rendered page; pages without recognisable text keep their rotation
+- **Clean up scans** (Convert › Clean up scans): black and white by adaptive threshold, speck removal, dark-border removal, brightness and contrast, with a before/after preview; only the page's scanned image is replaced (1-bit when black and white), so the page size and an invisible OCR text layer stay
 - Multi-threaded: several Tesseract workers recognise pages in parallel, with per-page progress and cancel
 - *Limitation:* Style recognition is heuristic: bold serif text is often taken for sans-serif, and very small text (< 8 pt at 150 dpi) gives unreliable bold/italic results
 
