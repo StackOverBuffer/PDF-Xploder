@@ -1,6 +1,8 @@
 /**
  * Select Text tool, as in PDF-XChange: drag a rectangle and the text inside
- * it is selected (by character, across lines and columns).
+ * it is selected (by character, across lines and columns). Where the area has
+ * no text (a scan, a picture of text) or Alt is held, its text is recognised
+ * (OCR), selected and copied to the clipboard.
  */
 import { memo, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -8,7 +10,8 @@ import { styleFor, uid, useStore } from '../store/store';
 import { can, useCan } from '../store/permissions';
 import { viewRectToPdf, type VRect } from '../lib/geometry';
 import { activeViewer } from '../lib/activeViewer';
-import { tr } from '../lib/i18n';
+import { tf, tr } from '../lib/i18n';
+import { isArea } from '../lib/ocr/areaText';
 import { useContextMenu } from './Menu';
 import { textSelectionMenu } from './contextMenus';
 import type { PageGeom, Pt, TextMarkupKind } from '../lib/types';
@@ -20,12 +23,72 @@ export interface TextBoxSelection {
   text: string;
 }
 
-export const useTextBox = create<{ sel: TextBoxSelection | null }>()(() => ({ sel: null }));
+/** An area whose text is being recognised. */
+export interface AreaReading {
+  page: number;
+  /** View space at scale 1. */
+  box: VRect;
+  /** What the engine is doing (English; shown translated). */
+  status: string;
+}
+
+export const useTextBox = create<{ sel: TextBoxSelection | null; reading: AreaReading | null }>()(() => ({ sel: null, reading: null }));
+
+let readingSeq = 0;
+
+/** Forget an area being recognised: its result is dropped when it arrives. */
+export function cancelReading() {
+  readingSeq++;
+  if (useTextBox.getState().reading) useTextBox.setState({ reading: null });
+}
 
 // A selection belongs to one document: drop it when another tab becomes active.
 useStore.subscribe((s, prev) => {
-  if (s.activeTab !== prev.activeTab && useTextBox.getState().sel) useTextBox.setState({ sel: null });
+  if (s.activeTab !== prev.activeTab) {
+    if (useTextBox.getState().sel) useTextBox.setState({ sel: null });
+    cancelReading();
+  }
 });
+
+/**
+ * Recognise the text in `box` (view space at scale 1) of a page, select it and
+ * copy it to the clipboard. For areas without a text layer: scans and pictures.
+ */
+export async function readArea(page: number, box: VRect): Promise<void> {
+  const s = useStore.getState();
+  const notify = s.notify;
+  if (!can('copy')) return notify(tr('Copying is not allowed by this document’s security settings.'), 'error');
+  const geom = s.geoms[page];
+  if (!s.pdf || !geom) return;
+  const seq = ++readingSeq;
+  // The result belongs to this document version and page geometry (zoom aside).
+  const live = () => {
+    const n = useStore.getState();
+    return seq === readingSeq && n.docVersion === s.docVersion && n.pdf === s.pdf && n.geoms[page] === geom;
+  };
+  useTextBox.setState({ sel: null, reading: { page, box, status: 'Recognising text…' } });
+  try {
+    const { recogniseArea } = await import('../store/areaOcr');
+    const res = await recogniseArea(page, geom, box, (status) => {
+      if (live()) useTextBox.setState({ reading: { page, box, status } });
+    });
+    if (!live()) return;
+    useTextBox.setState({ reading: null });
+    if (!res.text) return notify(tr('No text was recognised in this area.'));
+    useTextBox.setState({ sel: { page, rects: res.rects, text: res.text } });
+    try {
+      await navigator.clipboard.writeText(res.text);
+      notify(tr('Recognised text copied to the clipboard.'));
+    } catch {
+      // Some browsers allow clipboard writes only right after a click or key press.
+      notify(tr('Text recognised and selected. Press Ctrl+C to copy it.'));
+    }
+  } catch (e) {
+    if (seq !== readingSeq) return;
+    useTextBox.setState({ reading: null });
+    notify(tf('Text recognition failed: {error}', { error: e instanceof Error ? e.message : String(e) }), 'error');
+  }
+}
 
 interface Seg {
   r: VRect;
@@ -148,6 +211,7 @@ export function markupBox(kind: TextMarkupKind) {
 
 export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }: { index: number; geom: PageGeom; scale: number }) {
   const sel = useTextBox((x) => (x.sel?.page === index ? x.sel : null));
+  const reading = useTextBox((x) => (x.reading?.page === index ? x.reading : null));
   const [drag, setDrag] = useState<{ start: Pt; end: Pt } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
@@ -187,6 +251,7 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
         window.getSelection()?.removeAllRanges();
         const p = pt(e);
         setDrag({ start: p, end: p });
+        cancelReading();
         useTextBox.setState({ sel: null });
       }}
       onPointerMove={(e) => {
@@ -195,7 +260,18 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
         setDrag(d);
         update(d);
       }}
-      onPointerUp={() => setDrag(null)}
+      onPointerUp={(e) => {
+        if (!drag) return;
+        setDrag(null);
+        cancelAnimationFrame(frame.current);
+        const pageEl = ref.current?.parentElement;
+        const box = boxOf({ ...drag, end: pt(e) });
+        if (!pageEl || !isArea(box)) return;
+        const found = textInBox(pageEl, box, S);
+        // No text there (a scan or a picture of text), or Alt held: recognise it.
+        if (e.altKey || !found.rects.length) void readArea(index, box);
+        else useTextBox.setState({ sel: { page: index, rects: found.rects, text: found.text } });
+      }}
       onPointerCancel={() => setDrag(null)}
       onDoubleClick={() => selectAllText(index)}
       onContextMenu={(e) => {
@@ -205,11 +281,17 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
     >
       <svg width="100%" height="100%">
         {sel?.rects.map((r, i) => <rect key={i} className="textbox-hit" x={r.left * S} y={r.top * S} width={r.width * S} height={r.height * S} />)}
+        {reading && !drag && <rect className="textbox-marquee reading" x={reading.box.left * S} y={reading.box.top * S} width={reading.box.width * S} height={reading.box.height * S} />}
         {drag && (() => {
           const b = boxOf(drag);
           return <rect className="textbox-marquee" x={b.left * S} y={b.top * S} width={b.width * S} height={b.height * S} />;
         })()}
       </svg>
+      {reading && !drag && (
+        <span className="textbox-note" style={{ left: reading.box.left * S, top: Math.max(0, reading.box.top * S - 24) }}>
+          {tr(reading.status)}
+        </span>
+      )}
       {sel && !drag && !canCopy && <span className="textbox-note">{tr('Copying is not allowed by this document’s security settings.')}</span>}
       {menu.element}
     </div>

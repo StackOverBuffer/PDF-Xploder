@@ -62,6 +62,13 @@ const DE: Record<string, string> = {
   'OCR cancelled.': 'OCR abgebrochen.',
   'All selected pages already contain text.': 'Alle ausgewählten Seiten enthalten bereits Text.',
   'The document changed during OCR; the result was discarded.': 'Das Dokument wurde während der OCR geändert; das Ergebnis wurde verworfen.',
+  // Copy text from an area (Select Text tool on a scan).
+  'Drag a box to select text. On a scan the text in the box is recognised (OCR) and copied; hold Alt to recognise any area.':
+    'Ziehen Sie einen Rahmen auf, um Text zu markieren. Auf einem Scan wird der Text im Rahmen erkannt (OCR) und kopiert; mit gedrückter Alt-Taste wird jeder Bereich erkannt.',
+  'No text was recognised in this area.': 'In diesem Bereich wurde kein Text erkannt.',
+  'Recognised text copied to the clipboard.': 'Erkannter Text in die Zwischenablage kopiert.',
+  'Text recognised and selected. Press Ctrl+C to copy it.': 'Text erkannt und markiert. Drücken Sie Strg+C, um ihn zu kopieren.',
+  'Text recognition failed: {error}': 'Texterkennung fehlgeschlagen: {error}',
 };
 
 export default DE;
