@@ -67,10 +67,12 @@ export function text(b: Uint8Array, t: Tlv): string {
 
 export function time(b: Uint8Array, t: Tlv): Date {
   const s = new TextDecoder('latin1').decode(content(b, t));
-  const m = s.match(/^(\d{2}|\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?/);
+  // GeneralizedTime (tag 0x18, used from 2050 on) has a four-digit year, UTCTime (0x17) two.
+  const generalized = t.tag === 0x18;
+  const m = s.match(generalized ? /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?/ : /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?/);
   if (!m) return new Date(NaN);
   let y = Number(m[1]);
-  if (m[1].length === 2) y += y < 50 ? 2000 : 1900; // UTCTime
+  if (!generalized) y += y < 50 ? 2000 : 1900; // UTCTime
   return new Date(Date.UTC(y, +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)));
 }
 
