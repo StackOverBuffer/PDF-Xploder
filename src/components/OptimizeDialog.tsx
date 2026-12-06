@@ -5,9 +5,9 @@ import { formatSize, hasSignature, optimize } from '../store/optimizeCommands';
 import { PRESETS, type OptimizeOptions } from '../lib/optimize';
 import { useT } from '../lib/i18n';
 
-type Preset = keyof typeof PRESETS | 'lossless' | 'custom';
+export type Preset = keyof typeof PRESETS | 'lossless' | 'custom';
 
-const PRESET_LABELS: [Preset, string, string][] = [
+export const PRESET_LABELS: [Preset, string, string][] = [
   ['small', 'Smallest file', 'Images at 100 ppi, JPEG quality 60%: for reading on screen and sending by mail.'],
   ['balanced', 'Balanced', 'Images at 150 ppi, JPEG quality 75%: good on screen and in office printing.'],
   ['print', 'High quality', 'Images at 300 ppi, JPEG quality 85%: for printing. CMYK images stay CMYK.'],

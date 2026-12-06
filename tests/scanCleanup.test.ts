@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'vitest';
+import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
+import { draw, encodePng, hasCanvas } from './ocrHelpers';
+import { createRaster, fillBox, rotateQuarter, toGray, type Raster } from '../src/lib/ocr/raster';
+import { adaptiveThreshold, adjustLevels, cleanScan, DEFAULT_CLEANUP, dilate, components, edgeDarkness, findSpecks, levelsTable, packBits } from '../src/lib/ocr/cleanup';
+import { detectOrientation, turnsFromText } from '../src/lib/ocr/orientation';
+import { cleanPageImages, findScanImage } from '../src/lib/ocr/scanImages';
+import type { ImageCodec } from '../src/lib/optimize';
+import type { OcrPage } from '../src/lib/ocr/types';
+
+const px = (r: Raster, x: number, y: number) => r.data[(y * r.width + x) * 4];
+
+/** A grey page lit unevenly (dark at the right), with dark ink bars on it. */
+function unevenPage(): Raster {
+  const r = createRaster(300, 200);
+  for (let y = 0; y < 200; y++)
+    for (let x = 0; x < 300; x++) {
+      const v = 230 - x * 0.4; // 230 at the left, 110 at the right
+      const o = (y * 300 + x) * 4;
+      r.data[o] = r.data[o + 1] = r.data[o + 2] = v;
+    }
+  // Each bar 90 levels darker than the paper around it (the right one lighter than the left paper).
+  for (const x of [20, 140, 260]) {
+    const v = Math.max(0, 230 - x * 0.4 - 90);
+    fillBox(r, { x0: x, y0: 50, x1: x + 20, y1: 60 }, [v, v, v]);
+  }
+  return r;
+}
+
+describe('scan clean-up', () => {
+  it('maps brightness and contrast through a lookup table', () => {
+    expect(levelsTable(0, 0)[77]).toBe(77);
+    expect(levelsTable(20, 0)[100]).toBe(151);
+    const c = levelsTable(0, 50);
+    expect(c[200]).toBeGreaterThan(200);
+    expect(c[50]).toBeLessThan(50);
+    const r = createRaster(1, 1, [100, 100, 100]);
+    adjustLevels(r, -20, 0);
+    expect(r.data[0]).toBe(49);
+  });
+
+  it('binarises unevenly lit pages with an adaptive threshold where a global one fails', () => {
+    const page = unevenPage();
+    const ink = adaptiveThreshold(toGray(page), 50);
+    // Ink bars everywhere are found, the dark paper at the right is not ink.
+    for (const x of [30, 150, 270]) expect(ink.data[55 * 300 + x]).toBe(1);
+    expect(ink.data[150 * 300 + 280]).toBe(0);
+    expect(ink.data[150 * 300 + 10]).toBe(0);
+    let n = 0;
+    for (const v of ink.data) n += v;
+    expect(n).toBeGreaterThanOrEqual(3 * 200);
+    expect(n).toBeLessThan(3 * 200 * 1.5);
+  });
+
+  it('finds connected components and removes isolated specks only', () => {
+    const mask = { width: 60, height: 40, data: new Uint8Array(60 * 40) };
+    const set = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) mask.data[y * 60 + x] = 1;
+    };
+    set(10, 10, 30, 14); // a stroke
+    set(31, 8, 33, 10); // a dot next to it (like the dot of an i)
+    set(50, 30, 52, 32); // an isolated speck
+    set(5, 35, 6, 36); // a single-pixel speck
+    const c = components(mask);
+    expect(c.size.length - 1).toBe(4);
+    const specks = findSpecks(mask, 3);
+    expect(specks.data[30 * 60 + 50]).toBe(1);
+    expect(specks.data[35 * 60 + 5]).toBe(1);
+    expect(specks.data[8 * 60 + 31]).toBe(0);
+    expect(specks.data[12 * 60 + 15]).toBe(0);
+  });
+
+  it('finds dark borders that run in from the edges, not dark ink inside', () => {
+    const r = createRaster(100, 80, [240, 240, 240]);
+    fillBox(r, { x0: 0, y0: 0, x1: 8, y1: 80 }, [20, 20, 20]); // left scanner edge
+    fillBox(r, { x0: 0, y0: 72, x1: 100, y1: 80 }, [40, 40, 40]); // bottom shadow
+    fillBox(r, { x0: 40, y0: 30, x1: 60, y1: 34 }, [0, 0, 0]); // text
+    const b = edgeDarkness(toGray(r), 110);
+    expect(b.data[40 * 100 + 3]).toBe(1);
+    expect(b.data[76 * 100 + 50]).toBe(1);
+    expect(b.data[32 * 100 + 50]).toBe(0);
+    expect(b.data[20 * 100 + 50]).toBe(0);
+  });
+
+  it('cleans a noisy scan: white paper, black text, no specks, no border', () => {
+    const r = createRaster(200, 150, [200, 195, 180]); // yellowish paper
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < r.data.length; i += 4) {
+      const n = (rnd() - 0.5) * 30;
+      r.data[i] += n;
+      r.data[i + 1] += n;
+      r.data[i + 2] += n;
+    }
+    fillBox(r, { x0: 0, y0: 0, x1: 200, y1: 6 }, [15, 15, 15]); // top border
+    fillBox(r, { x0: 40, y0: 60, x1: 160, y1: 66 }, [40, 40, 40]); // a text line
+    fillBox(r, { x0: 100, y0: 120, x1: 102, y1: 122 }, [30, 30, 30]); // a speck
+    const { image, ink } = cleanScan(r, { brightness: 0, contrast: 0, binarize: true, speckSize: 0.8, removeBorders: true }, 100);
+    expect(ink).toBeDefined();
+    expect(px(image, 100, 63)).toBe(0);
+    expect(px(image, 100, 2)).toBe(255);
+    expect(px(image, 101, 121)).toBe(255);
+    let black = 0;
+    for (const v of ink!.data) black += v;
+    expect(black).toBeGreaterThanOrEqual(120 * 6 * 0.9);
+    expect(black).toBeLessThan(120 * 6 * 1.3);
+    // Without binarising, the border becomes paper colour and the text stays dark.
+    const soft = cleanScan(r, { brightness: 10, contrast: 20, binarize: false, speckSize: 0, removeBorders: true }, 100);
+    expect(soft.ink).toBeUndefined();
+    expect(px(soft.image, 100, 2)).toBeGreaterThan(200);
+    expect(px(soft.image, 100, 63)).toBeLessThan(60);
+  });
+
+  it('packs an ink mask into 1-bit rows, black as 0', () => {
+    const ink = { width: 10, height: 2, data: new Uint8Array(20) };
+    ink.data[0] = 1;
+    ink.data[9] = 1;
+    ink.data[10 + 4] = 1;
+    expect([...packBits(ink)]).toEqual([0x7f, 0xbf, 0xf7, 0xff]);
+  });
+});
+
+describe('orientation from the text layer', () => {
+  const item = (str: string, a: number, b: number) => ({ str, transform: [a, b, -b, a, 0, 0] });
+  it('turns pages so that their text reads left to right', () => {
+    const text = 'Some text on the page';
+    expect(turnsFromText([item(text, 12, 0)], 0)).toBe(0);
+    // Text drawn upwards (90° counter-clockwise) is upright on a page shown turned 90° clockwise.
+    expect(turnsFromText([item(text, 0, 12)], 0)).toBe(1);
+    expect(turnsFromText([item(text, -12, 0)], 0)).toBe(2);
+    expect(turnsFromText([item(text, 0, -12)], 0)).toBe(3);
+    // A page already shown turned: only the difference is added.
+    expect(turnsFromText([item(text, 0, 12)], 90)).toBe(0);
+    expect(turnsFromText([item(text, 12, 0)], 270)).toBe(1);
+  });
+  it('needs enough text and a clear majority', () => {
+    expect(turnsFromText([item('ab', 0, 12)], 0)).toBeNull();
+    expect(turnsFromText([item('a long line of text', 12, 0), item('another long line ok', 0, 12)], 0)).toBeNull();
+    expect(turnsFromText([], 0)).toBeNull();
+  });
+});
+
+const SAMPLE = [
+  'Sehr geehrte Damen und Herren, wir bedanken uns für Ihre Anfrage',
+  'und bieten Ihnen hiermit die folgenden Leistungen an. Bitte prüfen',
+  'Sie unser Angebot; bei Fragen stehen wir Ihnen gerne zur Verfügung.',
+  'The quick brown fox jumps over the lazy dog while the band plays.',
+  'Mit freundlichen Grüßen aus Köln, Ihre Buchhaltung und das Team.',
+];
+
+/** A portrait page of text at 150 dpi. */
+function textPage(deg = 0): Raster {
+  const w = 1240;
+  const h = 1754;
+  return draw(w, h, (g) => {
+    g.translate(w / 2, h / 2);
+    g.rotate((deg * Math.PI) / 180);
+    g.translate(-w / 2, -h / 2);
+    g.font = '28px "DejaVu Sans"';
+    for (let k = 0; k < 4; k++) SAMPLE.forEach((t, i) => g.fillText(k % 2 ? t.toLowerCase() : t, 90, 200 + k * 330 + i * 50));
+  });
+}
+
+describe.skipIf(!hasCanvas)('orientation of scanned pages', () => {
+  it('finds the quarter turns that make a page upright, also when slightly skewed', async () => {
+    for (const deg of [0, 1.5]) {
+      const page = textPage(deg);
+      for (const q of [0, 1, 2, 3]) {
+        const r = await detectOrientation(rotateQuarter(page, q), 150);
+        expect(r.turns, `turned ${q}, skew ${deg}`).toBe((4 - q) % 4);
+        expect(r.method).toBe('layout');
+      }
+    }
+  });
+
+  it('leaves blank pages and pictures alone', async () => {
+    expect((await detectOrientation(createRaster(600, 800), 100)).turns).toBeNull();
+    const photo = createRaster(600, 800);
+    for (let y = 0; y < 800; y++)
+      for (let x = 0; x < 600; x++) {
+        const o = (y * 600 + x) * 4;
+        photo.data[o] = photo.data[o + 1] = photo.data[o + 2] = 128 + 120 * Math.sin(Math.hypot(x - 300, y - 400) / 40);
+      }
+    expect((await detectOrientation(photo, 100)).turns).toBeNull();
+  });
+
+  it('asks the recogniser when the picture leaves upright and upside down open', async () => {
+    // Capitals and digits only: as many strokes above as below, so the layout cannot tell.
+    const page = draw(1240, 900, (g) => {
+      g.font = '40px "DejaVu Sans"';
+      for (let i = 0; i < 10; i++) g.fillText('HOXIHONOXIH OXOHIXO NOXHIO', 90, 120 + i * 70);
+    });
+    const down = rotateQuarter(page, 2);
+    let calls = 0;
+    // A fake recogniser that reads the strip as it is badly and the strip turned 180° well.
+    const probe = async (img: Raster): Promise<OcrPage> => {
+      calls++;
+      const conf = calls % 2 ? 30 : 90; // the second reading (turned 180°) is better
+      return { width: img.width, height: img.height, confidence: conf, lines: [{ box: { x0: 0, y0: 0, x1: 1, y1: 1 }, baseline: { x0: 0, y0: 0, x1: 1, y1: 0 }, rowHeight: 1, words: [{ text: 'word', conf, box: { x0: 0, y0: 0, x1: 1, y1: 1 }, symbols: [] }] }] };
+    };
+    const r = await detectOrientation(down, 150, probe);
+    expect(r).toEqual({ turns: 2, method: 'ocr' });
+    expect(calls).toBe(2);
+  });
+});
+
+
+describe('cleaning the scanned images of pages', () => {
+  /** Decodes RGB sources as they are; encodes "JPEGs" as a marker. */
+  const codec: ImageCodec = {
+    encodeJpeg: async () => new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+    decodeRgb: async (src) => ('rgb' in src ? src.rgb : null),
+  };
+
+  async function scanDoc(): Promise<PDFDocument> {
+    const doc = await PDFDocument.create();
+    const r = createRaster(170, 220, [235, 230, 220]);
+    fillBox(r, { x0: 0, y0: 0, x1: 170, y1: 10 }, [10, 10, 10]);
+    fillBox(r, { x0: 20, y0: 50, x1: 150, y1: 56 }, [30, 30, 30]);
+    fillBox(r, { x0: 80, y0: 150, x1: 81, y1: 151 }, [20, 20, 20]);
+    const png = await doc.embedPng(encodePng(r));
+    for (let i = 0; i < 2; i++) {
+      const page = doc.addPage([612, 792]);
+      page.drawImage(png, { x: 0, y: 0, width: 612, height: 792 });
+      // An invisible OCR text layer.
+      page.drawText('Invisible OCR text', { x: 72, y: 600, size: 12, renderMode: 3 } as Parameters<typeof page.drawText>[1]);
+    }
+    const logo = doc.addPage([612, 792]);
+    logo.drawImage(png, { x: 10, y: 10, width: 50, height: 60 });
+    // As read from a file: images are embedded when saving.
+    return PDFDocument.load(await doc.save());
+  }
+
+  it('finds the image that covers a page and its resolution', async () => {
+    const doc = await scanDoc();
+    const s = findScanImage(doc, 0)!;
+    expect(s.width).toBe(170);
+    expect(s.dpi).toBeCloseTo(20, 0);
+    expect(findScanImage(doc, 2)).toBeUndefined();
+  });
+
+  it('replaces the image by a 1-bit cleaned copy and keeps the page and its text', async () => {
+    const doc = await scanDoc();
+    const s = findScanImage(doc, 0)!;
+    const contentBefore = doc.getPage(0).node.Contents()!.toString();
+    // The image is also shown on page 3 (not in the list): it must stay.
+    expect(await cleanPageImages(doc, [0, 1], { ...DEFAULT_CLEANUP, speckSize: 2 }, codec)).toEqual({ cleaned: 0, skipped: 2 });
+    const report = await cleanPageImages(doc, [0, 1, 2], { ...DEFAULT_CLEANUP, speckSize: 2 }, codec);
+    expect(report).toEqual({ cleaned: 2, skipped: 1 });
+    const img = doc.context.lookup(s.ref) as PDFRawStream;
+    expect(img.dict.lookup(PDFName.of('BitsPerComponent'))?.toString()).toBe('1');
+    expect(img.dict.lookup(PDFName.of('ColorSpace'))?.toString()).toBe('/DeviceGray');
+    expect(img.dict.lookup(PDFName.of('Width'))?.toString()).toBe('170');
+    const bits = decodePDFRawStream(img).decode();
+    const row = Math.ceil(170 / 8);
+    const black = (x: number, y: number) => !(bits[y * row + (x >> 3)] & (0x80 >> (x & 7)));
+    expect(black(85, 53)).toBe(true); // the text line
+    expect(black(85, 5)).toBe(false); // the border
+    expect(black(80, 150)).toBe(false); // the speck
+    expect(black(5, 100)).toBe(false); // the paper
+    expect(doc.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+    expect(doc.getPage(0).node.Contents()!.toString()).toBe(contentBefore);
+    const saved = await PDFDocument.load(await doc.save());
+    expect(saved.getPageCount()).toBe(3);
+  });
+
+  it('keeps colour images as JPEG when not binarising', async () => {
+    const doc = await scanDoc();
+    const s = findScanImage(doc, 0)!;
+    await cleanPageImages(doc, [0, 1, 2], { ...DEFAULT_CLEANUP, binarize: false, contrast: 20 }, codec);
+    const img = doc.context.lookup(s.ref) as PDFRawStream;
+    expect(img.dict.lookup(PDFName.of('Filter'))?.toString()).toBe('/DCTDecode');
+    expect([...img.contents]).toEqual([0xff, 0xd8, 0xff, 0xd9]);
+  });
+});
+
+describe('mask dilation', () => {
+  it('grows a mask by a square neighbourhood', () => {
+    const m = { width: 9, height: 7, data: new Uint8Array(63) };
+    m.data[3 * 9 + 4] = 1;
+    const d = dilate(m, 2);
+    let n = 0;
+    for (const v of d.data) n += v;
+    expect(n).toBe(25);
+    expect(d.data[1 * 9 + 2]).toBe(1);
+    expect(d.data[0 * 9 + 4]).toBe(0);
+    expect(dilate(m, 0)).toBe(m);
+  });
+});

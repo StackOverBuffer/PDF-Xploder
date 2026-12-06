@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 701,
+    "jsGzipKB": 703,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 701
+    "startupJsGzipKB": 703
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -24,6 +24,9 @@
     "src/lib/signature",
     "src/lib/barcode",
     "src/lib/printLayout",
+    "src/lib/formDetect",
+    "src/store/fieldDetect",
+    "src/components/FieldDetect",
     "src/locales/de/",
     "src/components/OcrDialog",
     "src/components/SecurityDialogs",
@@ -36,10 +39,16 @@
     "src/components/MeasureDialogs",
     "src/components/ContentDialogs",
     "src/components/PropertiesTabs",
+    "src/components/ScanCleanupDialog",
+    "src/store/scanCommands",
     "dictionar",
     "node_modules/nspell",
     "hunspell",
-    "node_modules/typo-js"
+    "node_modules/typo-js",
+    "src/lib/divide",
+    "src/store/divideCommands",
+    "src/store/readingMode",
+    "src/components/ReadingControls"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"
