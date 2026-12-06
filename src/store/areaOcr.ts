@@ -20,6 +20,10 @@ const IDLE_MS = 3 * 60_000;
 
 let cached: { key: string; engine: Promise<OcrEngine> } | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
+/** Areas being recognised: the engine is not stopped while one is. */
+let busy = 0;
+/** Where the engine's loading messages go: the area read last. */
+let loadStatus: ((s: string) => void) | null = null;
 
 function storedLangs(): string[] {
   try {
@@ -29,15 +33,17 @@ function storedLangs(): string[] {
   }
 }
 
-async function engineFor(langs: string[], onStatus: (s: string) => void): Promise<OcrEngine> {
+/** The engine for `langs`, started once (also when two areas ask at the same time). */
+function engineFor(langs: string[]): Promise<OcrEngine> {
   const key = langs.join('+');
   if (cached?.key !== key) {
     const old = cached;
-    cached = null;
     if (old) void old.engine.then((e) => e.terminate()).catch(() => undefined);
-    const { createEngine } = await import('../lib/ocr/engine');
-    const engine = createEngine({ langs, threads: 1, dpi: AREA_DPI, onLoad: (status) => onStatus(status) });
+    const engine = import('../lib/ocr/engine').then(({ createEngine }) =>
+      createEngine({ langs, threads: 1, dpi: AREA_DPI, onLoad: (status) => loadStatus?.(status) }),
+    );
     cached = { key, engine };
+    // A failed start (e.g. offline language data) is tried again next time.
     engine.catch(() => {
       if (cached?.engine === engine) cached = null;
     });
@@ -45,8 +51,10 @@ async function engineFor(langs: string[], onStatus: (s: string) => void): Promis
   return cached.engine;
 }
 
+/** Stop the engine once no area has been read for a while. */
 function keepAlive() {
   clearTimeout(idle);
+  if (busy) return;
   idle = setTimeout(() => {
     const c = cached;
     cached = null;
@@ -62,13 +70,15 @@ function keepAlive() {
 export async function recogniseArea(index: number, geom: PageGeom, box: VRect, onStatus: (s: string) => void): Promise<{ rects: VRect[]; text: string }> {
   const pdf = useStore.getState().pdf;
   if (!pdf) return { rects: [], text: '' };
-  clearTimeout(idle);
-  const enginePromise = engineFor(storedLangs(), onStatus);
-  // Awaited after the drawing; a failure is reported there.
-  enginePromise.catch(() => undefined);
   const k = areaScale(box);
   const canvas = document.createElement('canvas');
+  clearTimeout(idle);
+  busy++;
+  loadStatus = onStatus;
   try {
+    const enginePromise = engineFor(storedLangs());
+    // Awaited after the drawing; a failure is reported there.
+    enginePromise.catch(() => undefined);
     const page = await pdf.getPage(index + 1);
     await renderArea(page, geom.rotation, box, k, canvas, pdfjs.AnnotationMode.DISABLE);
     const png = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), 'image/png'));
@@ -77,6 +87,8 @@ export async function recogniseArea(index: number, geom: PageGeom, box: VRect, o
     return areaSelection(await engine.recognize(png), box, k);
   } finally {
     canvas.width = canvas.height = 0;
+    busy--;
+    if (loadStatus === onStatus) loadStatus = null;
     keepAlive();
   }
 }
@@ -123,4 +135,12 @@ export async function readArea(page: number, box: VRect, current: () => boolean)
     stop();
     notify(tf('Text recognition failed: {error}', { error: e instanceof Error ? e.message : String(e) }), 'error');
   }
+}
+
+/** Stop the engine now (tests). */
+export async function stopAreaEngine(): Promise<void> {
+  clearTimeout(idle);
+  const c = cached;
+  cached = null;
+  await c?.engine.then((e) => e.terminate()).catch(() => undefined);
 }
