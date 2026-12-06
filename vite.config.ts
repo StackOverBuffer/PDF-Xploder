@@ -39,8 +39,14 @@ function pdfjsAssets(): Plugin {
   };
 }
 
-/** Write the offline service worker (pwa/sw.js) into the build with the list of every built file. */
+/**
+ * Write the offline service worker (pwa/sw.js) into the build with the list of every built file.
+ * APP_CHANNEL=dev marks the dev build that GitHub Pages serves under /dev/ (CONTRIBUTING.md): it gets
+ * its own offline cache, "Dev" in its installed app name, and is kept out of search engines.
+ */
 function pwa(): Plugin {
+  const channel = process.env.APP_CHANNEL ?? '';
+  if (!/^[a-z]*$/.test(channel)) throw new Error(`APP_CHANNEL must be lower-case letters: ${channel}`);
   let outDir = 'dist';
   const list = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(join(dir, e.name)) : [join(dir, e.name)]));
   return {
@@ -49,7 +55,18 @@ function pwa(): Plugin {
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
     },
+    transformIndexHtml(html) {
+      return channel ? html.replace('</head>', '    <meta name="robots" content="noindex" />\n  </head>') : html;
+    },
     closeBundle() {
+      if (channel) {
+        const file = join(outDir, 'manifest.webmanifest');
+        const manifest = JSON.parse(readFileSync(file, 'utf8'));
+        const tag = channel[0].toUpperCase() + channel.slice(1);
+        manifest.name = `${manifest.name} ${tag}`;
+        manifest.short_name = `${manifest.short_name} ${tag}`;
+        writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
+      }
       const files = list(outDir)
         .map((f) => relative(outDir, f).split(sep).join('/'))
         // Files for search engines, link previews and the install dialog are not needed offline.
@@ -61,7 +78,8 @@ function pwa(): Plugin {
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
       const sw = readFileSync(fileURLToPath(new URL('./pwa/sw.js', import.meta.url)), 'utf8')
         .replace('self.__FILES__', JSON.stringify(files.map((f) => (f === 'index.html' ? './' : f)).concat('index.html')))
-        .replace('self.__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12)));
+        .replace('self.__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12)))
+        .replace('self.__CHANNEL__', JSON.stringify(channel));
       writeFileSync(join(outDir, 'sw.js'), sw);
     },
   };
