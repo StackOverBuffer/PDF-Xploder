@@ -13,7 +13,6 @@ import type { SignPlacement } from './SecurityDialogs';
 import type { Annotation } from '../lib/types';
 import type { OrganizeDialogName } from './OrganizeDialogs';
 import type { BookmarkDialogName } from './BookmarkDialogs';
-import { PrefsDialog } from './PrefsDialog';
 import '../signatureFonts.css';
 import { placeCustomStamp } from '../store/contentActions';
 
@@ -40,6 +39,7 @@ const PrintDialog = lazy(() => import('./PrintDialog').then((m) => ({ default: m
 const BatchDialog = lazy(() => import('./BatchDialog').then((m) => ({ default: m.BatchDialog })));
 const ExportImageDialog = lazy(() => import('./ExportImageDialog').then((m) => ({ default: m.ExportImageDialog })));
 const ScanCleanupDialog = lazy(() => import('./ScanCleanupDialog').then((m) => ({ default: m.ScanCleanupDialog })));
+const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m.PrefsDialog })));
 
 export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
 

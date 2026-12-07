@@ -617,7 +617,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="note" icon={<StickyNote size={L} />} label="Note" />
           <ToolBtn tool="highlight" icon={<Highlighter size={L} />} label="Highlight" />
           <Btn icon={<FileText size={L} />} label="Summarize comments" title="Generate a PDF listing every comment" disabled={noDoc} onClick={() => show('commentSummary')} />
-          <Btn icon={<FileSpreadsheet size={L} />} label="Export comments CSV" title="Save every comment as a CSV file" disabled={noDoc} onClick={extra.exportCommentsCsv} />
+          <Btn icon={<FileSpreadsheet size={L} />} label="Export comments CSV" title="Save every comment as a CSV file" disabled={noDoc} onClick={() => void extra.exportCommentsCsv()} />
         </Group>
         <Group label="Exchange">
           <Btn icon={<FileInput size={L} />} label="Import data" title="Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)" disabled={noDoc || (!canAnnotate && !canSign)} onClick={() => void import('../store/dataExchange').then((m) => m.importCommentData())} />
