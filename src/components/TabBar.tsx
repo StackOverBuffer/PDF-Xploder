@@ -5,6 +5,9 @@ import { useStore, type TabInfo } from '../store/store';
 import * as cmd from '../store/commands';
 import { useT } from '../lib/i18n';
 import { useContextMenu, type MenuItem } from './Menu';
+import { routeDrop } from '../store/dropCommands';
+import { dragSummary } from '../lib/dropFiles';
+import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { PAGE_DRAG_TYPE, draggingPages, dropPages, dropPagesAsNewDocument } from '../store/pageTransfer';
 
 const S = () => useStore.getState();
@@ -29,11 +32,13 @@ export function TabBar() {
   const dragId = useRef<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [pageTarget, setPageTarget] = useState<string | null>(null);
+  const [fileHint, setFileHint] = useState<{ hint: DropHint; x: number; y: number } | null>(null);
   const hover = useRef<{ id: string; timer: number } | null>(null);
   const stopHover = () => {
     if (hover.current) clearTimeout(hover.current.timer);
     hover.current = null;
     setPageTarget(null);
+    setFileHint(null);
   };
   // A drag that ends anywhere (or is cancelled) clears the highlight.
   useEffect(() => {
@@ -53,6 +58,19 @@ export function TabBar() {
     if (hover.current?.id === id) return;
     if (hover.current) clearTimeout(hover.current.timer);
     hover.current = { id, timer: window.setTimeout(() => S().switchTab(id), HOVER_SWITCH_MS) };
+  };
+
+  /** Files over empty space or "+": a new document (images) or opened as they are. */
+  const fileDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setPageTarget('new');
+    setFileHint({ hint: fileDropHint(dragSummary(e.dataTransfer), { kind: 'new' }), x: e.clientX, y: e.clientY });
+  };
+  const fileDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    stopHover();
+    routeDrop(e.dataTransfer, { kind: 'new' });
   };
 
   const info = (tab: TabInfo) => (tab.id === active ? { name: activeName, dirty: activeDirty } : { name: tab.fileName, dirty: tab.dirty });
@@ -76,15 +94,19 @@ export function TabBar() {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) stopHover();
       }}
       onDragOver={(e) => {
-        // Pages dropped on empty space or "+" become a new document.
-        if (!isPageDrag(e) || e.target !== e.currentTarget) return;
+        // Pages or files dropped on empty space or "+" become a new document.
+        if (e.target !== e.currentTarget) return;
+        if (isFileDrag(e)) return fileDragOver(e);
+        if (!isPageDrag(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         if (hover.current) stopHover();
         setPageTarget('new');
       }}
       onDrop={(e) => {
-        if (!isPageDrag(e) || e.target !== e.currentTarget) return;
+        if (e.target !== e.currentTarget) return;
+        if (isFileDrag(e)) return fileDrop(e);
+        if (!isPageDrag(e)) return;
         e.preventDefault();
         stopHover();
         dropPagesAsNewDocument();
@@ -167,6 +189,7 @@ export function TabBar() {
         aria-label={t('Open…')}
         onClick={cmd.openFromDialog}
         onDragOver={(e) => {
+          if (isFileDrag(e)) return fileDragOver(e);
           if (!isPageDrag(e)) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
@@ -174,6 +197,7 @@ export function TabBar() {
           setPageTarget('new');
         }}
         onDrop={(e) => {
+          if (isFileDrag(e)) return fileDrop(e);
           if (!isPageDrag(e)) return;
           e.preventDefault();
           stopHover();
@@ -183,6 +207,7 @@ export function TabBar() {
         <Plus size={14} />
       </button>
       {menu.element}
+      {fileHint && <DropLabel hint={fileHint.hint} x={fileHint.x} y={fileHint.y} />}
     </div>
   );
 }

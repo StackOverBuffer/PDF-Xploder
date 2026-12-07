@@ -39,7 +39,7 @@ Tests `tests/dropFiles.test.ts`: `scan-2` sorts before `scan-10`; `photo.HEIC` w
 
 ### Task 2: Viewer hit testing and placement — `src/lib/dropTarget.ts`
 
-Produces: `viewerDropTarget(L: Layout, x: number, y: number, pageCount: number): { kind: 'page'; page: number; vx: number; vy: number } | { kind: 'gap'; at: number }` (x relative to the centre line, y from the top of `.pages`; gap zone = the GAP plus 6 px into each page, and the PAD above the first / below the last row; beside a page → nearest page in that row, point clamped) and `placedRects(page: {width; height}, sizes: {width; height}[], point: {x; y}): VRect[]`.
+Produces: `viewerDropTarget(L: Layout, x: number, y: number): { kind: 'page'; page: number; vx: number; vy: number } | { kind: 'gap'; at: number }` (x relative to the centre line, y from the top of `.pages`; gap zone = the GAP plus 6 px into each page, and the PAD above the first / below the last row; beside a page → nearest page in that row, point clamped) and `placedRects(page: {width; height}, sizes: {width; height}[], point: {x; y}): VRect[]`.
 Tests `tests/dropTarget.test.ts`: point in a page → page and view coords; point 2 px above row 2's top → gap at 2; facing row → right page; beside page → nearest; cascade offsets 16 pt and clamps.
 
 ### Task 3: Drop commands — `src/store/dropCommands.ts`, `src/lib/organize.ts`, worker list

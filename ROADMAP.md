@@ -116,7 +116,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | PDF to PDF/A / PDF/X | 🟡 Convert › PDF/A: PDF/A-2b and PDF/A-3b copies, checked with veraPDF in CI; ⬜ PDF/A-1b, the U and A levels, PDF/X |
 | PDF to Plain Text | ⬜ |
 | Export PDFs to WebP / TIFF Images | ✅ Convert › To image: PNG, JPEG, WebP or TIFF, one page or a ZIP of several |
-| Image Files to PDF | ✅ images as new pages (Organize → Insert); ⬜ HEIC, TIFF (multi-page) and SVG |
+| Image Files to PDF | ✅ images as new pages (Organize → Insert, or dropped between thumbnails or pages), dropped onto a page as a picture; SVG; ⬜ HEIC and TIFF outside Safari, multi-page TIFF |
 | Text, Markdown, CSV, RTF to PDF | 🟡 Markdown (GitHub flavour: tables, task lists, code, links, headings as bookmarks) and plain text, opened as new documents or inserted as pages; ⬜ CSV, RTF |
 | Word, Excel, PowerPoint to PDF | ⬜ possible offline with LibreOffice compiled to WebAssembly, loaded only when used (large download) |
 | Publisher, Visio to PDF | 🚫 no converter that runs in the browser |
@@ -130,7 +130,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create a New PDF File | ✅ |
 | Combine Existing Files into a New PDF | ✅ open several files at once, or Merge Pages at a chosen position, with a bookmark per merged file and that file's own bookmarks nested underneath |
 | Create a PDF from Clipboard Content | 🟡 insert a clipboard image as a page |
-| Create a PDF from an Image File | 🟡 insert images as pages into a new document |
+| Create a PDF from an Image File | ✅ File › New › From Images, the start page, or drop images on the start page or the tab bar's "+"; on phones, share images to the installed app |
 | Create a PDF from Text / Markdown / CSV / RTF | 🟡 Markdown and text files (File › New, Open, or drop them on the window); ⬜ CSV, RTF |
 | Create a PDF from Scanned Content | 🟡 insert scans as pages and run OCR; scanner access is not available in browsers |
 | Create New Documents from Web Page URLs | 🚫 cross-origin pages cannot be fetched from the browser |

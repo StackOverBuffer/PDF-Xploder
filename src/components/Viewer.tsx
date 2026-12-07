@@ -4,7 +4,10 @@ import { can } from '../store/permissions';
 import { pdfToView, viewRectToPdf, type VRect } from '../lib/geometry';
 import { PageView } from './PageView';
 import { ViewScale } from './viewScale';
-import { openDropped } from '../store/commands';
+import { routeDrop } from '../store/dropCommands';
+import { dragSummary } from '../lib/dropFiles';
+import { viewerDropTarget, type ViewerDropTarget } from '../lib/dropTarget';
+import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { usePrefs } from '../lib/prefs';
 import { layoutNow, useReading } from '../store/reading';
 import { activatePane, setOtherView, usePanes, type Pane } from '../store/panes';
@@ -92,7 +95,13 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const cover = !full && prefCover;
   const ref = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<RowRange>({ r0: 0, r1: 1, m0: 0, m1: 1 + BUFFER });
-  const [dragOver, setDragOver] = useState(false);
+  const [fileDrop, setFileDrop] = useState<{ target: ViewerDropTarget; hint: DropHint; x: number; y: number } | null>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
+  /** Where a file drag at this pointer position lands. */
+  const dropTargetAt = (e: React.DragEvent): ViewerDropTarget => {
+    const r = pagesRef.current!.getBoundingClientRect();
+    return viewerDropTarget(layoutRef.current, e.clientX - (r.left + r.width / 2), e.clientY - r.top);
+  };
 
   // Single page and facing pages show one row: the current page's.
   const row = isContinuous(mode) ? 0 : rowOfPage(current, mode, cover);
@@ -366,7 +375,7 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   return (
     <div
       ref={ref}
-      className={`viewer tool-${tool} ${dragOver ? 'drag-over' : ''} ${split !== 'none' ? (active ? 'active' : 'inactive') : ''}`}
+      className={`viewer tool-${tool} ${fileDrop ? 'file-drag' : ''} ${split !== 'none' ? (active ? 'active' : 'inactive') : ''}`}
       onScroll={onScroll}
       onPointerDownCapture={() => activatePane(pane)}
       onMouseUp={onMouseUp}
@@ -380,30 +389,54 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
       onPointerUp={endPan}
       onPointerCancel={endPan}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
-          e.preventDefault();
-          setDragOver(true);
-        }
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        if (!e.dataTransfer.files.length) return;
+        if (!isFileDrag(e) || !pagesRef.current) return;
         e.preventDefault();
-        setDragOver(false);
-        openDropped(e.dataTransfer);
+        const target = dropTargetAt(e);
+        const hint = fileDropHint(dragSummary(e.dataTransfer), target.kind === 'gap' ? { kind: 'pages', at: target.at } : { kind: 'page', page: target.page });
+        e.dataTransfer.dropEffect = hint.ok ? 'copy' : 'none';
+        setFileDrop({ target, hint, x: e.clientX, y: e.clientY });
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDrop(null);
+      }}
+      onDrop={(e) => {
+        setFileDrop(null);
+        if (!e.dataTransfer.files.length || !pagesRef.current) return;
+        e.preventDefault();
+        const t = dropTargetAt(e);
+        routeDrop(e.dataTransfer, t.kind === 'gap' ? { kind: 'pages', at: t.at } : { kind: 'page', page: t.page, point: { x: t.vx, y: t.vy } });
       }}
     >
       {/* A different document gets fresh page views, so nothing of the previous one can linger. */}
       {/* Only pages near the viewport are mounted; the rest is empty space of the right height. */}
       <ViewScale.Provider value={viewScale}>
-        <div className="pages" key={docSession} style={{ height: layout.total, minWidth: layout.maxWidth + PAD * 2 }}>
+        <div className="pages" ref={pagesRef} key={docSession} style={{ height: layout.total, minWidth: layout.maxWidth + PAD * 2 }}>
           {pageSlots(range, layout).map(({ page, visible }) => (
             <div key={page} className="page-slot" style={{ top: layout.tops[page], transform: `translateX(${layout.lefts[page]}px)`, width: layout.widths[page] }}>
               <PageView index={page} visible={visible} />
             </div>
           ))}
+          {fileDrop && <DropMarker target={fileDrop.target} layout={layout} />}
         </div>
       </ViewScale.Provider>
+      {fileDrop && <DropLabel hint={fileDrop.hint} x={fileDrop.x} y={fileDrop.y} />}
     </div>
   );
+}
+
+/** During a file drag: the page that gets the images outlined, or a line where pages go in. */
+function DropMarker({ target, layout: L }: { target: ViewerDropTarget; layout: Layout }) {
+  if (target.kind === 'page') {
+    const p = target.page;
+    if (L.tops[p] === undefined) return null;
+    return <div className="drop-page-outline" style={{ top: L.tops[p], transform: `translateX(${L.lefts[p]}px)`, width: L.widths[p], height: L.heights[p] }} />;
+  }
+  const row = L.rows.find((r) => r.pages.includes(target.at));
+  const last = L.rows[L.rows.length - 1];
+  if (!row && !last) return null;
+  const y = row ? row.top - GAP / 2 : last.top + last.height + GAP / 2;
+  const pages = (row ?? last).pages;
+  const left = L.lefts[pages[0]];
+  const right = L.lefts[pages[pages.length - 1]] + L.widths[pages[pages.length - 1]];
+  return <div className="drop-gap-line" style={{ top: y - 2, transform: `translateX(${left}px)`, width: right - left }} />;
 }

@@ -41,6 +41,7 @@ vi.mock('../src/store/commands', async (orig) => ({
 }));
 
 import { PDFDocument } from '@cantoo/pdf-lib';
+import type { Annotation } from '../src/lib/types';
 import { ALL_PERMISSIONS } from '../src/lib/security';
 import { useStore } from '../src/store/store';
 import * as drop from '../src/store/dropCommands';
@@ -118,7 +119,7 @@ describe('images dropped between pages', () => {
 describe('images dropped onto a page', () => {
   it('adds them as comments around the drop point, as one undo step', async () => {
     await drop.placeImagesOnPage([img('w40h40-b.png'), img('w40h40-a.png'), img('w40h40-c.png')], 1, { x: 100, y: 150 });
-    const list = S().annotations[S().pageIds[1]];
+    const list = S().annotations[S().pageIds[1]] as Extract<Annotation, { type: 'image' }>[];
     expect(list.map((a) => a.type)).toEqual(['image', 'image', 'image']);
     // 40 px × 0.75 = 30 pt, centred on (100, 150) in view space; the page is 300 high.
     expect(list[0].rect).toMatchObject({ x: 85, y: 135, w: 30, h: 30 });

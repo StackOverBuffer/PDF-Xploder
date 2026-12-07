@@ -33,12 +33,31 @@ export async function installApp(): Promise<boolean> {
   return (await p.userChoice).outcome === 'accepted';
 }
 
+/** The service worker's cache for files shared to the app (pwa/sw.js, SHARE_CACHE). */
+const shareCache = () => `pdf-xploder-${import.meta.env.VITE_APP_CHANNEL ? `${import.meta.env.VITE_APP_CHANNEL}-` : ''}shared`;
+
+/** Files shared to the installed app (share_target in the manifest), taken out of the cache the service worker put them in. */
+async function takeSharedFiles(): Promise<File[]> {
+  history.replaceState(null, '', location.pathname);
+  if (!('caches' in window)) return [];
+  const cache = await caches.open(shareCache());
+  const files: File[] = [];
+  for (const req of await cache.keys()) {
+    const res = await cache.match(req);
+    if (res) files.push(new File([await res.blob()], decodeURIComponent(res.headers.get('x-file-name') ?? 'shared'), { type: res.headers.get('content-type') ?? '' }));
+    await cache.delete(req);
+  }
+  return files;
+}
+
 /**
  * Hook up install prompt, service worker and file launches.
  * `onReady` fires once when the app was first cached for offline use;
  * `openFiles` receives files the operating system asked us to open.
  */
-export function setupPwa(o: { onReady?: () => void; openFiles: (files: File[], handles: FileSystemFileHandle[]) => void }) {
+export function setupPwa(o: { onReady?: () => void; openFiles: (files: File[], handles: FileSystemFileHandle[]) => void; sharedFiles?: (files: File[]) => void }) {
+  if (o.sharedFiles && new URLSearchParams(location.search).has('shared')) void takeSharedFiles().then((files) => files.length && o.sharedFiles!(files));
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     usePwa.setState({ prompt: e as InstallPromptEvent });

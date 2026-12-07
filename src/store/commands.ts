@@ -520,6 +520,9 @@ export async function rasterizePages(indices: number[] = targetPages(), dpi = 20
 
 // ---------------------------------------------------------------- images & signatures
 
+/** Longest side of a re-encoded image, in pixels. */
+const MAX_IMAGE_SIDE = 8000;
+
 /** Load any browser-decodable image as a PNG/JPEG data URL plus its natural size. */
 export async function normaliseImage(src: string): Promise<{ src: string; width: number; height: number }> {
   const img = new Image();
@@ -534,10 +537,18 @@ export async function normaliseImage(src: string): Promise<{ src: string; width:
     rotated = true;
   }
   // Other formats, and photos stored sideways (the browser draws them upright): re-encoded.
+  // SVG is drawn at twice its size (1000 px wide without one); the long side stays within
+  // what every browser's canvas can hold.
+  const svg = /^data:image\/svg/.test(src);
+  let w = img.naturalWidth || (svg ? 500 : 0);
+  let h = img.naturalHeight || (svg ? Math.round((500 * (img.height || 1)) / (img.width || 1)) : 0);
+  if (!w || !h) throw new Error('Image without a size');
+  const k = Math.min(svg ? 2 : 1, MAX_IMAGE_SIDE / Math.max(w, h));
+  [w, h] = [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
   const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  c.getContext('2d')!.drawImage(img, 0, 0);
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')!.drawImage(img, 0, 0, w, h);
   return { src: rotated ? c.toDataURL('image/jpeg', 0.92) : c.toDataURL('image/png'), width: c.width, height: c.height };
 }
 
