@@ -4,6 +4,7 @@ import { draw, encodePng, hasCanvas } from './ocrHelpers';
 import { createRaster, fillBox, rotateQuarter, rotateRaster, toGray, type Raster } from '../src/lib/ocr/raster';
 import { adaptiveThreshold, adjustLevels, cleanScan, cleanupDoesSomething, DEFAULT_CLEANUP, dilate, components, edgeDarkness, findSpecks, levelsTable, packBits, paperBox, scanSkew } from '../src/lib/ocr/cleanup';
 import { detectOrientation, turnsFromText } from '../src/lib/ocr/orientation';
+import { analysePage } from '../src/lib/ocr/analyse';
 import { cleanPageImages, findScanImage, imageBoxToPage } from '../src/lib/ocr/scanImages';
 import type { ImageCodec } from '../src/lib/optimize';
 import type { OcrPage } from '../src/lib/ocr/types';
@@ -232,6 +233,46 @@ describe('cutting scans to the paper', () => {
     // The same image turned a quarter (drawn 200 wide and 400 tall).
     const r = imageBoxToPage({ x0: 0, y0: 0, x1: 100, y1: 100 }, { width: 200, height: 100, ctm: [0, 400, -200, 0, 210, 20] });
     expect(r).toEqual({ x: 10, y: 20, width: 200, height: 200 });
+  });
+});
+
+/**
+ * An upright poster: a few short lines of small "words" at the bottom, a wide frame
+ * of long vertical stripes (a textured border) and big solid display letters.
+ */
+function posterPage(): Raster {
+  const r = createRaster(1000, 1400, [240, 238, 232]);
+  for (let x = 0; x < 1000; x += 14) {
+    fillBox(r, { x0: x, y0: 30, x1: x + 6, y1: 1370 }, [60, 60, 60]);
+    if (x === 70) x = 916; // the stripes fill a band at the left and the right only
+  }
+  for (const [x0, x1] of [[100, 300], [380, 580], [660, 860]]) fillBox(r, { x0, y0: 150, x1, y1: 700 }, [20, 20, 20]);
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (let y = 1000; y < 1250; y += 34) {
+    let x = 160;
+    while (x < 780) {
+      const w = 20 + Math.round(rnd() * 60);
+      fillBox(r, { x0: x, y0: y, x1: Math.min(800, x + w), y1: y + 14 }, [30, 30, 30]);
+      x += w + 12;
+    }
+  }
+  return r;
+}
+
+describe('posters, frames and display lettering', () => {
+  it('judges line direction and skew by the words, not by frames and big letters', async () => {
+    const poster = posterPage();
+    expect(scanSkew(poster, 150)).toBe(0);
+    for (const q of [0, 1, 2, 3]) {
+      const turned = rotateQuarter(poster, q);
+      const o = await detectOrientation(turned, 150);
+      // Upright or upside down may stay open (no ascenders in blocks), but never a quarter turn off.
+      if (o.turns !== null) expect([(4 - q) % 4, (6 - q) % 4], `turned ${q}`).toContain(o.turns);
+      const a = await analysePage(turned, { dpi: 150, detectSkew: true, detectRotation: true, styles: false, tables: false, pictures: false }, async (img) => ({ width: img.width, height: img.height, lines: [], confidence: 0 }));
+      expect(a.quarterTurns % 2, `OCR, turned ${q}`).toBe(q % 2);
+      expect(a.skew).toBe(0);
+    }
   });
 });
 

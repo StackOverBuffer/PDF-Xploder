@@ -5,6 +5,7 @@
  */
 import { binarize, boxH, boxW, cloneRaster, crop, downscale, fillBox, grow, localBackground, pageBackground, rotateQuarter, rotateRaster, toGray, transpose, type Box, type Gray, type Raster, type RGB } from './raster';
 import { detectSkew, uprightness } from './skew';
+import { letterInk, withoutEdgeBlobs } from './cleanup';
 import { styleLines } from './style';
 import { detectRulings, detectTables, rulingBox } from './tables';
 import { detectPictures } from './pictures';
@@ -48,6 +49,12 @@ export const MIN_SKEW = 0.15;
 
 function smallBinary(img: Raster, dpi: number, target: number): Gray {
   return binarize(downscale(toGray(img), Math.max(1, Math.round(dpi / target))));
+}
+
+/** Letters and words of a reduced copy (no frames, rules, big lettering or pictures), for judging line direction and skew. */
+function smallLetters(img: Raster, dpi: number): Gray {
+  const f = Math.max(1, Math.round(dpi / 100));
+  return letterInk(withoutEdgeBlobs(binarize(downscale(toGray(img), f))), dpi / f);
 }
 
 /** Text-like lines only: drop empty words and lone rule fragments OCR reads as | _ — etc. */
@@ -100,7 +107,7 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
 
   // Line direction: text lines give a much sharper projection one way than the other.
   if (o.detectRotation) {
-    const bin = smallBinary(rendered, o.dpi, 100);
+    const bin = smallLetters(rendered, o.dpi);
     const h = detectSkew(bin);
     const v = detectSkew(transpose(bin));
     if (v.confidence > h.confidence * 1.3 && v.confidence > 0.05) {
@@ -110,7 +117,7 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
   }
   let skew = 0;
   if (o.detectSkew) {
-    const s = detectSkew(smallBinary(img, o.dpi, 100));
+    const s = detectSkew(smallLetters(img, o.dpi));
     if (Math.abs(s.angle) >= MIN_SKEW && s.confidence > 0.05) skew = s.angle;
   }
   if (skew) img = rotateRaster(img, -skew, background);
