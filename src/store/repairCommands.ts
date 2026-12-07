@@ -1,0 +1,45 @@
+/** File › Repair: rebuild a damaged document's index and structure (see lib/repair). */
+import { useStore } from './store';
+import { buildOutput } from './commands';
+import { ops } from '../lib/worker';
+import type { RepairReport } from '../lib/repair';
+
+const S = () => useStore.getState();
+
+export interface RepairOutcome {
+  report: RepairReport;
+  /** The open document was replaced by the repaired one (false: nothing needed repair). */
+  applied: boolean;
+}
+
+/** Open `bytes` in place of the current document, as an unsaved change to the same file. */
+async function reopen(bytes: Uint8Array) {
+  const { fileName, fileHandle } = S();
+  await S().openDocument(bytes, fileName, { handle: fileHandle });
+  if (S().bytes === bytes || S().originalBytes === bytes) useStore.setState({ dirty: true });
+}
+
+/**
+ * Repair the open document. An editable document keeps its comments and form values and the
+ * repair can be undone; a read-only one (pdf-lib could not use it) is reopened from the
+ * repaired file, which makes it editable.
+ */
+export async function repairDocument(): Promise<RepairOutcome | undefined> {
+  if (!S().bytes || !S().pdf) return undefined;
+  return S().run('Repairing document…', async () => {
+    const { bytes, report } = await ops.repairPdf(S().bytes!);
+    if (!report.damaged) return { report, applied: false };
+    const s = S();
+    if (s.editable && report.pages === s.pageIds.length) {
+      await s.commitBytes(bytes);
+    } else if (s.editable) {
+      // The repair found a different set of pages than the viewer showed: start over from the
+      // repaired file with the comments and form values written in, so they are not lost.
+      const full = await ops.repairPdf(await buildOutput());
+      await reopen(full.bytes);
+    } else {
+      await reopen(bytes);
+    }
+    return { report, applied: true };
+  });
+}

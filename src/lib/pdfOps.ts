@@ -400,6 +400,7 @@ export async function setMetadata(bytes: Uint8Array, m: Metadata): Promise<Uint8
 // ---------------------------------------------------------------- forms
 
 export { getFormFields, type FieldInfo } from './forms';
+export { repairPdf } from './repair';
 import type { FieldValue } from './forms';
 import { dropXfa, saveDoc } from './pdfSave';
 import { addInsertedFileBookmark, copiedOutline, outlineOf } from './outline';

@@ -49,6 +49,10 @@ describe('every translated string has a German entry', () => {
     ['src/store/fieldDetect.ts', /(?:\btf\(|notify\(|run\(|: )'([^']+)'/g],
     ['src/store/dropCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
     ['src/components/FileDrop.tsx', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/lib/repair.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/RepairDialog.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/store/repairCommands.ts', /run\('([^']+)'/g],
+    ['src/store/store.ts', /\b(?:tr|tf)\('(This (?:file was|document is) damaged[^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

@@ -8,7 +8,7 @@ import {
   CircleDot, ChevronDownSquare, List, KeyRound, FileSignature, FileKey2, PanelLeft, PanelRight, Keyboard, Search, ListTree,
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
-  Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Frame,
+  Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
 } from 'lucide-react';
 import { useStore } from '../store/store';
@@ -222,6 +222,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
   const sessionOn = useSession((x) => x.enabled);
   const installed = usePwa((p) => p.installed);
   const canModify = useCan('modify');
+  // A damaged file opens read-only: Repair is what makes it editable again.
+  const canRepair = useStore((s) => !!s.pdf && (!s.editable || canModify));
   const canAssemble = useCan('assemble');
   const canCopy = useCan('copy');
   const canPrint = useCan('print');
@@ -286,6 +288,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<Printer size={L} />} label="Print" disabled={!canPrint} onClick={cmd.print} />
           <Btn icon={<Share2 size={L} />} label="Share file" disabled={noDoc} onClick={extra.shareFile} />
           <Btn icon={<FileArchive size={L} />} label="Compress" title="Make the file smaller: recompress images, remove unused objects" disabled={!canModify} onClick={() => show('optimize')} />
+          <Btn icon={<Wrench size={L} />} label="Repair" title="Rebuild a damaged file’s index and recover what it still holds" disabled={!canRepair} onClick={() => show('repair')} />
           <Btn icon={<Files size={L} />} label="Batch" title="Process many PDF files at once: OCR, compress, watermark, Bates numbers" onClick={() => show('batch')} />
         </Group>
         <Group label="Info">
