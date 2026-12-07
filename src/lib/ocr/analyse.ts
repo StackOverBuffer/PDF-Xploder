@@ -3,11 +3,11 @@
  * ruling lines, OCR, text styles, tables and picture regions. Pure apart from
  * the injected recogniser, so it runs in node tests as well as in the browser.
  */
-import { binarize, boxH, boxW, cloneRaster, crop, downscale, fillBox, grow, localBackground, pageBackground, rotateQuarter, rotateRaster, toGray, transpose, type Box, type Gray, type Raster, type RGB } from './raster';
+import { binarize, binarizeLocal, boxH, boxW, cloneRaster, crop, downscale, fillBox, grow, localBackground, pageBackground, rotateQuarter, rotateRaster, toGray, transpose, type Box, type Gray, type Raster, type RGB } from './raster';
 import { detectSkew, uprightness } from './skew';
 import { letterInk, withoutEdgeBlobs } from './cleanup';
 import { styleLines } from './style';
-import { detectRulings, detectTables, rulingBox } from './tables';
+import { detectRulings, detectTables, freeStandingRulings, rulingBox } from './tables';
 import { detectPictures } from './pictures';
 import { quarterMatrix, rotationMatrix, mul, type M } from './mapping';
 import type { OcrPage, RulingLine, StyledLine, Table } from './types';
@@ -44,6 +44,9 @@ export interface PageAnalysis {
 const inTable = (tables: Table[], l: RulingLine) =>
   tables.some((t) => l.x0 >= t.box.x0 - 4 && l.x1 <= t.box.x1 + 4 && l.y0 >= t.box.y0 - 4 && l.y1 <= t.box.y1 + 4);
 
+/** Confidence (0–100) from which a recognised word replaces the scanned one in editable and fine output. */
+export const SURE = 60;
+
 /** Smallest skew worth correcting (degrees). */
 export const MIN_SKEW = 0.15;
 
@@ -67,6 +70,35 @@ function cleanLines(page: OcrPage, rulings: RulingLine[]): OcrPage['lines'] {
       words: l.words.filter((w) => w.text.trim() && !(w.conf < 60 && /^[|_\-—–=~.,:;'"`!Il1\\/]+$/.test(w.text.trim())) && w.conf >= 10 && !inside(w.box)),
     }))
     .filter((l) => l.words.length);
+}
+
+/**
+ * Words whose boxes overlap each other were read from the same ink twice (a
+ * headline split into pieces, two lines merged), and a box that does not fit the
+ * size of its type was misread too: such readings are not sure enough to replace
+ * the scan.
+ */
+export function doubtMisreadings(lines: StyledLine[]): StyledLine[] {
+  const words = lines.flatMap((l) => l.words);
+  const area = (b: Box) => Math.max(0, boxW(b)) * Math.max(0, boxH(b));
+  const doubtful = new Set<StyledLine['words'][number]>();
+  for (let i = 0; i < words.length; i++)
+    for (let j = i + 1; j < words.length; j++) {
+      const a = words[i].box;
+      const b = words[j].box;
+      const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+      const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (w > 0 && h > 0 && w * h > 0.3 * Math.min(area(a), area(b))) {
+        doubtful.add(words[i]);
+        doubtful.add(words[j]);
+      }
+    }
+  // A box far from the size of the line's type: the word takes in more than its own
+  // line, or the line's size was misread (a stray mark beside it); written at that
+  // size it would not cover the scanned word. (Even "x" or "-" are taller than 0.4 em.)
+  for (const w of words) if (w.style.size > 0 && (boxH(w.box) > 1.6 * w.style.size || boxH(w.box) < 0.4 * w.style.size)) doubtful.add(w);
+  if (!doubtful.size) return lines;
+  return lines.map((l) => ({ ...l, words: l.words.map((w) => (doubtful.has(w) ? { ...w, conf: Math.min(w.conf, SURE - 1) } : w)) }));
 }
 
 /** Probe a central crop in two orientations and keep the one OCR reads better. */
@@ -142,7 +174,9 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
   let styleImage = img;
   let tables: Table[] = [];
   if (o.tables) {
-    rulings = detectRulings(binarize(toGray(img)), { dpi: o.dpi }, img);
+    // Ink is judged against its surroundings, so grey paper and shaded areas are not taken for lines.
+    const grey = toGray(img);
+    rulings = freeStandingRulings(detectRulings(binarizeLocal(grey, Math.round(o.dpi / 8)), { dpi: o.dpi }, img), grey, o.dpi);
     tables = detectTables(rulings, o.dpi);
     if (rulings.length) {
       ocrImage = cloneRaster(img);
@@ -156,7 +190,7 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
     }
   }
   const page = await recognise(ocrImage, 'page');
-  let lines = styleLines(styleImage, cleanLines(page, rulings), { styles: o.styles });
+  let lines = doubtMisreadings(styleLines(styleImage, cleanLines(page, rulings), { styles: o.styles }));
 
   // A horizontal line that just underlines or strikes out words is a text decoration, not a ruling.
   rulings = rulings.filter((l) => {
@@ -176,7 +210,7 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
   let pictures: Box[] = [];
   if (o.pictures) {
     const words = lines.flatMap((l) => l.words);
-    const exclude = [...words.filter((w) => w.conf >= 50).flatMap((w) => [grow(w.box, 2), ...w.style.decorations]), ...rulings.map((l) => rulingBox(l, 2))];
+    const exclude = [...words.filter((w) => w.conf >= SURE).flatMap((w) => [grow(w.box, 2), ...w.style.decorations]), ...rulings.map((l) => rulingBox(l, 2))];
     pictures = detectPictures(img, background, exclude, o.dpi);
     // Low-confidence "words" inside pictures are noise.
     const inPicture = (b: Box) => pictures.some((p) => b.x0 >= p.x0 && b.x1 <= p.x1 && b.y0 >= p.y0 && b.y1 <= p.y1);
@@ -187,12 +221,12 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
   return { image: img, quarterTurns: q % 4, skew, renderedToImage, lines, rulings, tables, pictures, background, confidence };
 }
 
-/** The recognised image with text, decorations and rulings painted over in their local background colour. */
+/** The recognised image with the words OCR is sure of, their decorations and the rulings painted over in their local background colour. */
 export function eraseRecognised(a: PageAnalysis): Raster {
   const out = cloneRaster(a.image);
   const pad = Math.max(1, Math.round(boxH(a.lines[0]?.box ?? { x0: 0, y0: 0, x1: 0, y1: 20 }) / 20));
   const boxes = [
-    ...a.lines.flatMap((l) => l.words.flatMap((w) => [grow(w.box, pad), ...w.style.decorations.map((d) => grow(d, pad))])),
+    ...a.lines.flatMap((l) => l.words.filter((w) => w.conf >= SURE).flatMap((w) => [grow(w.box, pad), ...w.style.decorations.map((d) => grow(d, pad))])),
     ...a.rulings.map((l) => rulingBox(l, pad + 1)),
   ].filter((b) => boxW(b) > 0 && boxH(b) > 0);
   // Measure all backgrounds on the original before painting, so boxes do not bleed into each other.

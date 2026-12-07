@@ -114,6 +114,44 @@ export function detectRulings(bin: Gray, opts: RulingOptions, img?: Raster): Rul
   return out;
 }
 
+/** Grey values of the band of `depth` pixels that runs along a line, starting `from` pixels off its centre (negative: before it). */
+function band(g: Gray, l: RulingLine, from: number, depth: number): number[] {
+  const [a, b] = l.dir === 'h' ? [l.x0, l.x1] : [l.y0, l.y1];
+  const c = l.dir === 'h' ? l.y0 : l.x0;
+  const d0 = Math.round(c + from);
+  const out: number[] = [];
+  for (let t = Math.max(0, Math.round(a)); t < Math.round(b); t++)
+    for (let d = d0; d < d0 + depth; d++) {
+      const [x, y] = l.dir === 'h' ? [t, d] : [d, t];
+      if (x >= 0 && y >= 0 && x < g.width && y < g.height) out.push(g.data[y * g.width + x]);
+    }
+  return out;
+}
+
+const mean = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : 255);
+
+/**
+ * Keep the lines that stand free: a ruling is clearly darker than what lies on
+ * either side of it, and both sides are calm (paper, a shaded cell, a little
+ * text). The stepped edges of a scan that was straightened or pasted onto a
+ * page (no darker than the scan beside them) and runs inside pictures, plaid
+ * and halftone (busy on both sides) are dropped.
+ */
+export function freeStandingRulings(lines: RulingLine[], g: Gray, dpi: number): RulingLine[] {
+  const gap = Math.max(2, Math.round(dpi / 150));
+  const depth = Math.max(4, Math.round(dpi / 30));
+  return lines.filter((l) => {
+    const half = Math.max(0.5, l.thickness / 2);
+    const core = mean(band(g, l, -half + 0.5, Math.max(1, Math.round(l.thickness))));
+    const sides = [band(g, l, -half - gap - depth, depth), band(g, l, half + gap, depth)];
+    const busy = sides.map((v) => {
+      const m = mean(v);
+      return v.length ? v.filter((x) => x < m - 40).length / v.length : 0;
+    });
+    return sides.every((v) => mean(v) - core >= 40) && Math.max(...busy) <= 0.25 && busy[0] + busy[1] <= 0.35;
+  });
+}
+
 /** Pixel box covered by a ruling line, grown by `pad`. */
 export function rulingBox(l: RulingLine, pad = 1): Box {
   const h = l.thickness / 2 + pad;

@@ -4,6 +4,9 @@
  */
 import { clampBox, lum, type Box, type Raster, type RGB } from './raster';
 
+/** Channel value from which a pixel counts as white paper. */
+const WHITE = 240;
+
 export function detectPictures(img: Raster, bg: RGB, exclude: Box[], dpi: number): Box[] {
   const { width: w, height: h, data } = img;
   const cell = Math.max(4, Math.round(dpi / 24));
@@ -27,6 +30,8 @@ export function detectPictures(img: Raster, bg: RGB, exclude: Box[], dpi: number
           const i = y * w + x;
           if (excluded[i]) continue;
           const o = i * 4;
+          // Fine page content is laid on white: white never needs a picture (the margins around a grey scan).
+          if (data[o] >= WHITE && data[o + 1] >= WHITE && data[o + 2] >= WHITE) continue;
           const d = Math.abs(lum(data[o], data[o + 1], data[o + 2]) - bgL) + (Math.abs(data[o] - bg[0]) + Math.abs(data[o + 1] - bg[1]) + Math.abs(data[o + 2] - bg[2])) / 3;
           if (d > 60) k++;
         }

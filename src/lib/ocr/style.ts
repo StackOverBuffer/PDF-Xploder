@@ -161,6 +161,30 @@ export function serifScore(mask: Uint8Array, w: number, h: number, baseline: num
   return stems ? feet / stems : -1;
 }
 
+/**
+ * Whether a word is light on dark: the ground around the letters is what the
+ * edge of the word box (its first `H` rows) mostly shows, and it is darker than
+ * the middle of the range.
+ */
+function invertedText(L: Float32Array, W: number, H: number, sorted: number[]): boolean {
+  const mid = (sorted[Math.floor(sorted.length * 0.03)] + sorted[Math.floor(sorted.length * 0.97)]) / 2;
+  let dark = 0;
+  let n = 0;
+  const at = (x: number, y: number) => {
+    n++;
+    if (L[y * W + x] < mid) dark++;
+  };
+  for (let x = 0; x < W; x++) {
+    at(x, 0);
+    at(x, H - 1);
+  }
+  for (let y = 1; y < H - 1; y++) {
+    at(0, y);
+    at(W - 1, y);
+  }
+  return dark > n * 0.7;
+}
+
 /** Measure a word in `img` (the image it was recognised in). */
 export function measureWord(img: Raster, line: OcrLine, word: OcrWord): WordMetrics {
   const size = lineSize(line);
@@ -187,20 +211,24 @@ export function measureWord(img: Raster, line: OcrLine, word: OcrWord): WordMetr
       sorted.push(v);
     }
   sorted.sort((a, b) => a - b);
-  const dark = sorted[Math.floor(sorted.length * 0.03)];
-  const light = sorted[Math.floor(sorted.length * 0.9)];
-  if (light - dark < 40) return none;
-  const threshold = (dark + light) / 2;
+  // Light text on a dark ground (a caption in a black box): the ink is the light part.
+  const inverted = invertedText(L, W, Math.min(H, word.box.y1 + 2 - region.y0), sorted);
+  const pick = (q: number) => sorted[Math.floor(sorted.length * q)];
+  const [ink, ground] = inverted ? [pick(0.97), pick(0.1)] : [pick(0.03), pick(0.9)];
+  if (Math.abs(ground - ink) < 40) return none;
+  const threshold = (ink + ground) / 2;
+  const isInk = (v: number) => (inverted ? v >= threshold : v <= threshold);
   const mask = new Uint8Array(W * H);
-  for (let i = 0; i < mask.length; i++) mask[i] = L[i] <= threshold ? 1 : 0;
+  for (let i = 0; i < mask.length; i++) mask[i] = isInk(L[i]) ? 1 : 0;
 
   // Colour: core ink, away from anti-aliased edges.
-  const core = dark + (light - dark) * 0.3;
+  const core = ink + (ground - ink) * 0.3;
+  const isCore = (v: number) => (inverted ? v >= core : v <= core);
   const sum = [0, 0, 0];
   let n = 0;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++)
-      if (L[y * W + x] <= core) {
+      if (isCore(L[y * W + x])) {
         const o = ((region.y0 + y) * img.width + region.x0 + x) * 4;
         sum[0] += img.data[o];
         sum[1] += img.data[o + 1];
