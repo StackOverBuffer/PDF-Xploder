@@ -56,7 +56,10 @@
     "src/lib/divide",
     "src/store/divideCommands",
     "src/store/readingMode",
-    "src/components/ReadingControls"
+    "src/components/ReadingControls",
+    "src/lib/pdfa/",
+    "src/store/pdfaCommands",
+    "src/components/PdfADialog"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"

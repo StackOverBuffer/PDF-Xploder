@@ -113,7 +113,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Feature | Status |
 |---|---|
 | PDF to Word / Excel / PowerPoint | ⬜ best-effort export from the text layer: .docx with headings, paragraphs, lists and tables, and tables — digital or from OCR — to .xlsx/.csv; to keep editing and reuse the data, not a pixel-perfect reproduction |
-| PDF to PDF/A / PDF/X | ⬜ |
+| PDF to PDF/A / PDF/X | 🟡 Convert › PDF/A: PDF/A-2b and PDF/A-3b copies, checked with veraPDF in CI; ⬜ PDF/A-1b, the U and A levels, PDF/X |
 | PDF to Plain Text | ⬜ |
 | Export PDFs to WebP / TIFF Images | ✅ Convert › To image: PNG, JPEG, WebP or TIFF, one page or a ZIP of several |
 | Image Files to PDF | ✅ images as new pages (Organize → Insert); ⬜ HEIC, TIFF (multi-page) and SVG |
