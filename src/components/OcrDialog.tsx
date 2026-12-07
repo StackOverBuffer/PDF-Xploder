@@ -86,9 +86,14 @@ export function OcrDialog({ close }: { close: () => void }) {
   };
   const cancel = () => (running ? abort.current?.abort() : close());
 
-  const check = (key: keyof Settings, label: string, disabled = false) => (
-    <label className="inline" style={INLINE}><input type="checkbox" style={NOFLEX} checked={o[key] as boolean} disabled={disabled || running} onChange={(e) => set({ [key]: e.target.checked })} /> {t(label)}</label>
+  /** A check box; `forced` shows it ticked and fixed, with the reason as its tooltip. */
+  const check = (key: keyof Settings, label: string, disabled = false, forced?: string) => (
+    <label className="inline" style={INLINE} title={forced ? t(forced) : undefined}>
+      <input type="checkbox" style={NOFLEX} checked={forced ? true : (o[key] as boolean)} disabled={disabled || !!forced || running} onChange={(e) => set({ [key]: e.target.checked })} /> {t(label)}
+    </label>
   );
+  // Editable text and fine page content are built on the straightened picture, so skew correction is part of them.
+  const skewForced = o.detectSkew && o.mode !== 'searchable' ? 'Skew is always corrected for this output type.' : undefined;
   const total = progress?.length ? progress.reduce((s, p) => s + p.progress, 0) / progress.length : 0;
 
   return (
@@ -137,7 +142,10 @@ export function OcrDialog({ close }: { close: () => void }) {
             <span>{t('Options')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {check('detectSkew', 'Auto-detect image skew')}
-              <div style={{ paddingLeft: 20 }}>{check('correctSkew', 'Correct auto-detected image skew', !o.detectSkew || o.mode !== 'searchable')}</div>
+              <div style={{ paddingLeft: 20 }}>
+                {check('correctSkew', 'Correct auto-detected image skew', !o.detectSkew, skewForced)}
+                {skewForced && <div className="muted small" data-skew-forced>{t(skewForced)}</div>}
+              </div>
               {check('detectRotation', 'Auto-detect incorrect page rotation')}
               <div style={{ paddingLeft: 20 }}>{check('correctRotation', 'Correct auto-detected page rotation', !o.detectRotation)}</div>
               {check('styles', 'Recognise text styles (colour, bold, italic, underline, font)')}
@@ -149,7 +157,6 @@ export function OcrDialog({ close }: { close: () => void }) {
             <span>{t('Pages at once')}</span>
             <input type="number" min={1} max={maxThreads} value={o.threads} onChange={(e) => set({ threads: Math.max(1, Math.min(maxThreads, Number(e.target.value) || 1)) })} />
           </label>
-          {o.mode !== 'searchable' && <p className="muted small">{t('Skew is always corrected for this output type.')}</p>}
           {!canModify && <p className="error-text">{t('This document cannot be changed.')}</p>}
         </>
       ) : (
