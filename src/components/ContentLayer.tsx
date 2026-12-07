@@ -309,7 +309,9 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
   const onDoubleClick = (e: React.MouseEvent) => {
     if (tool !== 'content' || !canEdit) return;
     const p = pt(e);
-    const hit = [...visible].reverse().find((o) => (o.kind === 'text' || o.kind === 'form') && contains(vbox(o), p));
+    // Picked as a click picks (with its few points of slack), so a double-click on the
+    // line the first click selected edits that line.
+    const hit = objectsAt(p).find((o) => o.kind === 'text' || o.kind === 'form');
     // A line of a paragraph: edit the whole paragraph, so the text wraps again.
     if (hit?.kind === 'text') void editParagraph(index, [hit.id], { lineIfAlone: true });
     // A form (a group, e.g. a flattened form field): take it apart, then edit the text clicked on.

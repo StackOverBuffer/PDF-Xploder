@@ -618,7 +618,7 @@ const DE: Record<string, string> = {
   'Remove dark borders': 'Dunkle Ränder entfernen',
   'Paint dark areas that run in from the image edges (scanner lid, page shadow) in the paper colour':
     'Dunkle Bereiche, die von den Bildrändern hereinreichen (Scannerdeckel, Seitenschatten), in der Papierfarbe übermalen',
-  'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß',
+  'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß', Brightness: 'Helligkeit', Contrast: 'Kontrast',
   'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
   'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
   'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.':

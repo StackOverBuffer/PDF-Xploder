@@ -636,6 +636,22 @@ function unionRect(a: Rect, b: Rect): Rect {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 }
 
+/**
+ * A measurement's /Contents starts with its value ("9.00 m"), written for other
+ * viewers' comment lists; the value is drawn from the points, so it is not part of
+ * the comment. Left in, every save would add the value again.
+ */
+function dropMeasureValue(a: Annotation) {
+  const m = 'measure' in a ? a.measure : undefined;
+  if (!m || !a.comment) return;
+  const [first, ...rest] = a.comment.split('\n');
+  const unit = `${m.scale.unit}${m.kind === 'area' ? '²' : ''}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp(`^\\s*-?[\\d.,\\s\u00a0\u202f']+\\s*${unit}\\s*$`).test(first)) return;
+  const comment = rest.join('\n');
+  if (comment) a.comment = comment;
+  else delete a.comment;
+}
+
 export interface ImportResult {
   /** Annotations per page index. */
   annotations: Annotation[][];
@@ -681,6 +697,7 @@ export async function importAnnotations(doc: PDFDocument, geoms: PageGeom[], new
       const own = await fromPrivate(dict, env);
       const a = own ?? fromStandard(dict, env);
       if (!a) continue;
+      dropMeasureValue(a);
       // Another program's stamp: keep its own drawing (and leave it in the file if that fails).
       if (!own && a.type === 'stamp' && dict.lookup(PDFName.of('AP'))) {
         const ap = normalAppearance(dict);

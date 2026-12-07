@@ -20,7 +20,8 @@ import {
 import { readFont, type FontInfo } from './fonts';
 import { emitObject, emitObjects, initialState, interpret, measureShow, objectBounds, tj, type ContentObject, type GState, type Resources, type TextRun } from './objects';
 import { IDENTITY, isIdentity, maxScale, mul, translate, type M } from './matrix';
-import type { Align, LineGeom } from './paragraph';
+import { alignText, type Align, type LineGeom } from './paragraph';
+import { charBoxes } from './glyphs';
 import { lineGeom } from './lineGeom';
 import type { TextEngine } from '../appearance';
 import { isName, name as nm, parseContent, writeContent, type Op } from './syntax';
@@ -278,7 +279,44 @@ async function embedImage(doc: PDFDocument, img: ImageData) {
  * Apply edits to one page. Object ids are indices into the page's object list
  * as returned by readPage. Returns the indices of the objects to select next.
  */
-export async function editPage(page: PDFPage, edits: ContentEdit[]): Promise<number[]> {
+/** What a paragraph edit did to the page, so comments on it can follow (see store/content.ts). */
+export interface EditReport {
+  /** The paragraph's bounds before the edit (user space). */
+  paragraph?: Rect;
+  /** Where each character of the old paragraph went, null where it was deleted (user space). */
+  chars?: { from: Rect; to: Rect | null }[];
+  /** Objects below that moved down to make room: their bounds before, and the shift. */
+  moved?: { rects: Rect[]; dy: number };
+}
+
+const unionRect = (rs: Rect[]): Rect => {
+  const x = Math.min(...rs.map((r) => r.x));
+  const y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
+
+/**
+ * A paragraph that grew pushes what is below it in its column down, as a word processor
+ * does, until a gap wide enough to take the extra height (the space above a footer, say).
+ * Returns the bounds the moved objects had.
+ */
+function pushDown(objects: ContentObject[], para: Rect, grow: number, lead: number, move: (o: ContentObject, dy: number) => void): Rect[] {
+  const below = objects
+    .map((o) => ({ o, b: objectBounds(o) }))
+    .filter(({ b }) => b.x < para.x + para.w && b.x + b.w > para.x && b.y + b.h <= para.y + 1)
+    .sort((p, q) => q.b.y + q.b.h - (p.b.y + p.b.h));
+  const moved: Rect[] = [];
+  let bottom = para.y;
+  for (const { o, b } of below) {
+    if (bottom - (b.y + b.h) >= grow + lead) break;
+    move(o, -grow);
+    moved.push(b);
+    bottom = Math.min(bottom, b.y);
+  }
+  return moved;
+}
+
+export async function editPage(page: PDFPage, edits: ContentEdit[], report?: EditReport): Promise<number[]> {
   const { objects, fonts } = readPage(page);
   const writer = new TextWriter(page, fonts);
   let list: (ContentObject | null)[] = [...objects];
@@ -299,6 +337,7 @@ export async function editPage(page: PDFPage, edits: ContentEdit[]): Promise<num
     return next;
   };
 
+  let paragraphReport: { oldChars: { ch: string; box: Rect }[]; next: ContentObject[] } | null = null;
   for (const e of edits) {
     switch (e.type) {
       case 'transform':
@@ -483,11 +522,29 @@ export async function editPage(page: PDFPage, edits: ContentEdit[]): Promise<num
         const { reflowParagraph } = await import('./reflow');
         const next = await reflowParagraph(objs, e, fonts, writer);
         if (!next) break;
+        const before = unionRect(objs.map(objectBounds));
+        const oldChars = report ? objs.flatMap((o) => charBoxes(o, fonts)) : [];
         const at = Math.min(...objs.map((o) => pos.get(o)!));
         for (const o of objs) list[pos.get(o)!] = null;
         list.splice(at, 0, ...next);
         reindex();
         selection = next;
+        // Horizontal text that now reaches lower: make room below it.
+        const m = next.length ? mul(mul(next[0].runs[0]?.tm ?? IDENTITY, next[0].state.ctm), next[0].user) : IDENTITY;
+        const across = next.length > 0 && m[0] > 0 && Math.abs(m[1]) < 0.02 * m[0];
+        const grow = across ? before.y - unionRect(next.map(objectBounds)).y : 0;
+        let moved: Rect[] = [];
+        if (across && grow > 0.5) {
+          const lead = 1.2 * Math.max(...objs.map((o) => (o.runs[0] ? o.runs[0].size * maxScale(mul(o.runs[0].tm, o.state.ctm)) : 0)));
+          const inPara = new Set(next);
+          const others = list.filter((o): o is ContentObject => !!o && !inPara.has(o));
+          moved = pushDown(others, before, grow, lead, (o, dy) => replace(o, { ...o, user: mul(o.user, translate(0, dy)) }));
+        }
+        if (report) {
+          report.paragraph = before;
+          if (moved.length) report.moved = { rects: moved, dy: -grow };
+          paragraphReport = { oldChars, next };
+        }
         break;
       }
       case 'layer': {
@@ -503,6 +560,17 @@ export async function editPage(page: PDFPage, edits: ContentEdit[]): Promise<num
   }
   const final = list.filter((o): o is ContentObject => !!o);
   writePage(page, final);
+  if (report && paragraphReport) {
+    // The new lines' fonts (some just embedded) as the page now names them.
+    const { fonts: now } = readPage(page);
+    const { oldChars, next } = paragraphReport;
+    const newChars = next.flatMap((o) => charBoxes(o, now));
+    const to: (Rect | null)[] = oldChars.map(() => null);
+    alignText(oldChars.map((c) => c.ch), newChars.map((c) => c.ch)).forEach((i, j) => {
+      if (i >= 0) to[i] = newChars[j].box;
+    });
+    report.chars = oldChars.map((c, i) => ({ from: c.box, to: to[i] }));
+  }
   const finalAt = new Map(final.map((o, i) => [o, i]));
   return selection.map((o) => finalAt.get(o) ?? -1).filter((i) => i >= 0);
 }

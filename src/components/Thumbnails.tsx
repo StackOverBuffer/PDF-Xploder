@@ -127,8 +127,18 @@ const ThumbItem = memo(function ThumbItem({ index, root, dropBefore, dropAfter, 
   const current = useStore((s) => s.currentPage === index);
   const selected = useStore((s) => s.selectedPages.includes(index));
   const count = useStore((s) => s.annotations[s.pageIds[index]]?.length ?? 0);
+  const ref = useRef<HTMLDivElement>(null);
+  // Keep the current page's thumbnail in sight as the reader moves through the document.
+  useEffect(() => {
+    const el = ref.current;
+    if (!current || !el || !root) return;
+    const r = el.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    if (r.top < rr.top || r.bottom > rr.bottom) root.scrollTop += r.top - rr.top - (rr.height - r.height) / 2;
+  }, [current, root]);
   return (
     <div
+      ref={ref}
       className={`thumb ${current ? 'current' : ''} ${selected ? 'selected' : ''} ${dropBefore ? 'drop-before' : ''} ${dropAfter ? 'drop-after' : ''}`}
       draggable={draggable}
       onDragStart={(e) => onDragStart(e, index)}

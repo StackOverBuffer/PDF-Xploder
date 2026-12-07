@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import { draw, encodePng, hasCanvas } from './ocrHelpers';
 import { createEngine, type OcrEngine } from '../src/lib/ocr/engine';
-import { areaLangs, areaPixels, areaScale, areaSelection, renderArea, type AreaCanvas } from '../src/lib/ocr/areaText';
+import { areaLangs, areaPixels, areaScale, areaSelection, padArea, renderArea, type AreaCanvas } from '../src/lib/ocr/areaText';
 import type { OcrPage } from '../src/lib/ocr/types';
 
 describe('area OCR helpers', () => {
@@ -45,6 +45,20 @@ describe('area OCR helpers', () => {
     expect(rects[0].height).toBeCloseTo(7.5);
     // 104 px / 4 = 26 > 25: clipped to the bottom of the box.
     expect(rects[1].top + rects[1].height).toBeCloseTo(125);
+  });
+
+  it('keeps only the words whose middle lies in the drawn area', () => {
+    const word = (text: string, x0: number, y0: number, x1: number, y1: number) => ({ text, conf: 90, box: { x0, y0, x1, y1 }, symbols: [] });
+    const line = (...words: ReturnType<typeof word>[]) => ({ box: { x0: 0, y0: 0, x1: 0, y1: 0 }, baseline: { x0: 0, y0: 0, x1: 0, y1: 0 }, rowHeight: 0, words });
+    // Drawn at k = 2 with a 10-unit margin: the area is 0–120 × 0–60, the box 10–110 × 10–50.
+    const ocr: OcrPage = { width: 240, height: 120, confidence: 90, lines: [
+      line(word('above', 20, 0, 80, 16)), // middle at y = 4: in the margin only
+      line(word('cut', 20, 14, 60, 40), word('line', 70, 14, 120, 40)), // middle at y = 13.5: inside
+      line(word('edge', 200, 60, 236, 80)), // middle at x = 109: inside
+      line(word('right', 225, 60, 240, 80)), // middle at x = 116: in the margin only
+    ] };
+    const { text } = areaSelection(ocr, { left: 0, top: 0, width: 120, height: 60 }, 2, { left: 10, top: 10, width: 100, height: 40 });
+    expect(text).toBe('cut line\nedge');
   });
 
   it('uses the OCR dialog’s languages, else German and English', () => {
@@ -110,16 +124,17 @@ describe.skipIf(!available)('area OCR end to end (pdf.js + tesseract.js)', () =>
     if (dir) await rm(dir, { recursive: true, force: true });
   });
 
-  async function readBox(bytes: Uint8Array, rotation: number, box: { left: number; top: number; width: number; height: number }) {
+  async function readBox(bytes: Uint8Array, rotation: number, box: { left: number; top: number; width: number; height: number }, padded = false) {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const pdf = await pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: `${resolve('node_modules/pdfjs-dist/standard_fonts')}/` }).promise;
     try {
       const page = await pdf.getPage(1);
       expect((await page.getTextContent()).items).toHaveLength(0);
-      const k = areaScale(box);
+      const area = padded ? padArea(box) : box;
+      const k = areaScale(area);
       const canvas = napi.createCanvas(1, 1);
-      await renderArea(page as never, rotation, box, k, canvas, pdfjs.AnnotationMode.DISABLE);
-      return areaSelection(await engine.recognize(canvas.toBuffer('image/png')), box, k);
+      await renderArea(page as never, rotation, area, k, canvas, pdfjs.AnnotationMode.DISABLE);
+      return areaSelection(await engine.recognize(canvas.toBuffer('image/png')), area, k, box);
     } finally {
       await pdf.loadingTask.destroy();
     }
@@ -135,6 +150,12 @@ describe.skipIf(!available)('area OCR end to end (pdf.js + tesseract.js)', () =>
     expect(Math.abs(rects[0].left - pt(160))).toBeLessThan(4);
     expect(rects[0].top).toBeGreaterThan(pt(250));
     expect(rects[0].top + rects[0].height).toBeLessThan(pt(320));
+  });
+
+  it('reads a line the box cuts through as a whole, with the margin the app draws', async () => {
+    // The box starts 12 px into the first line's letters (cap height ≈ 268–300 px).
+    const box = { left: pt(140), top: pt(280), width: pt(1000), height: pt(160) };
+    expect((await readBox(await scannedPdf(), 0, box, true)).text).toBe('Invoice number 4711\nDelivery address follows');
   });
 
   it('reads the area as shown on a rotated page', async () => {

@@ -18,11 +18,22 @@ export const useReading = create<{
 }>()(() => ({ full: false, auto: false, paused: false, onKey: null }));
 
 const mode = () => import('./readingMode');
+
+/** The request toggleFullScreen made in the user's gesture, for readingMode.ts to wait for. */
+let asked: Promise<void> | null = null;
+/** Hand over (once) the full-screen request already made, if any. */
+export const takeFullscreenRequest = () => {
+  const a = asked;
+  asked = null;
+  return a;
+};
+
 export const toggleFullScreen = () => {
+  asked = null;
   // Ask for full screen right in the click or key press: once the module has loaded, the
   // browser may no longer count it as the user's gesture and refuse.
   if (!useReading.getState().full && useStore.getState().pdf && !document.fullscreenElement) {
-    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => undefined);
+    asked = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => undefined) ?? null;
   }
   void mode().then((m) => m.toggleFullScreen(), () => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);

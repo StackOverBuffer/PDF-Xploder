@@ -4,11 +4,10 @@
  * nothing else; replacing rewrites the line in its own font where possible.
  */
 import type { PDFPage } from '@cantoo/pdf-lib';
-import { mul, apply, type M } from './matrix';
-import { isStr, type Operand } from './syntax';
+import { mul } from './matrix';
+import { boxOf, runChars } from './glyphs';
 import { readPage, editPage, type PageContent, type ContentEdit } from './page';
 import type { ContentObject, TextRun } from './objects';
-import type { FontInfo } from './fonts';
 import type { Rect } from '../types';
 
 export interface FindOptions {
@@ -26,40 +25,6 @@ export interface TextMatch {
   rects: Rect[];
 }
 
-/** Characters of a run with their start/end in text space, consistent with measureShow's text. */
-function runChars(r: TextRun, font: FontInfo | undefined): { x0: number; x1: number }[] {
-  const th = r.Tz / 100;
-  const out: { x0: number; x1: number }[] = [];
-  let adv = 0;
-  let text = '';
-  const glyphs = (s: Operand) => {
-    if (!isStr(s)) return;
-    const codes = font ? font.codes(s.bytes) : Array.from(s.bytes, (code) => ({ code, len: 1 }));
-    for (const { code, len } of codes) {
-      const w0 = font ? font.width(code) : 0.5;
-      const start = adv;
-      adv += (w0 * r.size + r.Tc + (len === 1 && code === 32 ? r.Tw : 0)) * th;
-      const u = font ? font.unicode(code) : String.fromCharCode(code);
-      // A ligature's characters share the glyph's width.
-      const n = Math.max(1, u.length);
-      for (let k = 0; k < u.length; k++) out.push({ x0: start + ((adv - start) * k) / n, x1: start + ((adv - start) * (k + 1)) / n });
-      text += u;
-    }
-  };
-  if (r.show.op === 'TJ') {
-    for (const item of (r.show.args[0] as Operand[]) ?? []) {
-      if (typeof item === 'number') {
-        adv -= (item / 1000) * r.size * th;
-        if (item < -180 && text && !text.endsWith(' ')) {
-          text += ' ';
-          out.push({ x0: adv, x1: adv });
-        }
-      } else glyphs(item);
-    }
-  } else glyphs(r.show.args[0]);
-  return out;
-}
-
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function matcher(query: string, o: FindOptions): RegExp | null {
@@ -70,13 +35,6 @@ export function matcher(query: string, o: FindOptions): RegExp | null {
 
 function lineText(o: ContentObject) {
   return o.runs.map((r) => r.text).join('');
-}
-
-function boxOf(m: M, x0: number, y0: number, x1: number, y1: number): Rect {
-  const pts = [apply(m, x0, y0), apply(m, x1, y0), apply(m, x1, y1), apply(m, x0, y1)];
-  const xs = pts.map((p) => p.x);
-  const ys = pts.map((p) => p.y);
-  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
 }
 
 /** All matches on a page that has been read with readPage. */

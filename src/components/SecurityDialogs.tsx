@@ -229,7 +229,8 @@ export function SecurityDialog({ close }: { close: () => void }) {
     if (restricted && !ownerPw) return setError(tr('This document restricts permissions: keep a permissions password.'));
     if (requireOpen && ownerPw && userPw === ownerPw) return setError(tr('The two passwords must differ, or anyone who can open the file could lift the restrictions.'));
     const open = requireOpen ? userPw : '';
-    if (!open && !restricted) return apply(null, close);
+    // No security asked for: remove what there is, or, with none, just close (nothing to say).
+    if (!open && !restricted) return current || encryption?.encrypted ? apply(null, close) : close();
     apply({ userPassword: open, ownerPassword: ownerPw || open, permissions: initial.permissions, algorithm }, close);
   };
 

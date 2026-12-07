@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from '@cantoo/pdf-lib';
-import { describeObjects, editPage, readPage, type ObjectInfo } from '../src/lib/content/page';
+import { describeObjects, editPage, readPage, type EditReport, type ObjectInfo } from '../src/lib/content/page';
+import { followEdit } from '../src/lib/content/annotFollow';
+import type { Annotation, TextMarkupAnnot } from '../src/lib/types';
 import { alignText, buildParagraph, findParagraph, wrapParagraph, type LineGeom, type StyledChar } from '../src/lib/content/paragraph';
 
 const geoms = (info: ObjectInfo[]): LineGeom[] => info.filter((o) => o.baseline).map((o) => ({ id: o.id, text: o.text ?? '', ...o.baseline! }));
@@ -13,7 +15,7 @@ function drawLine(page: PDFPage, x: number, y: number, words: { text: string; fo
   }
 }
 
-async function samplePage() {
+async function samplePage(footer = false) {
   const doc = await PDFDocument.create();
   const page = doc.addPage([400, 500]);
   const helv = await doc.embedFont(StandardFonts.Helvetica);
@@ -26,6 +28,7 @@ async function samplePage() {
   drawLine(page, 40, 378, [{ text: 'at last.', font: helv }]);
   // A second paragraph after a gap.
   drawLine(page, 40, 340, [{ text: 'Another paragraph starts here.', font: helv }]);
+  if (footer) drawLine(page, 40, 30, [{ text: 'Page 1 of 1', font: helv }], 8);
   const loaded = await PDFDocument.load(await doc.save());
   return { doc: loaded, page: loaded.getPage(0) };
 }
@@ -194,5 +197,54 @@ describe('editing a paragraph', () => {
     await editPage(page, [{ type: 'paragraph', ids, text: '' }]);
     const after = describeObjects(readPage(page)).map((o) => o.text);
     expect(after).toEqual(['A heading', 'Another paragraph starts here.']);
+  });
+});
+
+describe('making room for a paragraph that grows', () => {
+  const longer = (t: string) => t.replace('the green field', 'the wide and very green field beside the old mill and the river');
+
+  it('pushes the text below down by the added height, but not the footer', async () => {
+    const { doc, page } = await samplePage(true);
+    const info = describeObjects(readPage(page));
+    const ids = findParagraph(geoms(info), info.find((o) => o.text?.startsWith('The quick'))!.id);
+    const para = buildParagraph(geoms(info).filter((l) => ids.includes(l.id)))!;
+    const report: EditReport = {};
+    await editPage(page, [{ type: 'paragraph', ids, text: longer(para.text) }], report);
+    const after = describeObjects(readPage((await PDFDocument.load(await doc.save())).getPage(0)));
+    const body = after.filter((o) => o.kind === 'text' && o.bbox.y < 430 && !o.text?.startsWith('Another') && !o.text?.startsWith('Page 1'));
+    const lowest = Math.min(...body.map((o) => o.baseline!.origin.y));
+    const added = 378 - lowest;
+    expect(added).toBeGreaterThan(10);
+    // The next paragraph keeps its distance below the last line.
+    expect(after.find((o) => o.text === 'Another paragraph starts here.')!.baseline!.origin.y).toBeCloseTo(340 - added, 0);
+    expect(after.find((o) => o.text === 'Page 1 of 1')!.baseline!.origin.y).toBeCloseTo(30, 0);
+    expect(report.moved?.rects).toHaveLength(1);
+    expect(report.moved?.dy).toBeCloseTo(-added, 0);
+  });
+
+  it('moves a highlight on the paragraph to where its words went', async () => {
+    const { page } = await samplePage();
+    const info = describeObjects(readPage(page));
+    const ids = findParagraph(geoms(info), info.find((o) => o.text?.startsWith('The quick'))!.id);
+    const para = buildParagraph(geoms(info).filter((l) => ids.includes(l.id)))!;
+    // "evening" on the third line (baseline 392).
+    const evening = info.find((o) => o.text?.includes('evening'))!;
+    const mark = { x: evening.bbox.x, y: evening.bbox.y, w: evening.bbox.w, h: evening.bbox.h };
+    const hl = { id: 'h', type: 'highlight', rects: [mark], color: '#ff0', opacity: 1, author: '', createdAt: 0 } as unknown as Annotation;
+    const note = { id: 'n', type: 'note', at: { x: 60, y: 345 }, text: 'x', color: '#ff0', opacity: 1, author: '', createdAt: 0 } as unknown as Annotation;
+    const report: EditReport = {};
+    await editPage(page, [{ type: 'paragraph', ids, text: longer(para.text) }], report);
+    const out = followEdit([hl, note], report)!;
+    const after = describeObjects(readPage(page));
+    const line = after.find((o) => o.kind === 'text' && o.text?.includes('evening') && !o.text.startsWith('Another'))!;
+    const r = (out[0] as TextMarkupAnnot).rects;
+    expect(r).toHaveLength(1);
+    // On the line that now holds "evening", and about one word wide.
+    expect(r[0].y + r[0].h / 2).toBeGreaterThan(line.bbox.y);
+    expect(r[0].y + r[0].h / 2).toBeLessThan(line.bbox.y + line.bbox.h);
+    expect(r[0].w).toBeGreaterThan(30);
+    expect(r[0].w).toBeLessThan(60);
+    // The note on the next paragraph moved down with it.
+    expect((out[1] as Extract<Annotation, { type: 'note' }>).at.y).toBeCloseTo(345 + report.moved!.dy, 3);
   });
 });
