@@ -4,7 +4,7 @@
  * sfnt; the name table is where the subset tag lives.
  */
 
-interface Table {
+export interface Table {
   tag: string;
   data: Uint8Array;
 }
@@ -21,7 +21,7 @@ function checksum(data: Uint8Array): number {
   return sum;
 }
 
-function readSfnt(bytes: Uint8Array): { flavor: number; tables: Table[] } {
+export function readSfnt(bytes: Uint8Array): { flavor: number; tables: Table[] } {
   const tables: Table[] = [];
   const num = be16(bytes, 4);
   for (let i = 0; i < num; i++) {
@@ -33,7 +33,7 @@ function readSfnt(bytes: Uint8Array): { flavor: number; tables: Table[] } {
 }
 
 /** Write tables back into an sfnt file: tags sorted, checksums and head adjustment recomputed. */
-function writeSfnt(flavor: number, tables: Table[]): Uint8Array {
+export function writeSfnt(flavor: number, tables: Table[]): Uint8Array {
   const sorted = [...tables].sort((a, b) => (a.tag < b.tag ? -1 : 1));
   const headIndex = sorted.findIndex((t) => t.tag === 'head');
   if (headIndex >= 0) {

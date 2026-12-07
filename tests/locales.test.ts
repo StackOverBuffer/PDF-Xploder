@@ -41,6 +41,8 @@ describe('every translated string has a German entry', () => {
     ['src/store/batchCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/components/BatchDialog.tsx', /\bt\('([^']+)'/g],
     ['src/components/FieldDetect.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/components/PdfADialog.tsx', /\bt\('([^']+)'/g],
+    ['src/store/pdfaCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/store/fieldDetect.ts', /(?:\btf\(|notify\(|run\(|: )'([^']+)'/g],
   ];
   for (const [file, re] of sources) {
