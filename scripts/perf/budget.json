@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 596,
+    "jsGzipKB": 597,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 596
+    "startupJsGzipKB": 597
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -59,7 +59,8 @@
     "src/components/ReadingControls",
     "src/lib/pdfa/",
     "src/store/pdfaCommands",
-    "src/components/PdfADialog"
+    "src/components/PdfADialog",
+    "src/components/LinkPreview"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"

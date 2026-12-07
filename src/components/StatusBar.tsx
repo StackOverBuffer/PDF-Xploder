@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Fullscreen, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Fullscreen, ZoomIn, ZoomOut } from 'lucide-react';
 import { toggleFullScreen } from '../store/reading';
 import { useStore } from '../store/store';
-import { turnPage } from '../store/viewActions';
+import { stepView, turnPage } from '../store/viewActions';
+import { canStep } from '../lib/viewHistory';
 import { usePrefs } from '../lib/prefs';
 import { stepPage } from '../lib/viewLayout';
 import { pageRot, viewSize } from '../lib/geometry';
@@ -15,6 +16,8 @@ export function StatusBar() {
   const pageLayout = usePrefs((p) => p.pageLayout);
   const coverPage = usePrefs((p) => p.coverPage);
   const count = useStore((s) => s.pageIds.length);
+  const canBack = useStore((s) => canStep(s.viewHistory, -1, (id) => s.pageIds.includes(id)));
+  const canForward = useStore((s) => canStep(s.viewHistory, 1, (id) => s.pageIds.includes(id)));
   // In the facing layouts the last spread may start before the last page.
   const lastView = stepPage(current, 1, count, pageLayout, coverPage) === current;
   const scale = useStore((s) => s.scale);
@@ -47,6 +50,9 @@ export function StatusBar() {
   return (
     <footer className="statusbar">
       <div className="nav">
+        <button onClick={() => stepView(-1)} disabled={!canBack} title={`${t('Back')} (Alt+←)`}><ArrowLeft size={16} /></button>
+        <button onClick={() => stepView(1)} disabled={!canForward} title={`${t('Forward')} (Alt+→)`}><ArrowRight size={16} /></button>
+        <span className="nav-sep" aria-hidden="true" />
         <button onClick={() => S().goToPage(0)} disabled={current === 0} title={t('First page')}><ChevronFirst size={16} /></button>
         <button onClick={() => turnPage(-1)} disabled={current === 0} title={t('Previous page')}><ChevronLeft size={16} /></button>
         <input

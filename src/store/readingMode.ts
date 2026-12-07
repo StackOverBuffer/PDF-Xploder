@@ -108,7 +108,7 @@ function atLastView(): boolean {
 function turn(dir: 1 | -1) {
   const s = S();
   const { pageLayout, coverPage } = layoutNow();
-  s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage));
+  s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage), undefined, { record: false });
 }
 
 /**

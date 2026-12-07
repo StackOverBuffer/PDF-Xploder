@@ -251,7 +251,7 @@ export async function toggleReadAloud() {
   for (let p = s.currentPage; p < pdf.numPages && useExtras.getState().reading; p++) {
     const text = (await pageText(pdf, p)).replace(/\s+/g, ' ').trim();
     if (!text) continue;
-    if (S().currentPage !== p) S().goToPage(p);
+    if (S().currentPage !== p) S().goToPage(p, undefined, { record: false });
     // Long utterances get cut off in some browsers: speak sentence-sized chunks.
     for (const chunk of text.match(/[^.!?]{1,220}[.!?]*/g) ?? [text]) {
       if (!useExtras.getState().reading) break;
