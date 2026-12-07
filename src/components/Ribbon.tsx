@@ -126,7 +126,7 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
       <div className="titlebar">
         <div className="brand">PDF-Xploder</div>
         {import.meta.env.VITE_APP_CHANNEL === 'dev' && (
-          <span className="channel-badge" title={t('Development version: changes that are not released yet')}>DEV</span>
+          <span className="channel-badge" title={t('Development version, built from the dev branch')}>DEV</span>
         )}
         <div className="quick">
           <button title={`${t('Open')} (Ctrl+O)`} onClick={cmd.openFromDialog}><FolderOpen size={16} /></button>
