@@ -3,11 +3,11 @@
  * ruling lines, OCR, text styles, tables and picture regions. Pure apart from
  * the injected recogniser, so it runs in node tests as well as in the browser.
  */
-import { binarize, boxH, boxW, cloneRaster, crop, downscale, fillBox, grow, localBackground, pageBackground, rotateQuarter, rotateRaster, toGray, transpose, type Box, type Gray, type Raster, type RGB } from './raster';
+import { binarize, binarizeLocal, boxH, boxW, cloneRaster, crop, downscale, fillBox, grow, localBackground, pageBackground, rotateQuarter, rotateRaster, toGray, transpose, type Box, type Gray, type Raster, type RGB } from './raster';
 import { detectSkew, uprightness } from './skew';
 import { letterInk, withoutEdgeBlobs } from './cleanup';
 import { styleLines } from './style';
-import { detectRulings, detectTables, rulingBox } from './tables';
+import { detectRulings, detectTables, freeStandingRulings, rulingBox } from './tables';
 import { detectPictures } from './pictures';
 import { quarterMatrix, rotationMatrix, mul, type M } from './mapping';
 import type { OcrPage, RulingLine, StyledLine, Table } from './types';
@@ -142,7 +142,9 @@ export async function analysePage(rendered: Raster, o: AnalyseOptions, recognise
   let styleImage = img;
   let tables: Table[] = [];
   if (o.tables) {
-    rulings = detectRulings(binarize(toGray(img)), { dpi: o.dpi }, img);
+    // Ink is judged against its surroundings, so grey paper and shaded areas are not taken for lines.
+    const ink = binarizeLocal(toGray(img), Math.round(o.dpi / 8));
+    rulings = freeStandingRulings(detectRulings(ink, { dpi: o.dpi }, img), ink, o.dpi);
     tables = detectTables(rulings, o.dpi);
     if (rulings.length) {
       ocrImage = cloneRaster(img);

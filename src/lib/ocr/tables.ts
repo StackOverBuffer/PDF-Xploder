@@ -114,6 +114,39 @@ export function detectRulings(bin: Gray, opts: RulingOptions, img?: Raster): Rul
   return out;
 }
 
+/** Share of ink in the band of `depth` pixels that runs along a line at `offset` pixels to one side of its centre. */
+function sideInk(bin: Gray, l: RulingLine, offset: number, depth: number): number {
+  const [a, b] = l.dir === 'h' ? [l.x0, l.x1] : [l.y0, l.y1];
+  const c = l.dir === 'h' ? l.y0 : l.x0;
+  const from = Math.round(offset < 0 ? c + offset - depth : c + offset);
+  let n = 0;
+  let ink = 0;
+  for (let t = Math.max(0, Math.round(a)); t < Math.round(b); t++)
+    for (let d = from; d < from + depth; d++) {
+      const [x, y] = l.dir === 'h' ? [t, d] : [d, t];
+      if (x < 0 || y < 0 || x >= bin.width || y >= bin.height) continue;
+      n++;
+      ink += bin.data[y * bin.width + x];
+    }
+  return n ? ink / n : 0;
+}
+
+/**
+ * Keep the lines that stand free: a ruling has paper on both sides. Runs inside
+ * pictures and halftones (ink on both sides) and the stepped edges of a scan
+ * that was straightened or pasted onto a page (ink filling one side) are dropped.
+ */
+export function freeStandingRulings(lines: RulingLine[], bin: Gray, dpi: number): RulingLine[] {
+  const gap = Math.max(2, Math.round(dpi / 150));
+  const depth = Math.max(4, Math.round(dpi / 30));
+  return lines.filter((l) => {
+    const off = l.thickness / 2 + gap;
+    const before = sideInk(bin, l, -off, depth);
+    const after = sideInk(bin, l, off, depth);
+    return Math.max(before, after) <= 0.45 && before + after <= 0.6;
+  });
+}
+
 /** Pixel box covered by a ruling line, grown by `pad`. */
 export function rulingBox(l: RulingLine, pad = 1): Box {
   const h = l.thickness / 2 + pad;

@@ -124,6 +124,23 @@ describe.skipIf(!hasCanvas)('OCR text styles', () => {
     return { r, ...wordLine(r, 80, size) };
   };
 
+  it('reads light text on a dark box as light ink, not as an underlined dark word', () => {
+    const plain = word('');
+    const boxed = draw(520, 120, (g) => {
+      g.fillStyle = '#333';
+      g.fillRect(0, 20, 520, 82);
+      g.fillStyle = '#fff';
+      g.font = `${size}px "DejaVu Sans"`;
+      g.fillText('Rechnung', 20, 80);
+    });
+    const m = measureWord(boxed, plain.line, plain.word);
+    expect(Math.min(...m.color)).toBeGreaterThan(200);
+    expect(m.underline).toBeNull();
+    expect(m.strikeout).toBeNull();
+    // About the stroke of the same word in black on white.
+    expect(m.stroke / measureWord(plain.r, plain.line, plain.word).stroke).toBeGreaterThan(0.7);
+  });
+
   it('measures stroke width, slant and decorations', () => {
     const regular = word('');
     const bold = word('bold ');
@@ -266,6 +283,40 @@ describe.skipIf(!hasCanvas)('OCR tables and pictures', () => {
     expect(tables[0].cells.some((c) => r1(c.x0) === 100 && r1(c.x1) === 650 && r1(c.y0) === 160)).toBe(true);
   });
 
+  const noText = async (img: Raster): Promise<OcrPage> => ({ width: img.width, height: img.height, lines: [], confidence: 0 });
+  const analyseTables = (page: Raster) => analysePage(page, { dpi: 150, detectSkew: false, detectRotation: false, styles: false, tables: true, pictures: false }, noText);
+
+  it('finds the table on a grey, shaded scan', async () => {
+    // The same table on newsprint-grey paper inside white page margins.
+    const page = draw(1240, 900, (g) => {
+      g.fillStyle = '#b4b4b4';
+      g.fillRect(60, 60, 1120, 780);
+      g.fillStyle = '#000';
+      for (const y of [100, 160, 220, 280]) g.fillRect(100, y - 1, 1052, 3);
+      for (const x of [100, 400, 650, 900, 1150]) g.fillRect(x - 1, 100, 3, 182);
+    });
+    const a = await analyseTables(page);
+    expect(a.tables).toHaveLength(1);
+    expect(a.tables[0].rows).toHaveLength(4);
+    expect(a.tables[0].cols).toHaveLength(5);
+    // The edges of the grey paper are not lines.
+    expect(a.rulings).toHaveLength(9);
+  });
+
+  it('takes no lines from pictures or from the stepped edges of a straightened scan', async () => {
+    const scan = draw(1240, 900, (g) => {
+      g.fillStyle = '#b4b4b4';
+      g.fillRect(150, 100, 940, 700);
+      // A striped picture: plaid, halftone rows and the like.
+      g.fillStyle = '#333';
+      for (let y = 400; y < 560; y += 8) g.fillRect(400, y, 400, 3);
+      for (let x = 400; x < 800; x += 8) g.fillRect(x, 400, 3, 160);
+    });
+    const a = await analyseTables(rotateRaster(scan, 0.4, [255, 255, 255]));
+    expect(a.rulings).toEqual([]);
+    expect(a.tables).toEqual([]);
+  });
+
   it('finds picture regions outside text', () => {
     const page = tablePage();
     const text = [inkBox(page, 100, 470, 600, 520)];
@@ -276,6 +327,19 @@ describe.skipIf(!hasCanvas)('OCR tables and pictures', () => {
     expect(Math.abs(p.y0 - 420)).toBeLessThan(14);
     expect(Math.abs(p.x1 - 1100)).toBeLessThan(14);
     expect(Math.abs(p.y1 - 720)).toBeLessThan(14);
+  });
+
+  it('does not take the white margins around a grey scan for a picture', () => {
+    const page = draw(1240, 900, (g) => {
+      g.fillStyle = '#d6d6d6';
+      g.fillRect(200, 0, 840, 900);
+      g.fillStyle = '#345';
+      g.fillRect(400, 300, 300, 200);
+    });
+    const pics = detectPictures(page, [214, 214, 214], [], 150);
+    expect(pics).toHaveLength(1);
+    expect(Math.abs(pics[0].x0 - 400)).toBeLessThan(14);
+    expect(Math.abs(pics[0].x1 - 700)).toBeLessThan(14);
   });
 
   it('removes recognised words, lines and decorations in the local background colour', async () => {

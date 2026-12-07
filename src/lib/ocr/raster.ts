@@ -89,6 +89,39 @@ export function binarize(g: Gray, threshold?: number): Gray {
   return { width: g.width, height: g.height, data: out };
 }
 
+/**
+ * Ink that is darker than its surroundings: a pixel counts when it is at least
+ * `delta` below the mean of the (2·radius+1)² window around it (and not lighter
+ * than `cap`). Unlike a global threshold this keeps grey paper, newsprint and
+ * shaded areas out of the ink, so only marks that stand out locally remain.
+ */
+export function binarizeLocal(g: Gray, radius: number, delta = 25, cap = 200): Gray {
+  const { width: w, height: h, data } = g;
+  const W = w + 1;
+  const sum = new Float64Array(W * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += data[y * w + x];
+      sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + row;
+    }
+  }
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const ya = Math.max(0, y - radius);
+    const yb = Math.min(h, y + radius + 1);
+    for (let x = 0; x < w; x++) {
+      const v = data[y * w + x];
+      if (v > cap) continue;
+      const xa = Math.max(0, x - radius);
+      const xb = Math.min(w, x + radius + 1);
+      const mean = (sum[yb * W + xb] - sum[ya * W + xb] - sum[yb * W + xa] + sum[ya * W + xa]) / ((yb - ya) * (xb - xa));
+      if (v <= mean - delta) out[y * w + x] = 1;
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+
 /** Shrink by an integer factor, averaging blocks. */
 export function downscale(g: Gray, f: number): Gray {
   if (f <= 1) return g;
