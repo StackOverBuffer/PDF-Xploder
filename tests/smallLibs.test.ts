@@ -112,6 +112,20 @@ describe('byte search', () => {
     expect(containsAscii(bytes, '/Encrypted')).toBe(false);
     expect(containsAscii(new Uint8Array(), '/Encrypt')).toBe(false);
   });
+
+  it('finds a word at either end, after near misses and among bytes above 0x7f', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    expect(containsAscii(enc('/ByteRange [0 1]'), '/ByteRange')).toBe(true);
+    expect(containsAscii(enc('trailer /ByteRange'), '/ByteRange')).toBe(true);
+    expect(containsAscii(enc('/Encryp /Encrypt'), '/Encrypt')).toBe(true);
+    expect(containsAscii(enc('//Encrypt'), '/Encrypt')).toBe(true);
+    expect(containsAscii(enc('/Encryp'), '/Encrypt')).toBe(false);
+    expect(containsAscii(enc('/Encrypt'), '/Encrypt')).toBe(true);
+    const binary = new Uint8Array(1000).map((_, i) => 0x80 + (i % 128));
+    binary.set(enc('/Encrypt'), 990);
+    expect(containsAscii(binary, '/Encrypt')).toBe(true);
+    expect(containsAscii(binary.subarray(0, 997), '/Encrypt')).toBe(false);
+  });
 });
 
 describe('DER reader', () => {

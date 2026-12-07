@@ -42,11 +42,12 @@ export function allRuns(): Promise<TextRun[][]> {
   if (!p) {
     p = (async () => {
       const runs: TextRun[][] = new Array(pdf.numPages);
-      const BATCH = 16;
-      for (let i = 0; i < pdf.numPages; i += BATCH) {
-        const pages = Array.from({ length: Math.min(BATCH, pdf.numPages - i) }, (_, k) => i + k);
-        await Promise.all(pages.map(async (k) => (runs[k] = await pageTextRuns(await pdf.getPage(k + 1)))));
-      }
+      // A few requests always on their way, so the worker never waits for the next one.
+      let next = 0;
+      const lane = async () => {
+        for (let k = next++; k < pdf.numPages; k = next++) runs[k] = await pageTextRuns(await pdf.getPage(k + 1));
+      };
+      await Promise.all(Array.from({ length: 16 }, lane));
       return runs;
     })();
     texts.set(pdf, p);

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PRIORITY } from '../lib/renderQueue';
 import { docKey, keepCanvas, takeCanvas } from '../lib/pageCache';
 import { drawPage } from '../lib/render/draw';
@@ -14,6 +14,45 @@ import { viewSize } from '../lib/geometry';
 import { tf, useT } from '../lib/i18n';
 
 const THUMB_W = 130;
+/** Around a thumbnail's picture: padding and border (.thumb), the gap and the label (16 px high). */
+const ITEM_EXTRA = 6 * 2 + 2 * 2 + 4 + 16;
+/** Between thumbnails, and above the first one (.thumbs). */
+const LIST_GAP = 10;
+const LIST_PAD = 12;
+/** Thumbnails kept mounted beyond the list's visible part, in pixels each way. */
+const MOUNT_MARGIN = 1200;
+
+/** The picture height of each page's thumbnail. */
+const thumbHeight = (g: Parameters<typeof viewSize>[0]) => {
+  const { width, height } = viewSize(g);
+  return Math.round(height * (THUMB_W / width));
+};
+
+/**
+ * Where each thumbnail sits in the list: only those near the visible part are mounted
+ * (a long document would otherwise have thousands, each listening to the store).
+ */
+function listLayout(heights: number[]) {
+  const tops = new Array<number>(heights.length);
+  let y = LIST_PAD;
+  for (let i = 0; i < heights.length; i++) {
+    tops[i] = y;
+    y += heights[i] + ITEM_EXTRA + LIST_GAP;
+  }
+  return { tops, heights };
+}
+
+/** The first thumbnail whose bottom is below `y` (binary search over the tops). */
+function itemAt(L: { tops: number[]; heights: number[] }, y: number): number {
+  let lo = 0;
+  let hi = L.tops.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (L.tops[mid] + L.heights[mid] + ITEM_EXTRA < y) lo = mid + 1;
+    else hi = mid;
+  }
+  return Math.max(0, lo);
+}
 
 /** One observer for all thumbnails, relative to the thumbnail list (so the prefetch margin applies there). */
 function useInView(root: HTMLElement | null, el: HTMLElement | null): boolean {
@@ -130,18 +169,8 @@ const ThumbItem = memo(function ThumbItem({ index, root, dropBefore, dropAfter, 
   const current = useStore((s) => s.currentPage === index);
   const selected = useStore((s) => s.selectedPages.includes(index));
   const count = useStore((s) => s.annotations[s.pageIds[index]]?.length ?? 0);
-  const ref = useRef<HTMLDivElement>(null);
-  // Keep the current page's thumbnail in sight as the reader moves through the document.
-  useEffect(() => {
-    const el = ref.current;
-    if (!current || !el || !root) return;
-    const r = el.getBoundingClientRect();
-    const rr = root.getBoundingClientRect();
-    if (r.top < rr.top || r.bottom > rr.bottom) root.scrollTop += r.top - rr.top - (rr.height - r.height) / 2;
-  }, [current, root]);
   return (
     <div
-      ref={ref}
       className={`thumb ${current ? 'current' : ''} ${selected ? 'selected' : ''} ${dropBefore ? 'drop-before' : ''} ${dropAfter ? 'drop-after' : ''}`}
       draggable={draggable}
       onDragStart={(e) => onDragStart(e, index)}
@@ -160,7 +189,9 @@ const ThumbItem = memo(function ThumbItem({ index, root, dropBefore, dropAfter, 
 
 export function Thumbnails() {
   const t = useT();
-  const count = useStore((s) => s.geoms.length);
+  const geoms = useStore((s) => s.geoms);
+  const count = geoms.length;
+  const currentPage = useStore((s) => s.currentPage);
   const docSession = useStore((s) => s.docSession);
   const selectedCount = useStore((s) => s.selectedPages.length);
   const [list, setList] = useState<HTMLDivElement | null>(null);
@@ -233,6 +264,47 @@ export function Thumbnails() {
     if (data && to !== null) cmd.movePages(JSON.parse(data), to);
   };
 
+  const layout = useMemo(() => listLayout(geoms.map(thumbHeight)), [geoms]);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const [range, setRange] = useState({ from: 0, to: Math.min(count, 20) });
+  const updateRange = useCallback(() => {
+    const L = layoutRef.current;
+    if (!list || !L.tops.length) return setRange((r) => (r.from === 0 && r.to === 0 ? r : { from: 0, to: 0 }));
+    const from = itemAt(L, list.scrollTop - MOUNT_MARGIN);
+    const to = Math.min(L.tops.length, itemAt(L, list.scrollTop + list.clientHeight + MOUNT_MARGIN) + 1);
+    setRange((r) => (r.from === from && r.to === to ? r : { from, to }));
+  }, [list]);
+  useLayoutEffect(updateRange, [updateRange, layout]);
+  useEffect(() => {
+    if (!list) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), updateRange()));
+    };
+    const ro = new ResizeObserver(onScroll);
+    ro.observe(list);
+    list.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      list.removeEventListener('scroll', onScroll);
+    };
+  }, [list, updateRange]);
+
+  // Keep the current page's thumbnail in sight as the reader moves through the document.
+  useEffect(() => {
+    const L = layoutRef.current;
+    if (!list || L.tops[currentPage] === undefined) return;
+    const top = L.tops[currentPage];
+    const h = L.heights[currentPage] + ITEM_EXTRA;
+    if (top < list.scrollTop || top + h > list.scrollTop + list.clientHeight) list.scrollTop = top - (list.clientHeight - h) / 2;
+  }, [currentPage, list]);
+
+  const { from, to } = range;
+  /** Empty space standing in for the thumbnails that are not mounted (a flex item: the list's gap follows it). */
+  const spacer = (h: number) => (h > 0 ? <div className="thumbs-spacer" style={{ height: h }} /> : null);
+  const last = count - 1;
   const n = selectedCount || 1;
   return (
     <div className="panel thumbs-panel">
@@ -264,7 +336,8 @@ export function Thumbnails() {
         }}
         onDrop={onDrop}
       >
-        {Array.from({ length: count }, (_, i) => (
+        {spacer(from > 0 ? layout.tops[from] - LIST_PAD - LIST_GAP : 0)}
+        {Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k).map((i) => (
           <ThumbItem
             key={i}
             index={i}
@@ -277,6 +350,7 @@ export function Thumbnails() {
             onDragOver={onDragOver}
           />
         ))}
+        {spacer(to <= last ? layout.tops[last] + layout.heights[last] + ITEM_EXTRA - layout.tops[to] : 0)}
       </div>
       {fileHint && <DropLabel hint={fileHint.hint} x={fileHint.x} y={fileHint.y} />}
     </div>
