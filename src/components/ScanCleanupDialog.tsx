@@ -194,7 +194,8 @@ function CleanupDialog({ close }: { close: () => void }) {
       <h3 className="section">{tf('Preview of page {n}', { n: current + 1 })}</h3>
       <div style={{ display: 'flex', gap: 12 }}>
         <Picture image={before} label={t('Before')} />
-        <Picture image={after} label={t('After')} />
+        {/* A page without a scan is left as it is: show it unchanged. */}
+        <Picture image={scanned === false ? before : after} label={t('After')} />
       </div>
       {scanned === false && <p className="muted small" style={{ margin: 0 }}>{t('This page has no scanned image: clean-up leaves it as it is.')}</p>}
       <p className="muted small" style={{ margin: 0 }}>{t('Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.')}</p>
