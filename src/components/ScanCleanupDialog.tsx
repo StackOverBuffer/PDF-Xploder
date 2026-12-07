@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Modal, useDialog } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import { autoRotate, cleanScans, previewCleanup, scannedPages, DEFAULT_CLEANUP, cleanupDoesSomething, type CleanupOptions } from '../store/scanCommands';
@@ -46,38 +47,11 @@ function Picture({ image, label }: { image: Raster | null; label: string }) {
   );
 }
 
-type Scope = 'current' | 'selected' | 'all';
-
-function PageScope({ scope, setScope }: { scope: Scope; setScope: (s: Scope) => void }) {
-  const t = useT();
-  const current = useStore((s) => s.currentPage);
-  const selected = useStore((s) => s.selectedPages);
-  return (
-    <>
-      <h3 className="section">{t('Pages')}</h3>
-      <label className="row choice"><input type="radio" name="scan-scope" checked={scope === 'current'} onChange={() => setScope('current')} /> <span>{tf('Current page ({n})', { n: current + 1 })}</span></label>
-      <label className="row choice" title={selected.length ? undefined : t('No pages are selected in the thumbnail panel.')}>
-        <input type="radio" name="scan-scope" disabled={!selected.length} checked={scope === 'selected'} onChange={() => setScope('selected')} /> <span>{tf('Selected pages ({n})', { n: selected.length })}</span>
-      </label>
-      <label className="row choice"><input type="radio" name="scan-scope" checked={scope === 'all'} onChange={() => setScope('all')} /> <span>{t('All pages')}</span></label>
-    </>
-  );
-}
-
-const initialScope = (): Scope => (useStore.getState().selectedPages.length > 1 ? 'selected' : 'all');
-
-function usePages(scope: Scope): number[] {
-  const count = useStore((s) => s.pageIds.length);
-  const current = useStore((s) => s.currentPage);
-  const selected = useStore((s) => s.selectedPages);
-  return scope === 'current' ? [current] : scope === 'selected' ? [...selected].sort((a, b) => a - b) : Array.from({ length: count }, (_, i) => i);
-}
-
 /** Convert › Auto-rotate: turn pages upright by the direction of their text. */
 function AutoRotateDialog({ close }: { close: () => void }) {
   const t = useT();
-  const [scope, setScope] = useState<Scope>(initialScope);
-  const pages = usePages(scope);
+  const ps = usePageScope('document');
+  const pages = ps.pages;
   const canAssemble = useCan('assemble');
   const ok = () => {
     close();
@@ -85,7 +59,7 @@ function AutoRotateDialog({ close }: { close: () => void }) {
   };
   return (
     <Modal title={t('Auto-rotate pages')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!pages.length || !canAssemble} onClick={ok}>{t('Rotate')}</button></>}>
-      <PageScope scope={scope} setScope={setScope} />
+      <><h3 className="section">{t('Pages')}</h3><PageScopePicker label={null} state={ps} /></>
       <p className="muted small">{t('Pages with text are turned by the direction of their text, scanned pages by the text lines in their picture. Pages without recognisable text (photos, blank pages) keep their rotation. This sets the page rotation only and can be undone.')}</p>
     </Modal>
   );
@@ -99,7 +73,7 @@ function CleanupDialog({ close }: { close: () => void }) {
   const t = useT();
   const current = useStore((s) => s.currentPage);
   const canModify = useCan('modify');
-  const [scope, setScope] = useState<Scope>(initialScope);
+  const ps = usePageScope('document');
   const [o, setO] = useState(initialOptions);
   const [before, setBefore] = useState<Raster | null>(null);
   const [after, setAfter] = useState<{ image: Raster; skew: number; turns: number; cropped: boolean } | null>(null);
@@ -107,7 +81,7 @@ function CleanupDialog({ close }: { close: () => void }) {
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<CleanupOptions>) => setO((v) => ({ ...v, ...patch }));
 
-  const pages = usePages(scope);
+  const pages = ps.pages;
 
   // The page as it is, rendered once per page.
   useEffect(() => {
@@ -171,7 +145,7 @@ function CleanupDialog({ close }: { close: () => void }) {
     >
       <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <PageScope scope={scope} setScope={setScope} />
+          <><h3 className="section">{t('Pages')}</h3><PageScopePicker label={null} state={ps} /></>
         </div>
         <div style={{ flex: 1.4, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h3 className="section">{t('Alignment')}</h3>

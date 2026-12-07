@@ -65,8 +65,11 @@ export function usePageScope(start: ScopeStart = 'document', fileCount?: number)
   return { scope, setScope, range, setRange, pages, fileCount };
 }
 
-/** The radio buttons of a page selection, in a dialog row labelled `label` ("" under a Pages heading). */
-export function PageScopePicker({ state, label = 'Pages', disabled }: { state: PageScopeState; label?: string; disabled?: boolean }) {
+/**
+ * The radio buttons of a page selection, in a dialog row labelled `label`: "" keeps the label
+ * column empty (under a Pages heading), null leaves it out (in a narrow column).
+ */
+export function PageScopePicker({ state, label = 'Pages', disabled }: { state: PageScopeState; label?: string | null; disabled?: boolean }) {
   const t = useT();
   const current = useStore((s) => s.currentPage);
   const selected = useStore((s) => s.selectedPages);
@@ -81,7 +84,7 @@ export function PageScopePicker({ state, label = 'Pages', disabled }: { state: P
   );
   return (
     <div className="row page-scope" role="radiogroup" aria-label={t(label || 'Pages')}>
-      <span>{label && t(label)}</span>
+      {label !== null && <span>{label && t(label)}</span>}
       <div className="page-scope-options">
         {radio('all', t('All pages'))}
         {own && radio('current', tf('Current page ({n})', { n: current + 1 }))}
