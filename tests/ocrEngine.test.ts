@@ -163,6 +163,27 @@ describe.skipIf(!available)('OCR end to end (tesseract.js)', () => {
     expect(out.length).toBeLessThan(source.length * 1.5);
   });
 
+  it('keeps a word OCR is unsure of as scanned pixels, with invisible text over it', async () => {
+    const unsure = 'Auftrag.';
+    const hex = (t: string) => [...t].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()).join('');
+    const sure = analysis;
+    analysis = { ...sure, lines: sure.lines.map((l) => ({ ...l, words: l.words.map((w) => (w.text === unsure ? { ...w, conf: 30 } : w)) })) };
+    try {
+      const out = await write('editable');
+      const doc = await PDFDocument.load(out);
+      const content = new TextDecoder().decode(inflateSync(lastStream(doc)));
+      const blocks = content.split('ET');
+      const block = blocks.find((b) => b.includes(hex(unsure)))!;
+      expect(block).toContain('3 Tr');
+      // Shown words switch the render mode back: it outlives the invisible block before them.
+      for (const b of blocks.filter((b) => b.includes('BT') && !b.includes(hex(unsure)))) expect(b).toContain('0 Tr');
+      // Still found by search and copy.
+      expect((await textOf(out)).text).toContain(unsure);
+    } finally {
+      analysis = sure;
+    }
+  });
+
   it('writes fine page content without the scan', async () => {
     const out = await write('fine');
     const { text } = await textOf(out);

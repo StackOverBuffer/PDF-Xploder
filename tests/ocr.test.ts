@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { draw, hasCanvas } from './ocrHelpers';
-import { binarize, createRaster, fillBox, rotateQuarter, rotateRaster, toGray, type Raster } from '../src/lib/ocr/raster';
+import { binarize, binarizeLocal, createRaster, fillBox, rotateQuarter, rotateRaster, toGray, type Raster } from '../src/lib/ocr/raster';
 import { detectSkew, uprightness } from '../src/lib/ocr/skew';
 import { estimateSlant, isMonospaced, measureWord, styleLines } from '../src/lib/ocr/style';
 import { detectRulings, detectTables } from '../src/lib/ocr/tables';
 import { detectPictures } from '../src/lib/ocr/pictures';
-import { analysePage, eraseRecognised } from '../src/lib/ocr/analyse';
+import { SURE, analysePage, doubtMisreadings, eraseRecognised } from '../src/lib/ocr/analyse';
 import { apply, placement, quarterMatrix, rotationMatrix, textMatrix } from '../src/lib/ocr/mapping';
 import type { OcrLine, OcrPage, OcrWord } from '../src/lib/ocr/types';
 
@@ -303,6 +303,48 @@ describe.skipIf(!hasCanvas)('OCR tables and pictures', () => {
     expect(a.rulings).toHaveLength(9);
   });
 
+  it('keeps the rulings beside shaded cells', async () => {
+    // Light shading as tables use it, on white paper and on a grey scan.
+    for (const [paper, shade] of [['#ffffff', '#d9d9d9'], ['#c8c8c8', '#b0b0b0']]) {
+      const page = draw(1240, 900, (g) => {
+        g.fillStyle = paper;
+        g.fillRect(0, 0, 1240, 900);
+        // A shaded header row and a shaded first column.
+        g.fillStyle = shade;
+        g.fillRect(100, 100, 1052, 60);
+        g.fillRect(100, 160, 300, 120);
+        g.fillStyle = '#000';
+        for (const y of [100, 160, 220, 280]) g.fillRect(100, y - 1, 1052, 3);
+        for (const x of [100, 400, 650, 900, 1150]) g.fillRect(x - 1, 100, 3, 182);
+        g.font = '24px "DejaVu Sans"';
+        g.fillText('Position', 120, 140);
+        g.fillText('Menge', 420, 200);
+      });
+      const a = await analyseTables(page);
+      expect(a.tables).toHaveLength(1);
+      expect(a.tables[0].rows).toHaveLength(4);
+      expect(a.tables[0].cols).toHaveLength(5);
+    }
+  });
+
+  it('finds local ink like a brute-force window mean', () => {
+    const g = { width: 37, height: 23, data: new Uint8Array(37 * 23).map((_, i) => (i * 7919) % 251) };
+    const r = 4;
+    const fast = binarizeLocal(g, r, 20, 230);
+    for (let y = 0; y < g.height; y++)
+      for (let x = 0; x < g.width; x++) {
+        let s = 0;
+        let n = 0;
+        for (let yy = Math.max(0, y - r); yy <= Math.min(g.height - 1, y + r); yy++)
+          for (let xx = Math.max(0, x - r); xx <= Math.min(g.width - 1, x + r); xx++) {
+            s += g.data[yy * g.width + xx];
+            n++;
+          }
+        const v = g.data[y * g.width + x];
+        expect(fast.data[y * g.width + x]).toBe(v <= 230 && v <= s / n - 20 ? 1 : 0);
+      }
+  });
+
   it('takes no lines from pictures or from the stepped edges of a straightened scan', async () => {
     const scan = draw(1240, 900, (g) => {
       g.fillStyle = '#b4b4b4';
@@ -340,6 +382,17 @@ describe.skipIf(!hasCanvas)('OCR tables and pictures', () => {
     expect(pics).toHaveLength(1);
     expect(Math.abs(pics[0].x0 - 400)).toBeLessThan(14);
     expect(Math.abs(pics[0].x1 - 700)).toBeLessThan(14);
+  });
+
+  it('doubts words read twice from the same ink or not fitting their type size', () => {
+    const style = { color: [0, 0, 0] as [number, number, number], bold: false, italic: false, underline: false, strikeout: false, family: 'sans' as const, size: 40, decorations: [] };
+    const word = (text: string, x0: number, y0: number, x1: number, y1: number) => ({ text, conf: 90, box: { x0, y0, x1, y1 }, symbols: [], style, baselineY: y1 });
+    const lines = [
+      { box: { x0: 0, y0: 0, x1: 600, y1: 40 }, words: [word('Nasd', 0, 0, 200, 40), word('aqX', 120, 0, 300, 40), word('fine', 320, 0, 420, 32), word('_', 440, 30, 500, 34)] },
+      { box: { x0: 0, y0: 60, x1: 600, y1: 160 }, words: [word('Tickets:', 0, 60, 300, 160)] },
+    ];
+    const out = doubtMisreadings(lines);
+    expect(out.flatMap((l) => l.words).map((w) => [w.text, w.conf >= SURE])).toEqual([['Nasd', false], ['aqX', false], ['fine', true], ['_', false], ['Tickets:', false]]);
   });
 
   it('removes recognised words, lines and decorations in the local background colour', async () => {

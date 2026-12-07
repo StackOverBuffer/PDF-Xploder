@@ -114,36 +114,41 @@ export function detectRulings(bin: Gray, opts: RulingOptions, img?: Raster): Rul
   return out;
 }
 
-/** Share of ink in the band of `depth` pixels that runs along a line at `offset` pixels to one side of its centre. */
-function sideInk(bin: Gray, l: RulingLine, offset: number, depth: number): number {
+/** Grey values of the band of `depth` pixels that runs along a line, starting `from` pixels off its centre (negative: before it). */
+function band(g: Gray, l: RulingLine, from: number, depth: number): number[] {
   const [a, b] = l.dir === 'h' ? [l.x0, l.x1] : [l.y0, l.y1];
   const c = l.dir === 'h' ? l.y0 : l.x0;
-  const from = Math.round(offset < 0 ? c + offset - depth : c + offset);
-  let n = 0;
-  let ink = 0;
+  const d0 = Math.round(c + from);
+  const out: number[] = [];
   for (let t = Math.max(0, Math.round(a)); t < Math.round(b); t++)
-    for (let d = from; d < from + depth; d++) {
+    for (let d = d0; d < d0 + depth; d++) {
       const [x, y] = l.dir === 'h' ? [t, d] : [d, t];
-      if (x < 0 || y < 0 || x >= bin.width || y >= bin.height) continue;
-      n++;
-      ink += bin.data[y * bin.width + x];
+      if (x >= 0 && y >= 0 && x < g.width && y < g.height) out.push(g.data[y * g.width + x]);
     }
-  return n ? ink / n : 0;
+  return out;
 }
 
+const mean = (v: number[]) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : 255);
+
 /**
- * Keep the lines that stand free: a ruling has paper on both sides. Runs inside
- * pictures and halftones (ink on both sides) and the stepped edges of a scan
- * that was straightened or pasted onto a page (ink filling one side) are dropped.
+ * Keep the lines that stand free: a ruling is clearly darker than what lies on
+ * either side of it, and both sides are calm (paper, a shaded cell, a little
+ * text). The stepped edges of a scan that was straightened or pasted onto a
+ * page (no darker than the scan beside them) and runs inside pictures, plaid
+ * and halftone (busy on both sides) are dropped.
  */
-export function freeStandingRulings(lines: RulingLine[], bin: Gray, dpi: number): RulingLine[] {
+export function freeStandingRulings(lines: RulingLine[], g: Gray, dpi: number): RulingLine[] {
   const gap = Math.max(2, Math.round(dpi / 150));
   const depth = Math.max(4, Math.round(dpi / 30));
   return lines.filter((l) => {
-    const off = l.thickness / 2 + gap;
-    const before = sideInk(bin, l, -off, depth);
-    const after = sideInk(bin, l, off, depth);
-    return Math.max(before, after) <= 0.45 && before + after <= 0.6;
+    const half = Math.max(0.5, l.thickness / 2);
+    const core = mean(band(g, l, -half + 0.5, Math.max(1, Math.round(l.thickness))));
+    const sides = [band(g, l, -half - gap - depth, depth), band(g, l, half + gap, depth)];
+    const busy = sides.map((v) => {
+      const m = mean(v);
+      return v.length ? v.filter((x) => x < m - 40).length / v.length : 0;
+    });
+    return sides.every((v) => mean(v) - core >= 40) && Math.max(...busy) <= 0.25 && busy[0] + busy[1] <= 0.35;
   });
 }
 
