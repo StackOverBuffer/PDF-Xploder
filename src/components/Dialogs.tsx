@@ -109,6 +109,20 @@ export function DialogButtons({ close, ok, label = 'OK', disabled }: { close: ()
   );
 }
 
+/**
+ * The standard check box: box first, then its text. `indent` (the default) puts it under the
+ * fields of a dialog whose rows have labels; leave it out in dialogs that are only a list of options.
+ */
+export function CheckRow({ checked, onChange, children, indent = true, disabled, title }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; indent?: boolean; disabled?: boolean; title?: string }) {
+  return (
+    <label className="row check" title={title}>
+      {indent && <span />}
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>{children}</span>
+    </label>
+  );
+}
+
 /** Parse "1-3, 5" (1-based) into 0-based indices. */
 export function parseRange(text: string, count: number): number[] {
   const out = new Set<number>();
@@ -154,7 +168,7 @@ function CommentSummaryDialog({ close }: { close: () => void }) {
   const [replies, setReplies] = useState(true);
   return (
     <Modal title={t('Summarize comments')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={() => { close(); summarizeComments({ includeReplies: replies }); }}>{t('Summarize')}</button></>}>
-      <label className="row"><span>{t('Include replies')}</span><input type="checkbox" checked={replies} onChange={(e) => setReplies(e.target.checked)} /></label>
+      <CheckRow indent={false} checked={replies} onChange={setReplies}>{t('Include replies')}</CheckRow>
     </Modal>
   );
 }
@@ -314,7 +328,7 @@ function SignatureDialog({ close }: { close: () => void }) {
         </div>
       )}
       <p className="muted small">{t('This places an image of your signature. For a certificate-based digital signature use Protect → Sign.')}</p>
-      <label className="row"><input type="checkbox" checked={keepInitials} onChange={(e) => setKeepInitials(e.target.checked)} /> <span>{t('Keep as initials')}</span></label>
+      <CheckRow indent={false} checked={keepInitials} onChange={setKeepInitials}>{t('Keep as initials')}</CheckRow>
     </Modal>
   );
 }

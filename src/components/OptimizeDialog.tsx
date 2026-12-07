@@ -63,7 +63,7 @@ export function OptimizeDialog({ close }: { close: () => void }) {
             <input type="checkbox" checked={downsample} onChange={(e) => setDownsample(e.target.checked)} />
             <span>{t('Reduce images to')}</span>
             <select style={{ flex: 'none' }} value={dpi} disabled={!downsample} onChange={(e) => setDpi(Number(e.target.value))}>
-              {[72, 96, 100, 150, 200, 300].map((d) => <option key={d} value={d}>{d} ppi</option>)}
+              {[72, 96, 100, 150, 200, 300].map((d) => <option key={d} value={d}>{d} dpi</option>)}
             </select>
           </label>
         </>

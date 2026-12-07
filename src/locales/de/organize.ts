@@ -5,7 +5,7 @@ const DE: Record<string, string> = {
   'Blank Pages…': 'Leere Seiten…', 'Pages from File…': 'Seiten aus Datei…', 'Images as Pages…': 'Bilder als Seiten…',
   'Page from Clipboard Image': 'Seite aus Bild in der Zwischenablage', 'Delete Pages…': 'Seiten löschen…', 'Delete Blank Pages': 'Leere Seiten löschen',
   'Extract Pages': 'Seiten extrahieren', 'Move Pages': 'Seiten verschieben', 'Merge Pages': 'Seiten zusammenführen', 'Split Document': 'Aufteilen',
-  'Interleave Pages': 'Seiten abwechselnd mischen', 'Interleave with File…': 'Abwechselnd mit Datei mischen…',
+  'Interleave Pages': 'Seiten abwechselnd mischen', 'Interleave with file': 'Abwechselnd mit Datei mischen',
   'By Number of Pages…': 'Nach Seitenanzahl…', 'Into Single Pages…': 'In einzelne Seiten…', 'By Page Ranges…': 'Nach Seitenbereichen…',
   'By Bookmarks…': 'Nach Lesezeichen…', 'By File Size…': 'Nach Dateigröße…', 'Duplicate Pages': 'Seiten duplizieren',
   'Replace Pages': 'Seiten ersetzen', 'Swap Pages': 'Seiten austauschen', 'Overlay Pages': 'Überlagern', 'Normalize Pages': 'Seiten normalisieren',

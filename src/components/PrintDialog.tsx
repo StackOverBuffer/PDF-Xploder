@@ -1,7 +1,7 @@
 /** Print dialog like PDF-XChange's: what to print, paper, scaling, pages per sheet, with a preview. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Modal } from './Dialogs';
+import { CheckRow, Modal } from './Dialogs';
 import { PageScopePicker, usePageScope } from './PageScope';
 import { printPreviewSheet, printWithOptions, releasePrintCache, savePrintPdf } from '../store/printCommands';
 import { DEFAULT_PRINT, PAPERS, type Paper, type PerSheet, type PrintOptions } from '../lib/printLayout';
@@ -11,7 +11,6 @@ import { tf, useT } from '../lib/i18n';
 type Settings = Omit<PrintOptions, 'pages'>;
 
 const STORAGE_KEY = 'pdf-xploder.print';
-const NOFLEX = { flex: 'none' } as const;
 const PREVIEW_BOX = 300;
 
 function initialSettings(): Settings {
@@ -129,8 +128,8 @@ export function PrintDialog({ close }: { close: () => void }) {
               <option value="even">{t('Even pages only')}</option>
             </select>
           </label>}
-          {o.imposition !== 'booklet' && <label className="row"><span /><input type="checkbox" style={NOFLEX} checked={o.reverse} onChange={(e) => set({ reverse: e.target.checked })} /> {t('Reverse order')}</label>}
-          <label className="row"><span /><input type="checkbox" style={NOFLEX} checked={o.comments} onChange={(e) => set({ comments: e.target.checked })} /> {t('Print comments')}</label>
+          {o.imposition !== 'booklet' && <CheckRow checked={o.reverse} onChange={(reverse) => set({ reverse })}>{t('Reverse order')}</CheckRow>}
+          <CheckRow checked={o.comments} onChange={(comments) => set({ comments })}>{t('Print comments')}</CheckRow>
 
           <h3 className="section">{t('Paper')}</h3>
           <label className="row"><span>{t('Size')}</span>
@@ -179,7 +178,7 @@ export function PrintDialog({ close }: { close: () => void }) {
             </label>
           )}
           {(o.imposition === 'booklet' || (o.imposition === 'none' && o.perSheet > 1)) && (
-            <label className="row"><span /><input type="checkbox" style={NOFLEX} checked={o.borders} onChange={(e) => set({ borders: e.target.checked })} /> {t('Page borders')}</label>
+            <CheckRow checked={o.borders} onChange={(borders) => set({ borders })}>{t('Page borders')}</CheckRow>
           )}
           {o.imposition !== 'poster' && <label className="row"><span>{t('Scaling')}</span>
             <select aria-label={t('Scaling')} value={o.scaling} onChange={(e) => set({ scaling: e.target.value as Settings['scaling'] })}>

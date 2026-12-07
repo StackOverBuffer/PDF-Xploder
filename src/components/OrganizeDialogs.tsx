@@ -12,7 +12,7 @@ import type { Position } from '../lib/pdfOps';
 import { fileBytes, pickFile } from '../lib/download';
 import { OPEN_ACCEPT, textKind } from '../lib/textImport';
 import { tf, tr, useT } from '../lib/i18n';
-import { DialogButtons, Modal, parseRange, useDialog } from './Dialogs';
+import { CheckRow, DialogButtons, Modal, parseRange, useDialog } from './Dialogs';
 import { PageScopePicker, usePageScope } from './PageScope';
 
 const S = useStore.getState;
@@ -59,13 +59,7 @@ function Num({ value, onChange, min, max, step, style }: { value: number; onChan
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   const t = useT();
-  return (
-    <label className="row">
-      <span />
-      <input type="checkbox" style={NONE} checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>{t(label)}</span>
-    </label>
-  );
+  return <CheckRow checked={checked} onChange={onChange}>{t(label)}</CheckRow>;
 }
 
 function Choice<T extends string>({ value, onChange, options, style }: { value: T; onChange: (v: T) => void; options: [T, string][]; style?: CSSProperties }) {
@@ -143,6 +137,8 @@ const PAPER: Record<string, [number, number]> = {
 type Unit = 'mm' | 'in' | 'pt';
 const UNIT: Record<Unit, number> = { mm: 72 / 25.4, in: 72, pt: 1 };
 const toUnit = (pt: number, u: Unit) => Math.round((pt / UNIT[u]) * 100) / 100;
+/** Lengths are shown in millimetres (one decimal) and stored in points. */
+const ptToMm = (pt: number) => Math.round((pt / UNIT.mm) * 10) / 10;
 
 function UnitChoice({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
   return <Choice style={NONE} value={value} onChange={onChange} options={[['mm', 'mm'], ['in', 'in'], ['pt', 'pt']]} />;
@@ -262,7 +258,7 @@ function InterleaveDialog({ close }: Close) {
   const [first, setFirst] = useState<'current' | 'file'>('current');
   const [reverseOther, setReverseOther] = useState(false);
   return (
-    <Modal title={t('Interleave with File…')} onClose={close} footer={<Foot close={close} label="Interleave" disabled={!file} ok={() => oc.interleaveWithFile(file!.bytes, { first, reverseOther })} />}>
+    <Modal title={t('Interleave with file')} onClose={close} footer={<Foot close={close} label="Interleave" disabled={!file} ok={() => oc.interleaveWithFile(file!.bytes, { first, reverseOther })} />}>
       <FileRow accept={OPEN_ACCEPT} file={file} onChange={choose} />
       <Row label="First page from">
         <Choice value={first} onChange={setFirst} options={[['current', 'This document (front sides)'], ['file', 'The chosen file']]} />
@@ -704,7 +700,7 @@ const POSITION_LABELS: Record<Position, string> = {
 function HeaderFooterDialog({ close }: Close) {
   const t = useT();
   const [texts, setTexts] = useState<Partial<Record<Position, string>>>({ 'bottom-center': tr('Page {page} of {pages}') });
-  const [o, setO] = useState({ fontSize: 10, color: '#000000', margin: 24, startNumber: 1 });
+  const [o, setO] = useState({ fontSize: 10, color: '#000000', margin: 8.5 * UNIT.mm, startNumber: 1 });
   const ps = usePageScope('document');
   return (
     <Modal title={t('Add headers and footers')} wide onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Apply" ok={() => oc.addHeadersFooters({ ...o, texts, pages: ps.pages })} />}>
@@ -712,7 +708,7 @@ function HeaderFooterDialog({ close }: Close) {
       <p className="muted small">{t('Placeholders:')} <code>{'{page}'}</code> <code>{'{pages}'}</code> <code>{'{date}'}</code> <code>{'{title}'}</code></p>
       <Row label="Font size"><Num value={o.fontSize} min={4} max={72} onChange={(fontSize) => setO({ ...o, fontSize })} /></Row>
       <Row label="Colour"><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></Row>
-      <Row label="Margin (pt)"><Num value={o.margin} min={0} onChange={(margin) => setO({ ...o, margin })} /></Row>
+      <Row label="Margin (mm)"><Num value={ptToMm(o.margin)} min={0} step={0.5} onChange={(mm) => setO({ ...o, margin: Math.max(0, mm) * UNIT.mm })} /></Row>
       <Row label="First page number"><Num value={o.startNumber} min={0} onChange={(startNumber) => setO({ ...o, startNumber })} /></Row>
       <PageScopePicker state={ps} />
     </Modal>
@@ -721,7 +717,7 @@ function HeaderFooterDialog({ close }: Close) {
 
 function BatesDialog({ close }: Close) {
   const t = useT();
-  const [o, setO] = useState<Omit<org.BatesOptions, 'pages'>>({ prefix: '', suffix: '', start: 1, digits: 6, position: 'bottom-right', fontSize: 9, color: '#000000', margin: 24 });
+  const [o, setO] = useState<Omit<org.BatesOptions, 'pages'>>({ prefix: '', suffix: '', start: 1, digits: 6, position: 'bottom-right', fontSize: 9, color: '#000000', margin: 8.5 * UNIT.mm });
   const ps = usePageScope('document');
   const pages = ps.pages;
   return (
@@ -734,7 +730,7 @@ function BatesDialog({ close }: Close) {
       <Row label="Position"><Choice value={o.position} onChange={(position) => setO({ ...o, position })} options={org.POSITIONS.map((p) => [p, POSITION_LABELS[p]])} /></Row>
       <Row label="Font size"><Num value={o.fontSize} min={4} max={72} onChange={(fontSize) => setO({ ...o, fontSize })} /></Row>
       <Row label="Colour"><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></Row>
-      <Row label="Margin (pt)"><Num value={o.margin} min={0} onChange={(margin) => setO({ ...o, margin })} /></Row>
+      <Row label="Margin (mm)"><Num value={ptToMm(o.margin)} min={0} step={0.5} onChange={(mm) => setO({ ...o, margin: Math.max(0, mm) * UNIT.mm })} /></Row>
       <PageScopePicker state={ps} />
     </Modal>
   );

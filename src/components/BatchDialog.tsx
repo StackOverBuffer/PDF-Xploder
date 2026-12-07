@@ -391,7 +391,7 @@ export function BatchDialog({ close }: { close: () => void }) {
               </label>
               <label className="row"><span>{t('Font size')}</span><input type="number" min={4} max={72} value={b.fontSize} onChange={(e) => setB({ fontSize: Number(e.target.value) })} /></label>
               <label className="row"><span>{t('Colour')}</span><input type="color" value={b.color} onChange={(e) => setB({ color: e.target.value })} /></label>
-              <label className="row"><span>{t('Margin (pt)')}</span><input type="number" min={0} value={b.margin} onChange={(e) => setB({ margin: Number(e.target.value) })} /></label>
+              <label className="row"><span>{t('Margin (mm)')}</span><input type="number" min={0} step={0.5} value={Math.round((b.margin * 25.4 / 72) * 10) / 10} onChange={(e) => setB({ margin: Math.max(0, Number(e.target.value)) * 72 / 25.4 })} /></label>
             </>
           );
         })()}
