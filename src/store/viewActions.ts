@@ -5,6 +5,7 @@ import { layoutNow } from './reading';
 import { stepPage } from '../lib/viewLayout';
 import { viewSize, viewToPdf, type VRect } from '../lib/geometry';
 import type { Pt } from '../lib/types';
+import { stepHistory, viewerPlace } from '../lib/viewHistory';
 
 const S = () => useStore.getState();
 
@@ -59,5 +60,17 @@ export function currentViewTarget(): { page: number; y?: number } {
 export function turnPage(dir: 1 | -1) {
   const s = S();
   const { pageLayout, coverPage } = layoutNow();
-  s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage));
+  s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage), undefined, { record: false });
+}
+
+/** Back (-1) or Forward (1) through the places jumped from (Alt+← / Alt+→). Returns whether it moved. */
+export function stepView(dir: -1 | 1): boolean {
+  const s = S();
+  const ids = new Set(s.pageIds);
+  const here = viewerPlace();
+  const r = stepHistory(s.viewHistory, dir, here && s.pageIds[here.page] ? { pageId: s.pageIds[here.page], frac: here.frac } : null, (id) => ids.has(id));
+  if (!r) return false;
+  const page = s.pageIds.indexOf(r.to.pageId);
+  useStore.setState({ viewHistory: r.history, currentPage: page, scrollRequest: { page, frac: r.to.frac, nonce: Math.random() } });
+  return true;
 }

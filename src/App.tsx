@@ -15,7 +15,7 @@ import { cancelReading, copyBoxText, selectAllText, useTextBox } from './compone
 import { addBookmarkAt, takeObjectPaste } from './store/contentActions';
 import { imageFromClipboard, insertImageBlob } from './store/extras';
 import { goToBookmark } from './store/bookmarkCommands';
-import { turnPage } from './store/viewActions';
+import { stepView, turnPage } from './store/viewActions';
 import { toggleAutoscroll, toggleFullScreen, useReading } from './store/reading';
 import { Viewer } from './components/Viewer';
 import { usePanes } from './store/panes';
@@ -32,6 +32,7 @@ const ReadingControls = lazy(() => import('./components/ReadingControls').then((
 import { DocBanner, SignaturesPanel, XfaBanner } from './components/SignaturesPanel';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { StatusBar } from './components/StatusBar';
+import { LinkPreview } from './components/LinkPreview';
 import { Dialogs, useDialog } from './components/Dialogs';
 import { countFields } from './lib/pdfjs';
 import type { FieldInfo } from './lib/pdfOps';
@@ -102,6 +103,8 @@ function useShortcuts() {
         if (k === '-') return run(() => s.setScale(s.scale / 1.2));
         if (k === '0') return run(() => s.setScale(s.scale, 'width'));
         if (typing) return;
+        // Back / Forward on the Mac, as in Safari: Cmd+[ and Cmd+].
+        if (e.metaKey && (e.key === '[' || e.key === ']')) return run(() => stepView(e.key === '[' ? -1 : 1));
         // As in Acrobat: Ctrl+L full screen, Ctrl+Shift+H autoscroll.
         if (k === 'l' && !e.shiftKey) return run(toggleFullScreen);
         if (k === 'h' && e.shiftKey) return run(toggleAutoscroll);
@@ -136,6 +139,11 @@ function useShortcuts() {
         if (s.selectedField) useStore.setState({ selectedField: null });
         s.select(null);
         s.setTool('select');
+      } else if (e.altKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        // Back / Forward through the places jumped from, as in a browser (which would leave the app).
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        stepView(e.key === 'ArrowLeft' ? -1 : 1);
       } else if (e.altKey && (e.key === 'PageDown' || e.key === 'PageUp')) {
         e.preventDefault();
         goToBookmark(e.key === 'PageDown' ? 1 : -1);
@@ -167,10 +175,19 @@ function useShortcuts() {
         objects();
       }
     };
+    // The mouse's back and forward buttons over the document do the same (not leave the app).
+    const onMouseUp = (e: MouseEvent) => {
+      if ((e.button !== 3 && e.button !== 4) || !(e.target as Element | null)?.closest?.('.viewer')) return;
+      e.preventDefault();
+      const s = useStore.getState();
+      if (!useDialog.getState().open && !s.busy && s.pdf) stepView(e.button === 3 ? -1 : 1);
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouseUp);
     document.addEventListener('paste', onPaste);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouseUp);
       document.removeEventListener('paste', onPaste);
     };
   }, []);
@@ -419,6 +436,7 @@ export function App() {
       {hasDoc && <StatusBar />}
       {hasDoc && reading && <Suspense fallback={null}><ReadingControls /></Suspense>}
       <Dialogs />
+      <LinkPreview />
       <BusyShield />
       <Toasts />
       <AskHost />

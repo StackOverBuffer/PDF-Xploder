@@ -13,6 +13,7 @@ import { tr } from '../lib/i18n';
 import { DEFAULT_SCALE, type MeasureScale } from '../lib/measure';
 import { ask, askText } from '../lib/ask';
 import { openingZoom } from '../lib/prefs';
+import { EMPTY_HISTORY, recordJump, viewerPlace, type ViewHistory } from '../lib/viewHistory';
 
 let idCounter = 0;
 export const uid = (prefix = 'id') => `${prefix}-${Date.now().toString(36)}-${(idCounter++).toString(36)}`;
@@ -53,6 +54,8 @@ export interface ScrollRequest {
   page: number;
   /** Optional user-space y to bring into view. */
   y?: number;
+  /** Or: how far down the page (0–1 of its height) the view's reading line goes (Back / Forward). */
+  frac?: number;
   nonce: number;
 }
 
@@ -180,6 +183,8 @@ interface State {
   measureScale: MeasureScale;
   currentPage: number;
   scrollRequest: ScrollRequest | null;
+  /** Where the view was before each jump, for Back / Forward (Alt+← / Alt+→). */
+  viewHistory: ViewHistory;
 
   tool: Tool;
   styles: Record<string, ToolStyle>;
@@ -252,7 +257,8 @@ interface Actions {
   /** Rotate the view (not the document) by a multiple of 90°. */
   rotateView(delta: number): void;
   setCurrentPage(p: number): void;
-  goToPage(p: number, y?: number): void;
+  /** Jump to a page (and user-space y); remembered for Back unless `record` is false (page turns). */
+  goToPage(p: number, y?: number, opts?: { record?: boolean }): void;
   select(sel: State['selected']): void;
   setEditing(id: string | null): void;
   setSelectedPages(p: number[]): void;
@@ -360,6 +366,7 @@ const initialDoc = {
   selectedPages: [],
   currentPage: 0,
   scrollRequest: null,
+  viewHistory: EMPTY_HISTORY,
   search: { query: '', hits: [], index: -1, matchCase: false },
   viewRotation: 0,
   measureScale: DEFAULT_SCALE,
@@ -992,9 +999,12 @@ export const useStore = create<Store>()((set, get) => {
       set({ viewRotation, geoms: withViewRotation(s.geoms, viewRotation), docVersion: s.docVersion + 1, selected: null });
     },
     setCurrentPage: (currentPage) => set({ currentPage }),
-    goToPage: (page, y) => {
-      const p = Math.max(0, Math.min(page, get().pageIds.length - 1));
-      set({ currentPage: p, scrollRequest: { page: p, y, nonce: Math.random() } });
+    goToPage: (page, y, opts) => {
+      const s = get();
+      const p = Math.max(0, Math.min(page, s.pageIds.length - 1));
+      const here = opts?.record === false ? null : viewerPlace();
+      const from = here && s.pageIds[here.page] ? { pageId: s.pageIds[here.page], frac: here.frac } : null;
+      set({ currentPage: p, scrollRequest: { page: p, y, nonce: Math.random() }, ...(from ? { viewHistory: recordJump(s.viewHistory, from) } : {}) });
     },
     select: (selected) => set({ ...leaveEditing(selected?.id === get().editing ? get().editing : null), selected, selectedField: selected ? null : get().selectedField }),
     setEditing: (editing) => set(leaveEditing(editing)),
