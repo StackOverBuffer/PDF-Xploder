@@ -485,6 +485,11 @@ select.widget { padding: 0; }
 .sig-details dd { margin: 0; word-break: break-word; }
 .error-text { color: var(--danger); }
 .warn-text { color: var(--warn); }
+.ok-text { color: var(--ok); }
+.hidden-samples { list-style: none; margin: 4px 0 0; padding: 0; }
+.a11y-results .hidden-samples li { display: block; padding: 0; border: none; border-radius: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidden-samples button.link { display: inline; padding: 0 4px 0 0; color: var(--accent); }
+.a11y-results li > .hidden-actions { flex: none; display: flex; flex-direction: column; gap: 4px; }
 .perm-list { display: flex; flex-direction: column; gap: 4px; padding-left: 120px; }
 .identity { padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .subpanel { border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
