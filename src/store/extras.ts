@@ -8,14 +8,14 @@ import { annotationsByPage, useStore } from './store';
 import { requirePermission } from './permissions';
 import { tf, tr, useLang } from '../lib/i18n';
 import { ops, org } from '../lib/worker';
-import { commentsCsv, commentSummaryMarkdown, commentBody } from '../lib/commentSummary';
 import { ANNOT_LABELS } from '../lib/annotGeom';
 import { buildFileForSave, currentBytes, normaliseImage, placeContentImage, placeImage } from './commands';
 import { baseName, downloadBlob, fileBytes, pickFile, readAsDataUrl } from '../lib/download';
 import { pageGeom, pdfRectToView, viewSize } from '../lib/geometry';
 import { closePdf, openPdf, renderToCanvas, type PDFDocumentProxy } from '../lib/pdfjs';
 import * as att from '../lib/attachments';
-import { applyAccessibilityFix, checkAccessibility, type CheckResult, type FixId } from '../lib/accessibility';
+// The accessibility check and the comment summary load on first use: they are not needed to start the app.
+import type { CheckResult, FixId } from '../lib/accessibility';
 import type { Rect } from '../lib/types';
 import { ask, askText } from '../lib/ask';
 
@@ -151,14 +151,16 @@ export async function summarizeComments(o: { includeReplies: boolean }) {
   if (!byPage.length) return s.notify('There are no comments to summarize.');
   await s.run('Summarizing…', async () => {
     const name = baseName(s.fileName || 'document');
+    const { commentSummaryMarkdown } = await import('../lib/commentSummary');
     const md = commentSummaryMarkdown(name, byPage, o, useLang.getState().lang);
     await s.openInNewTab(await org.markdownToPdf(md, { title: `${tr('Comments')} – ${name}` }), `${name}-comments.pdf`);
   });
 }
 
 /** The comments as a CSV file for spreadsheets (Review → Export comments CSV). */
-export function exportCommentsCsv() {
+export async function exportCommentsCsv() {
   const s = S();
+  const { commentBody, commentsCsv } = await import('../lib/commentSummary');
   const rows = s.pageIds.flatMap((id, i) => (s.annotations[id] ?? []).map((a) => ({
     page: i + 1,
     type: ANNOT_LABELS[a.type],
@@ -251,7 +253,7 @@ export async function toggleReadAloud() {
   for (let p = s.currentPage; p < pdf.numPages && useExtras.getState().reading; p++) {
     const text = (await pageText(pdf, p)).replace(/\s+/g, ' ').trim();
     if (!text) continue;
-    if (S().currentPage !== p) S().goToPage(p);
+    if (S().currentPage !== p) S().goToPage(p, undefined, { record: false });
     // Long utterances get cut off in some browsers: speak sentence-sized chunks.
     for (const chunk of text.match(/[^.!?]{1,220}[.!?]*/g) ?? [text]) {
       if (!useExtras.getState().reading) break;
@@ -294,6 +296,7 @@ export async function runAccessibilityCheck(): Promise<CheckResult[]> {
   const counts: number[] = [];
   for (let p = 0; p < s.pdf!.numPages; p++) counts.push((await pageText(s.pdf!, p)).trim().length);
   const noTip = s.fields.filter((f) => !f.props.tooltip?.trim()).map((f) => f.name);
+  const { checkAccessibility } = await import('../lib/accessibility');
   return checkAccessibility(s.bytes!, counts, noTip, s.permissions.contentAccessibility);
 }
 
@@ -308,7 +311,10 @@ export async function fixAccessibility(fix: FixId): Promise<boolean> {
     value = (await askText({ title: 'Document title', message: tr('Document title:'), value: baseName(S().fileName || '') }))?.trim() ?? '';
     if (!value) return false;
   }
-  await S().run('Updating document…', async () => S().commitBytes(await applyAccessibilityFix(S().bytes!, fix, value)));
+  await S().run('Updating document…', async () => {
+    const { applyAccessibilityFix } = await import('../lib/accessibility');
+    return S().commitBytes(await applyAccessibilityFix(S().bytes!, fix, value));
+  });
   return true;
 }
 

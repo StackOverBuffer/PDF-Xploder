@@ -39,6 +39,22 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run perf:startup
 
+  # Large documents (scripts/perf/large.ts): a 2,000-page text file and a 300 MB scan, made by
+  # scripts/perf/fixtures.ts, are opened, scrolled, searched and saved in the built app; the
+  # times and the browser's peak memory must stay within scripts/perf/budget.json ("large").
+  perf-large:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run perf:large
+
   # Opens, draws, saves and qpdf-checks pdf.js's test PDFs (scripts/corpus/run.ts).
   # Problems listed in scripts/corpus/known-issues.json are reported, new ones fail the job.
   corpus:

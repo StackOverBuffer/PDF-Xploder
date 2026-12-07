@@ -171,6 +171,35 @@ const DE: Record<string, string> = {
   '{n} CMYK colour(s) could not be converted': '{n} CMYK-Farbe(n) konnten nicht umgewandelt werden',
   'Saved a {level} copy, but it will not pass validation: {problems}.': 'Eine {level}-Kopie wurde gespeichert, besteht die Prüfung aber nicht: {problems}.',
   'Saved a {level} copy.': 'Eine {level}-Kopie wurde gespeichert.',
+  // File › Repair
+  Repair: 'Reparieren',
+  'Repair document': 'Dokument reparieren',
+  'Repairing document…': 'Dokument wird repariert…',
+  'Rebuild a damaged file’s index and recover what it still holds': 'Den Index einer beschädigten Datei neu aufbauen und retten, was sie noch enthält',
+  'Rebuilds the file’s index from the objects it still holds, corrects stream lengths and restores a missing catalog or page tree. Then it reports what it found.':
+    'Baut den Index der Datei aus den Objekten neu auf, die sie noch enthält, korrigiert Stream-Längen und stellt einen fehlenden Katalog oder Seitenbaum wieder her. Danach meldet es, was es gefunden hat.',
+  'Use it when a file opens read-only, misses pages or other programs say it is damaged.': 'Hilfreich, wenn eine Datei schreibgeschützt öffnet, Seiten fehlen oder andere Programme sie als beschädigt melden.',
+  'This document is digitally signed. Repairing it invalidates the signatures.': 'Dieses Dokument ist digital signiert. Das Reparieren macht die Signaturen ungültig.',
+  'The document has been rebuilt: {objects} object(s) and {pages} page(s) recovered.': 'Das Dokument wurde neu aufgebaut: {objects} Objekt(e) und {pages} Seite(n) gerettet.',
+  'Save the document to keep the repair. The original file is unchanged until then.': 'Speichern Sie das Dokument, um die Reparatur zu behalten. Bis dahin bleibt die Originaldatei unverändert.',
+  'No damage found: the file’s structure is intact.': 'Keine Schäden gefunden: Der Aufbau der Datei ist intakt.',
+  'No pages could be recovered from this file.': 'Aus dieser Datei konnten keine Seiten gerettet werden.',
+  'This file is encrypted and keeps its objects in compressed streams: PDF-Xploder cannot repair it. Open it with its password first.':
+    'Diese Datei ist verschlüsselt und speichert ihre Objekte in komprimierten Streams: PDF-Xploder kann sie nicht reparieren. Öffnen Sie sie zuerst mit ihrem Kennwort.',
+  'The file had no PDF header.': 'Der Datei fehlte der PDF-Kopf.',
+  '{n} bytes of junk before the PDF header were removed.': '{n} Byte Datenmüll vor dem PDF-Kopf wurden entfernt.',
+  'The file was cut off before its end.': 'Die Datei war vor ihrem Ende abgeschnitten.',
+  'The index pointed to the wrong place for {n} object(s): it has been rebuilt.': 'Der Index zeigte für {n} Objekt(e) an die falsche Stelle: Er wurde neu aufgebaut.',
+  'The index (cross-reference table) was missing or unreadable: it has been rebuilt.': 'Der Index (Querverweistabelle) fehlte oder war unlesbar: Er wurde neu aufgebaut.',
+  'The trailer that names the document catalog was missing.': 'Der Trailer, der den Dokumentkatalog benennt, fehlte.',
+  'The document catalog was missing and has been rebuilt from {n} page(s) found.': 'Der Dokumentkatalog fehlte und wurde aus {n} gefundenen Seite(n) neu aufgebaut.',
+  'The page tree was broken and has been rebuilt.': 'Der Seitenbaum war beschädigt und wurde neu aufgebaut.',
+  '{n} stream length(s) corrected.': '{n} Stream-Länge(n) korrigiert.',
+  '{n} stream(s) cut off: the data that was there is kept.': '{n} Stream(s) abgeschnitten: Die vorhandenen Daten bleiben erhalten.',
+  '{n} object(s) could not be read and were left out.': '{n} Objekt(e) waren unlesbar und wurden weggelassen.',
+  '{n} referenced object(s) are not in the file; viewers show them as empty.': '{n} referenzierte(s) Objekt(e) fehlen in der Datei; Betrachter zeigen sie als leer an.',
+  'This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.': 'Diese Datei war beschädigt und wurde repariert: {n} Seite(n) gerettet. Speichern Sie sie, um die Reparatur zu behalten.',
+  'This document is damaged: it is open read-only. File › Repair can rebuild it.': 'Dieses Dokument ist beschädigt und daher schreibgeschützt geöffnet. Datei › Reparieren kann es neu aufbauen.',
 };
 
 export default DE;

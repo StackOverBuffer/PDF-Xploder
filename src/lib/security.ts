@@ -98,14 +98,24 @@ export async function inspectEncryption(bytes: Uint8Array): Promise<EncryptionIn
 }
 
 export function containsAscii(bytes: Uint8Array, word: string): boolean {
-  // The native string search over latin-1 chunks is far faster than a byte loop
-  // ('/' starts every PDF name, so a first-byte scan stops everywhere).
-  const CHUNK = 4 * 1024 * 1024;
-  const dec = new TextDecoder('latin1');
-  for (let at = 0; at < bytes.length; at += CHUNK) {
-    // Overlap the chunks so a word across a boundary is found.
-    const end = Math.min(bytes.length, at + CHUNK + word.length - 1);
-    if (dec.decode(bytes.subarray(at, end)).includes(word)) return true;
+  // Boyer-Moore-Horspool over the bytes: it mostly skips a word's length at a time. Decoding
+  // the file to strings to search them took seconds for a 300 MB scan (the decoder is
+  // windows-1252, whose strings are two bytes a character once 0x80-0x9f occur).
+  const m = word.length;
+  if (!m) return true;
+  const pat = new Uint8Array(m);
+  for (let i = 0; i < m; i++) pat[i] = word.charCodeAt(i);
+  const skip = new Uint32Array(256).fill(m);
+  for (let i = 0; i < m - 1; i++) skip[pat[i]] = m - 1 - i;
+  const last = pat[m - 1];
+  for (let i = m - 1, n = bytes.length; i < n; ) {
+    const c = bytes[i];
+    if (c === last) {
+      let j = 1;
+      while (j < m && bytes[i - j] === pat[m - 1 - j]) j++;
+      if (j === m) return true;
+    }
+    i += skip[c];
   }
   return false;
 }

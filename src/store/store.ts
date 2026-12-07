@@ -9,10 +9,12 @@ import { load as loadPdfLib, type FieldInfo, type FieldValue } from '../lib/pdfO
 import { copyFromWorker, ops as opsW, sec as secW } from '../lib/worker';
 import { ALL_PERMISSIONS, allPermissionsGranted, containsAscii, inspectEncryption, opensWith, type EncryptionInfo, type Permissions, type SecuritySettings } from '../lib/security';
 import type { SignatureInfo } from '../lib/signature';
-import { tr } from '../lib/i18n';
+import { tf, tr } from '../lib/i18n';
+import type { RepairReport } from '../lib/repair';
 import { DEFAULT_SCALE, type MeasureScale } from '../lib/measure';
 import { ask, askText } from '../lib/ask';
 import { openingZoom } from '../lib/prefs';
+import { EMPTY_HISTORY, recordJump, viewerPlace, type ViewHistory } from '../lib/viewHistory';
 
 let idCounter = 0;
 export const uid = (prefix = 'id') => `${prefix}-${Date.now().toString(36)}-${(idCounter++).toString(36)}`;
@@ -53,6 +55,8 @@ export interface ScrollRequest {
   page: number;
   /** Optional user-space y to bring into view. */
   y?: number;
+  /** Or: how far down the page (0–1 of its height) the view's reading line goes (Back / Forward). */
+  frac?: number;
   nonce: number;
 }
 
@@ -180,6 +184,8 @@ interface State {
   measureScale: MeasureScale;
   currentPage: number;
   scrollRequest: ScrollRequest | null;
+  /** Where the view was before each jump, for Back / Forward (Alt+← / Alt+→). */
+  viewHistory: ViewHistory;
 
   tool: Tool;
   styles: Record<string, ToolStyle>;
@@ -252,7 +258,8 @@ interface Actions {
   /** Rotate the view (not the document) by a multiple of 90°. */
   rotateView(delta: number): void;
   setCurrentPage(p: number): void;
-  goToPage(p: number, y?: number): void;
+  /** Jump to a page (and user-space y); remembered for Back unless `record` is false (page turns). */
+  goToPage(p: number, y?: number, opts?: { record?: boolean }): void;
   select(sel: State['selected']): void;
   setEditing(id: string | null): void;
   setSelectedPages(p: number[]): void;
@@ -360,6 +367,7 @@ const initialDoc = {
   selectedPages: [],
   currentPage: 0,
   scrollRequest: null,
+  viewHistory: EMPTY_HISTORY,
   search: { query: '', hits: [], index: -1, matchCase: false },
   viewRotation: 0,
   measureScale: DEFAULT_SCALE,
@@ -379,10 +387,14 @@ const IMPORTED_SUBTYPES = new Set(['Highlight', 'Underline', 'Squiggly', 'Strike
 /** Whether any page has a comment that the import would turn into an editable one (asked of the pdf.js worker, which already has the file). */
 async function hasImportableAnnotations(pdf: PDFDocumentProxy): Promise<boolean> {
   try {
-    const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-    for (const page of pages) {
-      const list = await page.getAnnotations();
-      if (list.some((a: { subtype?: string }) => a.subtype && IMPORTED_SUBTYPES.has(a.subtype))) return true;
+    // In batches of requests sent together: one round trip to the worker per page took
+    // a third of a second for 2,000 pages.
+    const BATCH = 64;
+    for (let i = 0; i < pdf.numPages; i += BATCH) {
+      const lists = await Promise.all(
+        Array.from({ length: Math.min(BATCH, pdf.numPages - i) }, (_, k) => pdf.getPage(i + k + 1).then((page) => page.getAnnotations())),
+      );
+      if (lists.some((list) => list.some((a: { subtype?: string }) => a.subtype && IMPORTED_SUBTYPES.has(a.subtype)))) return true;
     }
     return false;
   } catch {
@@ -524,20 +536,44 @@ export const useStore = create<Store>()((set, get) => {
   }
 
   async function openDocumentImpl(bytes: Uint8Array, name: string, opts: OpenOptions = {}) {
-    const original = bytes;
+    let original = bytes;
+    // The encryption check (editing worker) runs while pdf.js opens the file (its own worker).
+    const inspect = (b: Uint8Array) => secW.inspectEncryption(b).then(
+      (info) => ({ info }),
+      (error: unknown) => ({ error }),
+    );
+    let inspected = inspect(bytes);
     let loaded;
+    let repaired: RepairReport | null = null;
     try {
       loaded = await loadPdfJs(bytes, opts.password, 0);
     } catch (e) {
       if (e instanceof PasswordCancelled) return;
-      throw e;
+      // The viewer cannot open it at all (cut off, index destroyed…): rebuild it from the
+      // objects it still holds (File › Repair) and open that, as an unsaved change.
+      const fixed = await opsW.repairPdf(bytes).catch((err) => {
+        console.warn('Repair failed', err);
+        return null;
+      });
+      if (!fixed?.report.damaged) throw e;
+      try {
+        loaded = await loadPdfJs(fixed.bytes, opts.password, 0);
+      } catch (e2) {
+        if (e2 instanceof PasswordCancelled) return;
+        throw e;
+      }
+      bytes = original = fixed.bytes;
+      inspected = inspect(bytes);
+      repaired = fixed.report;
     }
     let encryption: EncryptionInfo = { encrypted: false, permissions: ALL_PERMISSIONS };
     // A failed check must not count as "not encrypted": the file would be edited still
     // encrypted, with its restrictions ignored. Try again here; failing that, ask pdf.js.
     let checked = true;
     try {
-      encryption = await secW.inspectEncryption(bytes);
+      const r = await inspected;
+      if ('error' in r) throw r.error;
+      encryption = r.info;
     } catch (e) {
       console.warn('Encryption check failed in the worker', e);
       try {
@@ -660,7 +696,16 @@ export const useStore = create<Store>()((set, get) => {
       // Measuring goes on at the scale of the measurements already in the file.
       measureScale: Object.values(annotations).flat().map((a) => ('measure' in a ? a.measure?.scale : undefined)).find(Boolean) ?? DEFAULT_SCALE,
     });
-    if (!editable) get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
+    if (repaired) {
+      set({ dirty: true });
+      get().notify(tf('This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.', { n: loaded.geoms.length }));
+    }
+    if (!editable) {
+      get().notify(
+        tr(encryption.encrypted ? 'This document is damaged or uses unsupported encryption: it is open read-only.' : 'This document is damaged: it is open read-only. File › Repair can rebuild it.'),
+        'error',
+      );
+    }
     const tab = get().activeTab;
     if (editable && !checkedForEditing) checkEditing(original, bytes, loaded.pdf.numPages, tab);
     // Loaded only for files that contain a signature at all. Save waits for it (hasSignatures).
@@ -702,7 +747,7 @@ export const useStore = create<Store>()((set, get) => {
         }
         if (get().originalBytes !== original) return;
         set({ editable: false });
-        get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
+        get().notify(tr('This document is damaged: it is open read-only. File › Repair can rebuild it.'), 'error');
       });
     editingChecks.set(original, check);
   }
@@ -1032,9 +1077,12 @@ export const useStore = create<Store>()((set, get) => {
       set({ viewRotation, geoms: withViewRotation(s.geoms, viewRotation), docVersion: s.docVersion + 1, selected: null });
     },
     setCurrentPage: (currentPage) => set({ currentPage }),
-    goToPage: (page, y) => {
-      const p = Math.max(0, Math.min(page, get().pageIds.length - 1));
-      set({ currentPage: p, scrollRequest: { page: p, y, nonce: Math.random() } });
+    goToPage: (page, y, opts) => {
+      const s = get();
+      const p = Math.max(0, Math.min(page, s.pageIds.length - 1));
+      const here = opts?.record === false ? null : viewerPlace();
+      const from = here && s.pageIds[here.page] ? { pageId: s.pageIds[here.page], frac: here.frac } : null;
+      set({ currentPage: p, scrollRequest: { page: p, y, nonce: Math.random() }, ...(from ? { viewHistory: recordJump(s.viewHistory, from) } : {}) });
     },
     select: (selected) => set({ ...leaveEditing(selected?.id === get().editing ? get().editing : null), selected, selectedField: selected ? null : get().selectedField }),
     setEditing: (editing) => set(leaveEditing(editing)),
