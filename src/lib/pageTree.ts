@@ -6,6 +6,7 @@
  * with the attributes it inherited copied onto it. Saving writes the repaired tree.
  */
 import { PDFArray, PDFCatalog, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, type PDFObject } from '@cantoo/pdf-lib';
+import './pdfLibParser';
 import { tr } from './i18n';
 
 const N = (s: string) => PDFName.of(s);
@@ -13,10 +14,29 @@ const INHERITABLE = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
 /** pdf.js's size for pages without one (US Letter). */
 const DEFAULT_MEDIA_BOX = [0, 0, 612, 792];
 
+/**
+ * Whether every /Kids entry under the catalog's page tree is a dictionary. pdf-lib skips one
+ * that is not (an object it could not parse), so it edits fewer pages than viewers count, and
+ * saving keeps the broken entry, which makes pdf.js refuse every page of the saved file.
+ */
+function kidsAreDicts(doc: PDFDocument): boolean {
+  const ctx = doc.context;
+  const seen = new Set<PDFObject>();
+  const walk = (node: PDFObject | undefined, depth: number): boolean => {
+    const dict = node instanceof PDFRef ? ctx.lookup(node) : node;
+    if (!(dict instanceof PDFDict)) return false;
+    if (seen.has(dict) || depth > 64) return true;
+    seen.add(dict);
+    const kids = dict.lookup(N('Kids'));
+    return !(kids instanceof PDFArray) || kids.asArray().every((k) => walk(k, depth + 1));
+  };
+  return walk(doc.catalog.get(N('Pages')), 0);
+}
+
 function pageTreeIsSound(doc: PDFDocument): boolean {
   try {
     const pages = doc.getPages();
-    if (!pages.length) return false;
+    if (!pages.length || !kidsAreDicts(doc)) return false;
     // Resolves /Parent, the inherited /MediaBox and the size, as every editing step does.
     for (const p of pages) {
       p.getCropBox();
@@ -153,5 +173,27 @@ export async function loadForEdit(bytes: Uint8Array, opts: { password?: string }
     // opens the file read-only instead of failing at every edit.
     throw new Error(tr('The pages of this file cannot be read for editing.'));
   }
+  dropBrokenPageEntries(doc);
   return doc;
+}
+
+/**
+ * Page entries of the wrong type, which pdf.js reads as missing: resources that are not a
+ * dictionary (a stream, a number), fonts, images or graphics states that are not one, comments
+ * that are not a list. pdf-lib failed on them at the first comment or stamp added to the page.
+ */
+function dropBrokenPageEntries(doc: PDFDocument) {
+  const ctx = doc.context;
+  for (const page of doc.getPages()) {
+    const node = page.node;
+    const res = node.getInheritableAttribute(N('Resources'));
+    if (res !== undefined && !(ctx.lookup(res) instanceof PDFDict)) node.set(N('Resources'), ctx.obj({}));
+    const dict = ctx.lookup(node.getInheritableAttribute(N('Resources')));
+    if (dict instanceof PDFDict) {
+      for (const key of ['Font', 'XObject', 'ExtGState']) {
+        if (dict.has(N(key)) && !(dict.lookup(N(key)) instanceof PDFDict)) dict.delete(N(key));
+      }
+    }
+    if (node.has(N('Annots')) && !(node.lookup(N('Annots')) instanceof PDFArray)) node.delete(N('Annots'));
+  }
 }

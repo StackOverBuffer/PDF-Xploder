@@ -19,6 +19,7 @@ import {
   PDFRef,
   PDFString,
 } from '@cantoo/pdf-lib';
+import './pdfLibParser';
 import { Canvas, wrapLines } from './appearance';
 import { createTextEngine } from './fonts';
 import { frameGeom, pdfRectToView, viewToPdf } from './geometry';

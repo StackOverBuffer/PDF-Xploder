@@ -1,5 +1,6 @@
 /** Password protection (encryption) helpers, built on @cantoo/pdf-lib. */
 import { PDFArray, PDFDict, PDFDocument, PDFHeader, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, PDFSecurity, PDFString, type PDFObject } from '@cantoo/pdf-lib';
+import './pdfLibParser';
 import { CipherTransformFactory } from 'pdf-lib-internal/crypto';
 import { saveDoc } from './pdfSave';
 import { loadForEdit } from './pageTree';
@@ -88,7 +89,10 @@ export async function inspectEncryption(bytes: Uint8Array): Promise<EncryptionIn
   if (!containsAscii(bytes, '/Encrypt')) return { encrypted: false, permissions: ALL_PERMISSIONS };
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const enc = doc.context.lookup(doc.context.trailerInfo.Encrypt);
-  if (!(enc instanceof PDFDict)) return { encrypted: false, permissions: ALL_PERMISSIONS };
+  if (!enc) return { encrypted: false, permissions: ALL_PERMISSIONS };
+  // A damaged /Encrypt entry (not a dictionary): pdf-lib still counts the file as encrypted
+  // and refuses to save it, so it must not open for editing as an unencrypted file.
+  if (!(enc instanceof PDFDict)) return { encrypted: true, permissions: ALL_PERMISSIONS };
   const p = (enc.lookup(PDFName.of('P')) as PDFNumber | undefined)?.asNumber() ?? -1;
   return { encrypted: true, algorithm: cipherName(enc), permissions: decodePermissions(p) };
 }

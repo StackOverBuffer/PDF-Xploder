@@ -390,6 +390,14 @@ async function hasImportableAnnotations(pdf: PDFDocumentProxy): Promise<boolean>
   }
 }
 
+/** The background check that the editor can read each opened file (by its original bytes): see checkEditing. */
+const editingChecks = new WeakMap<Uint8Array, Promise<void>>();
+
+/** Resolves once the editor's check of the open document has ended (tests). */
+export function editingChecked(s: Pick<State, 'originalBytes'>): Promise<void> {
+  return (s.originalBytes && editingChecks.get(s.originalBytes)) || Promise.resolve();
+}
+
 /**
  * The signature check of each opened file (by its original bytes): it runs after the
  * document is open, so a quick edit and save can come before it ends. Resolves to null
@@ -584,6 +592,8 @@ export const useStore = create<Store>()((set, get) => {
     // (Unencrypted files are checked by the import below, to parse them only once.)
     const pageIds = loaded.geoms.map(() => uid('page'));
     const annotations: Record<string, Annotation[]> = {};
+    /** Whether the editor has read the file and sees the same pages as the viewer. */
+    let checkedForEditing = false;
     if (editable) {
       // Existing comments become editable: they move from the file into the model.
       try {
@@ -595,8 +605,13 @@ export const useStore = create<Store>()((set, get) => {
               for (const list of r.annotations) for (const a of list) a.id = uid('annot');
               return r;
             })
-          : { count: 0, bytes, annotations: [] as Annotation[][] };
-        if (imp.count) {
+          : null;
+        if (imp) {
+          checkedForEditing = true;
+          // One list per page the editor sees.
+          if (imp.annotations.length !== loaded.pdf.numPages) editable = false;
+        }
+        if (imp?.count && editable) {
           const reloaded = await loadPdfJs(imp.bytes, undefined, 0);
           closePdf(loaded.pdf);
           loaded = { ...reloaded, password: loaded.password };
@@ -647,6 +662,7 @@ export const useStore = create<Store>()((set, get) => {
     });
     if (!editable) get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
     const tab = get().activeTab;
+    if (editable && !checkedForEditing) checkEditing(original, bytes, loaded.pdf.numPages, tab);
     // Loaded only for files that contain a signature at all. Save waits for it (hasSignatures).
     const check = (containsAscii(original, '/ByteRange') ? import('../lib/signature').then((m) => m.verifySignatures(original)) : Promise.resolve([] as SignatureInfo[])).catch((e) => {
       console.warn('Signature check failed', e);
@@ -665,6 +681,30 @@ export const useStore = create<Store>()((set, get) => {
       set({ signatures });
       if (signatures.length && get().sidebar !== 'signatures') set({ sidebar: 'signatures' });
     });
+  }
+
+  /**
+   * Files without comments to import open without the editor reading them (big files take it
+   * seconds). It reads them now, in the background: a file it cannot read, or whose pages it
+   * counts differently from the viewer (damaged page tree), becomes read-only before an edit
+   * lands on the wrong page or a save fails.
+   */
+  function checkEditing(original: Uint8Array, bytes: Uint8Array, pages: number, tab: string) {
+    const check = opsW
+      .editablePageCount(bytes)
+      .then((n) => n === pages, () => false)
+      .then((ok) => {
+        if (ok) return;
+        if (get().activeTab !== tab) {
+          const p = parked.get(tab);
+          if (p?.originalBytes === original) p.editable = false;
+          return;
+        }
+        if (get().originalBytes !== original) return;
+        set({ editable: false });
+        get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
+      });
+    editingChecks.set(original, check);
   }
 
   /** Fields that belong to one document; everything else (tools, styles, panes…) is shared. */

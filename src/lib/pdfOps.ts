@@ -38,6 +38,15 @@ export async function load(bytes: Uint8Array): Promise<PDFDocument> {
 }
 
 /**
+ * The number of pages the editor sees, or an error when it cannot edit the file. Opening
+ * compares it with what the viewer shows: a damaged file the two read differently would get
+ * comments and page edits on the wrong pages, or fail at the first save.
+ */
+export async function editablePageCount(bytes: Uint8Array): Promise<number> {
+  return (await load(bytes)).getPageCount();
+}
+
+/**
  * Copy pages into `dest` without the pages they refer to: see pageCopy.ts. The fields of
  * copied form widgets are registered in `dest`'s form, links to pages left behind are cut.
  */
