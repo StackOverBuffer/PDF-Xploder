@@ -591,6 +591,9 @@ select.widget { padding: 0; }
 .page-scope-options .choice, .page-scope-range { display: flex; align-items: center; gap: 6px; }
 .page-scope-options input[type=radio] { flex: none; margin: 0; }
 .page-scope-range input:not([type=radio]) { flex: 1; min-width: 0; }
+.modal .row.check { align-items: flex-start; }
+.modal .row.check > input[type=checkbox] { flex: none; margin: 2px 0 0; }
+.modal .row.check > span:last-child { flex: 1; min-width: 0; }
 .modal .optimize-extras { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 6px; }
 .modal p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

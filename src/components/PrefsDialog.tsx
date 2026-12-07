@@ -1,5 +1,5 @@
 /** Preferences: changes apply at once and are remembered in this browser. */
-import { Modal } from './Dialogs';
+import { CheckRow, Modal } from './Dialogs';
 import { useStore } from '../store/store';
 import { setSessionEnabled, useSession } from '../store/session';
 import { DEFAULT_PREFS, setPrefs, usePrefs, type DefaultZoom } from '../lib/prefs';
@@ -44,10 +44,10 @@ export function PrefsDialog({ close }: { close: () => void }) {
       <label className="row"><span>{t('Author name')}</span>
         <input value={author} onChange={(e) => useStore.getState().setAuthor(e.target.value)} />
       </label>
-      <label className="row"><input type="checkbox" style={NOFLEX} checked={session} onChange={(e) => void setSessionEnabled(e.target.checked)} /> {t('Restore open documents at the next start')}</label>
-      <label className="row" title={t('Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth. Uses more memory.')}>
-        <input type="checkbox" style={NOFLEX} checked={background !== 'off'} onChange={(e) => setPrefs({ backgroundDrawing: e.target.checked ? 'auto' : 'off' })} /> {t('Draw complex pages in the background (experimental)')}
-      </label>
+      <CheckRow checked={session} onChange={(v) => void setSessionEnabled(v)}>{t('Restore open documents at the next start')}</CheckRow>
+      <CheckRow title={t('Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth. Uses more memory.')} checked={background !== 'off'} onChange={(v) => setPrefs({ backgroundDrawing: v ? 'auto' : 'off' })}>
+        {t('Draw complex pages in the background (experimental)')}
+      </CheckRow>
       <h3 className="prefs-heading">{t('Window')}</h3>
       <div className="row">
         <span className="muted small" style={{ flex: 1 }}>{t('Pane widths, open panes and the ribbon tab are remembered.')}</span>

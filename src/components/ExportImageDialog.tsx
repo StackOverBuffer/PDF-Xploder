@@ -45,7 +45,11 @@ export function ExportImageDialog({ close }: { close: () => void }) {
           {!webp && <span className="muted small">{t('WebP is not supported by this browser.')}</span>}
         </div>
       </div>
-      <label className="row"><span>{t('Resolution (DPI)')}</span><input type="number" min={72} max={600} value={dpi} onChange={(e) => setDpi(Number(e.target.value))} /></label>
+      <label className="row"><span>{t('Resolution')}</span>
+        <select value={dpi} onChange={(e) => setDpi(Number(e.target.value))}>
+          {[72, 96, 150, 200, 300, 600].map((d) => <option key={d} value={d}>{d} dpi</option>)}
+        </select>
+      </label>
       {format !== 'png' && format !== 'tiff' && (
         <label className="row"><span>{t('Quality')}</span><input type="range" min={10} max={100} value={quality} onChange={(e) => setQuality(Number(e.target.value))} /><span>{quality}%</span></label>
       )}

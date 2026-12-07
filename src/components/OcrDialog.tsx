@@ -93,7 +93,7 @@ export function OcrDialog({ close }: { close: () => void }) {
 
   return (
     <Modal
-      title={t('OCR Pages')}
+      title={t('Recognise text (OCR)')}
       wide
       onClose={cancel}
       footer={
@@ -145,8 +145,8 @@ export function OcrDialog({ close }: { close: () => void }) {
               {check('includeTextPages', 'Also process pages that already contain text')}
             </div>
           </div>
-          <label className="row">
-            <span>{t('Threads')}</span>
+          <label className="row" title={t('How many pages are recognised in parallel. More is faster but needs more memory.')}>
+            <span>{t('Pages at once')}</span>
             <input type="number" min={1} max={maxThreads} value={o.threads} onChange={(e) => set({ threads: Math.max(1, Math.min(maxThreads, Number(e.target.value) || 1)) })} />
           </label>
           {o.mode !== 'searchable' && <p className="muted small">{t('Skew is always corrected for this output type.')}</p>}

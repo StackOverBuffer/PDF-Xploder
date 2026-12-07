@@ -7,7 +7,7 @@ import { ALL_PERMISSIONS, allPermissionsGranted, type Algorithm, type Permission
 import { createTestCertificate, readP12, type Identity } from '../lib/signature';
 import { downloadBlob, fileBytes } from '../lib/download';
 import type { Rect } from '../lib/types';
-import { Modal } from './Dialogs';
+import { CheckRow, Modal } from './Dialogs';
 import { tf, tr, useT } from '../lib/i18n';
 
 function UnlockForm({ onDone }: { onDone: () => void }) {
@@ -42,7 +42,7 @@ function LiftWithoutPassword({ onDone }: { onDone: () => void }) {
     <div className="lift-box">
       <p className="small">{t('PDF permissions are not encryption: the restrictions are a request by the author that PDF software honours. PDF-Xploder can lift them for this session without the permissions password.')}</p>
       <p className="small">{t('The author set these restrictions on purpose. Circumventing protection of copyrighted works can be unlawful (in Germany § 95a UrhG). Only continue for your own documents or with the rights holder’s permission.')}</p>
-      <label className="row"><input type="checkbox" checked={entitled} onChange={(e) => setEntitled(e.target.checked)} /> <span>{t('I am entitled to edit this document (e.g. it is my own, or the rights holder agreed).')}</span></label>
+      <CheckRow indent={false} checked={entitled} onChange={setEntitled}>{t('I am entitled to edit this document (e.g. it is my own, or the rights holder agreed).')}</CheckRow>
       <p className="muted small">{t('Saving keeps the original encryption and restrictions unless you change the security under Protect → Password.')}</p>
       <div className="row">
         <span />
@@ -253,7 +253,7 @@ export function SecurityDialog({ close }: { close: () => void }) {
     >
       <p className="muted small">{encryption?.encrypted ? tf('Opened file: encrypted ({algorithm}).', { algorithm: encryption.algorithm ?? '' }) : t('Opened file: not encrypted.')} {status}</p>
       {signed && <p className="warn-text small">{t('This document is signed. Changing its security rewrites the file and invalidates the signatures.')}</p>}
-      <label className="row inline"><input type="checkbox" checked={requireOpen} onChange={(e) => setRequireOpen(e.target.checked)} /> {t('Require a password to open the document')}</label>
+      <CheckRow indent={false} checked={requireOpen} onChange={setRequireOpen}>{t('Require a password to open the document')}</CheckRow>
       {requireOpen && <label className="row"><span>{t('Open password')}</span><input type="password" value={userPw} onChange={(e) => setUserPw(e.target.value)} autoComplete="new-password" /></label>}
       <label className="row"><span>{t('Permissions password')}</span><input type="password" value={ownerPw} onChange={(e) => setOwnerPw(e.target.value)} autoComplete="new-password" placeholder={t(restricted ? 'required' : 'optional')} /></label>
       <div className="row"><span>{t('Permissions')}</span>

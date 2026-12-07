@@ -1,6 +1,6 @@
 /** Dialogs of the Measure tools: the drawing scale, and calibration from a measured line. */
 import { useState } from 'react';
-import { Modal } from './Dialogs';
+import { CheckRow, Modal } from './Dialogs';
 import { useStore } from '../store/store';
 import { calibrateFrom, measurements, setMeasureScale } from '../store/measureCommands';
 import { SCALE_PRESETS, UNITS, formatNumber, paperScale, type MeasureUnit } from '../lib/measure';
@@ -46,7 +46,7 @@ export function ScaleDialog({ close }: { close: () => void }) {
         <p className="muted small">{tf('1 cm on paper is {v} {u} in reality.', { v: formatNumber(preview.perPoint * (72 / 2.54), lang, 3), u: unit })}</p>
       )}
       {count > 0 && (
-        <label className="row"><input type="checkbox" style={NOFLEX} checked={apply} onChange={(e) => setApply(e.target.checked)} /> {tf('Also apply to the {n} existing measurement(s)', { n: count })}</label>
+        <CheckRow checked={apply} onChange={setApply}>{tf('Also apply to the {n} existing measurement(s)', { n: count })}</CheckRow>
       )}
     </Modal>
   );
