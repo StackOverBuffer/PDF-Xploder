@@ -355,7 +355,10 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
         }} />
       </label>
       {fileName && <p className="muted small">{fileName}</p>}
-      <label className="row"><span>{t('Password')}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} /><button disabled={!p12} onClick={() => load()}>{t('Open')}</button></label>
+      <label className="row"><span>{t('Password')}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => {
+        // Enter opens the certificate; it must not also press Sign and save.
+        if (e.key === 'Enter') { e.preventDefault(); load(); }
+      }} /><button disabled={!p12} onClick={() => load()}>{t('Open')}</button></label>
       {error && <p className="error-text">{error}</p>}
       {identity && (
         <div className="identity">

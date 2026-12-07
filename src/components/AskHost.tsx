@@ -36,7 +36,6 @@ function AskDialog() {
             value={value}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && ok()}
           />
         </label>
       ) : (

@@ -12,7 +12,8 @@ import type { Position } from '../lib/pdfOps';
 import { fileBytes, pickFile } from '../lib/download';
 import { OPEN_ACCEPT, textKind } from '../lib/textImport';
 import { tf, tr, useT } from '../lib/i18n';
-import { Modal, parseRange, useDialog } from './Dialogs';
+import { DialogButtons, Modal, parseRange, useDialog } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 
 const S = useStore.getState;
 
@@ -34,13 +35,6 @@ const isAll = (text: string) => !text.trim() || ['all', tr('all').toLowerCase()]
 export function resolvePages(text: string): number[] {
   const n = S().pageIds.length;
   return isAll(text) ? oc.allPages() : parseRange(text, n);
-}
-
-/** Initial range text: the thumbnail selection (or current page), or "all" unless several pages are selected. */
-function initialRange(mode: 'selection' | 'all'): string {
-  const s = S();
-  if (mode === 'all' && s.selectedPages.length < 2) return tr('all');
-  return org.rangeText(cmd.targetPages());
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -83,15 +77,7 @@ function Choice<T extends string>({ value, onChange, options, style }: { value: 
   );
 }
 
-function Foot({ close, ok, label = 'OK', disabled }: Close & { ok: () => void; label?: string; disabled?: boolean }) {
-  const t = useT();
-  return (
-    <>
-      <button onClick={close}>{t('Cancel')}</button>
-      <button className="primary" disabled={disabled} onClick={() => { close(); ok(); }}>{t(label)}</button>
-    </>
-  );
-}
+const Foot = DialogButtons;
 
 function Hint({ children }: { children: string }) {
   const t = useT();
@@ -226,7 +212,7 @@ function InsertFileDialog({ close, merge }: Close & { merge?: boolean }) {
   const t = useT();
   const [file, choose] = usePdfFile(true);
   const [files, setFiles] = useState<File[]>([]);
-  const [range, setRange] = useState(tr('all'));
+  const filePages = usePageScope('document', file?.pages ?? 0);
   const [where, setWhere] = useState<Where>(merge ? { mode: 'end', page: 1 } : initialWhere);
   const [bookmarks, setBookmarks] = useState(true);
   const move = (i: number, d: number) => setFiles((fs) => {
@@ -237,11 +223,10 @@ function InsertFileDialog({ close, merge }: Close & { merge?: boolean }) {
   const ok = () => {
     if (merge) return oc.insertPdfFiles(files, whereIndex(where), bookmarks);
     if (!file) return;
-    const pages = isAll(range) ? Array.from({ length: file.pages }, (_, i) => i) : parseRange(range, file.pages);
-    oc.insertPagesFromFile(file.bytes, pages, whereIndex(where));
+    oc.insertPagesFromFile(file.bytes, filePages.pages, whereIndex(where));
   };
   return (
-    <Modal title={t(merge ? 'Merge files' : 'Insert pages from file')} onClose={close} footer={<Foot close={close} label={merge ? 'Merge' : 'Insert'} disabled={merge ? !files.length : !file} ok={ok} />}>
+    <Modal title={t(merge ? 'Merge files' : 'Insert pages from file')} onClose={close} footer={<Foot close={close} label={merge ? 'Merge' : 'Insert'} disabled={merge ? !files.length : !file || !filePages.pages.length} ok={ok} />}>
       {merge ? (
         <>
           <Hint>All pages of these PDF files are inserted into this document, in this order.</Hint>
@@ -262,7 +247,7 @@ function InsertFileDialog({ close, merge }: Close & { merge?: boolean }) {
         <>
           <FileRow accept={OPEN_ACCEPT} file={file} onChange={choose} />
           <Hint>A Markdown or text file is converted to pages first.</Hint>
-          <Row label="Pages of the file"><input value={range} onChange={(e) => setRange(e.target.value)} placeholder={t('all, or e.g. 1-3, 5')} /></Row>
+          <PageScopePicker label="Pages of the file" state={filePages} disabled={!file} />
         </>
       )}
       <WhereRow value={where} onChange={setWhere} />
@@ -318,11 +303,11 @@ function ImagePagesDialog({ close }: Close) {
 
 function DeleteDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [subset, setSubset] = useState<org.Subset>('all');
   return (
-    <Modal title={t('Delete pages')} onClose={close} footer={<Foot close={close} label="Delete" ok={() => oc.deletePageList(org.filterPages(resolvePages(range), subset))} />}>
-      <PagesRow value={range} onChange={setRange} />
+    <Modal title={t('Delete pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Delete" ok={() => oc.deletePageList(org.filterPages(ps.pages, subset))} />}>
+      <PageScopePicker state={ps} />
       <SubsetRow value={subset} onChange={setSubset} />
     </Modal>
   );
@@ -334,12 +319,12 @@ function SubsetRow({ value, onChange }: { value: org.Subset; onChange: (s: org.S
 
 function ExtractDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [subset, setSubset] = useState<org.Subset>('all');
   const [o, setO] = useState<oc.ExtractOptions>({ separate: false, deleteAfter: false });
   return (
-    <Modal title={t('Extract pages')} onClose={close} footer={<Foot close={close} label="Extract" ok={() => oc.extractPageList(org.filterPages(resolvePages(range), subset), o)} />}>
-      <PagesRow value={range} onChange={setRange} />
+    <Modal title={t('Extract pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Extract" ok={() => oc.extractPageList(org.filterPages(ps.pages, subset), o)} />}>
+      <PageScopePicker state={ps} />
       <SubsetRow value={subset} onChange={setSubset} />
       <Check checked={o.separate} onChange={(separate) => setO({ ...o, separate })} label="One file per page" />
       <Check checked={o.deleteAfter} onChange={(deleteAfter) => setO({ ...o, deleteAfter })} label="Delete the pages after extracting" />
@@ -350,11 +335,11 @@ function ExtractDialog({ close }: Close) {
 
 function MoveDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [where, setWhere] = useState<Where>({ mode: 'end', page: 1 });
   return (
-    <Modal title={t('Move pages')} onClose={close} footer={<Foot close={close} label="Move" ok={() => cmd.movePages(resolvePages(range), whereIndex(where))} />}>
-      <PagesRow value={range} onChange={setRange} />
+    <Modal title={t('Move pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Move" ok={() => cmd.movePages(ps.pages, whereIndex(where))} />}>
+      <PageScopePicker state={ps} />
       <WhereRow value={where} onChange={setWhere} label="Move to" />
     </Modal>
   );
@@ -392,13 +377,13 @@ function SplitDialog({ close }: Close) {
 
 function DuplicateDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [copies, setCopies] = useState(1);
   const [where, setWhere] = useState<org.DuplicateWhere>('each');
   const [collate, setCollate] = useState(true);
   return (
-    <Modal title={t('Duplicate pages')} onClose={close} footer={<Foot close={close} label="Duplicate" ok={() => oc.duplicatePageList(resolvePages(range), Math.max(1, copies), where, collate)} />}>
-      <PagesRow value={range} onChange={setRange} />
+    <Modal title={t('Duplicate pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Duplicate" ok={() => oc.duplicatePageList(ps.pages, Math.max(1, copies), where, collate)} />}>
+      <PageScopePicker state={ps} />
       <Row label="Copies"><Num value={copies} min={1} max={100} onChange={setCopies} /></Row>
       <Row label="Insert copies"><Choice value={where} onChange={setWhere} options={[['each', 'After each page'], ['after', 'After the last page of the range'], ['start', 'At the start'], ['end', 'At the end']]} /></Row>
       {where !== 'each' && <Check checked={collate} onChange={setCollate} label="Collate (1, 2, 1, 2 instead of 1, 1, 2, 2)" />}
@@ -408,14 +393,14 @@ function DuplicateDialog({ close }: Close) {
 
 function ReplaceDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [file, choose] = usePdfFile();
   const [source, setSource] = useState('');
-  const targets = resolvePages(range);
+  const targets = ps.pages;
   const sourcePages = file ? (source.trim() ? (isAll(source) ? Array.from({ length: file.pages }, (_, i) => i) : parseRange(source, file.pages)) : Array.from({ length: Math.min(targets.length, file.pages) }, (_, i) => i)) : [];
   return (
-    <Modal title={t('Replace pages')} onClose={close} footer={<Foot close={close} label="Replace" disabled={!file || !sourcePages.length} ok={() => file && oc.replacePageList(targets, file.bytes, sourcePages)} />}>
-      <PagesRow label="Replace pages" value={range} onChange={setRange} />
+    <Modal title={t('Replace pages')} onClose={close} footer={<Foot close={close} label="Replace" disabled={!file || !targets.length || !sourcePages.length} ok={() => file && oc.replacePageList(targets, file.bytes, sourcePages)} />}>
+      <PageScopePicker label="Replace pages" state={ps} />
       <FileRow label="With pages from" accept="application/pdf,.pdf" file={file} onChange={choose} />
       <Row label="Pages of the file"><input value={source} onChange={(e) => setSource(e.target.value)} placeholder={file ? org.rangeText(sourcePages) : ''} /></Row>
       <Hint>The replaced pages and their comments are removed; the new pages take the place of the first one.</Hint>
@@ -440,12 +425,12 @@ function SwapDialog({ close }: Close) {
 function OverlayDialog({ close }: Close) {
   const t = useT();
   const [file, choose] = usePdfFile();
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   const [o, setO] = useState<Omit<org.OverlayOptions, 'pages'>>({ placement: 'over', mode: 'first', fit: true, opacity: 1 });
   return (
-    <Modal title={t('Overlay pages')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!file} ok={() => file && oc.overlayFromFile(file.bytes, { ...o, pages: resolvePages(range) })} />}>
+    <Modal title={t('Overlay pages')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!ps.pages.length || !file} ok={() => file && oc.overlayFromFile(file.bytes, { ...o, pages: ps.pages })} />}>
       <FileRow label="Overlay file" accept="application/pdf,.pdf" file={file} onChange={choose} />
-      <PagesRow label="On pages" value={range} onChange={setRange} />
+      <PageScopePicker label="On pages" state={ps} />
       <Row label="Placement"><Choice value={o.placement} onChange={(placement) => setO({ ...o, placement })} options={[['over', 'In front of the page content'], ['under', 'Behind the page content']]} /></Row>
       <Row label="Pages to use"><Choice value={o.mode} onChange={(mode) => setO({ ...o, mode })} options={[['first', 'First page on every page'], ['match', 'Page by page, then stop'], ['cycle', 'Page by page, repeating']]} /></Row>
       <Check checked={o.fit} onChange={(fit) => setO({ ...o, fit })} label="Scale to fit the page" />
@@ -456,13 +441,13 @@ function OverlayDialog({ close }: Close) {
 
 function NormalizeDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   const [o, setO] = useState<Omit<org.NormalizeOptions, 'size'>>({ boxes: true, rotation: false, matchOrientation: true });
   const [sizeMode, setSizeMode] = useState<'none' | 'first' | 'largest' | 'smallest' | 'custom'>('none');
   const [size, setSize] = useState<[number, number]>(PAPER.A4);
   return (
-    <Modal title={t('Normalize pages')} onClose={close} footer={<Foot close={close} label="Apply" ok={() => oc.normalize(resolvePages(range), { ...o, size: sizeMode === 'custom' ? size : sizeMode })} />}>
-      <PagesRow value={range} onChange={setRange} />
+    <Modal title={t('Normalize pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Apply" ok={() => oc.normalize(ps.pages, { ...o, size: sizeMode === 'custom' ? size : sizeMode })} />}>
+      <PageScopePicker state={ps} />
       <Check checked={o.boxes} onChange={(boxes) => setO({ ...o, boxes })} label="Normalize page boxes (media box = crop box, origin at 0,0)" />
       <Check checked={o.rotation} onChange={(rotation) => setO({ ...o, rotation })} label="Remove page rotation (keep the pages' appearance)" />
       <Row label="Page size"><Choice value={sizeMode} onChange={setSizeMode} options={[['none', 'Keep'], ['first', 'Same as the first page'], ['largest', 'Same as the largest page'], ['smallest', 'Same as the smallest page'], ['custom', 'Custom']]} /></Row>
@@ -506,14 +491,14 @@ function FindDuplicatesDialog({ close }: Close) {
 
 function RotateDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [angle, setAngle] = useState<'90' | '-90' | '180'>('90');
   const [subset, setSubset] = useState<org.Subset>('all');
   const [orientation, setOrientation] = useState<org.OrientationFilter>('any');
   return (
-    <Modal title={t('Rotate pages')} onClose={close} footer={<Foot close={close} label="Rotate" ok={() => oc.rotatePageList(org.filterPages(resolvePages(range), subset, orientation, oc.pageSizes()), Number(angle))} />}>
+    <Modal title={t('Rotate pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Rotate" ok={() => oc.rotatePageList(org.filterPages(ps.pages, subset, orientation, oc.pageSizes()), Number(angle))} />}>
       <Row label="Direction"><Choice value={angle} onChange={setAngle} options={[['90', '90° clockwise'], ['-90', '90° counter-clockwise'], ['180', '180°']]} /></Row>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
       <SubsetRow value={subset} onChange={setSubset} />
       <Row label="Orientation"><Choice value={orientation} onChange={setOrientation} options={[['any', 'Portrait and landscape pages'], ['portrait', 'Portrait pages only'], ['landscape', 'Landscape pages only']]} /></Row>
     </Modal>
@@ -523,24 +508,24 @@ function RotateDialog({ close }: Close) {
 function CropDialog({ close }: Close) {
   const t = useT();
   const [m, setM] = useState({ top: 36, right: 36, bottom: 36, left: 36 });
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   return (
-    <Modal title={t('Crop pages')} onClose={close} footer={<Foot close={close} label="Crop" ok={() => cmd.crop(m, resolvePages(range))} />}>
+    <Modal title={t('Crop pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Crop" ok={() => cmd.crop(m, ps.pages)} />}>
       <Hint>Margins to cut off, measured on the page as displayed.</Hint>
       <MarginRows value={m} onChange={setM} />
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }
 
 function AutoCropDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('selection'));
+  const ps = usePageScope('target');
   const [padding, setPadding] = useState(2);
   return (
-    <Modal title={t('Remove white margins')} onClose={close} footer={<Foot close={close} label="Crop" ok={() => oc.autoCrop(resolvePages(range), padding * UNIT.mm)} />}>
+    <Modal title={t('Remove white margins')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Crop" ok={() => oc.autoCrop(ps.pages, padding * UNIT.mm)} />}>
       <Hint>Crops each page to the area that has visible content.</Hint>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
       <Row label="Keep a margin of (mm)"><Num value={padding} min={0} step={0.5} onChange={setPadding} /></Row>
     </Modal>
   );
@@ -603,10 +588,10 @@ function DividePreview({ page, o, findGutter }: { page: number; o: DivideOptions
 
 function DivideDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   const [o, setO] = useState<DivideOptions>({ mode: 'leftRight', columns: 2, rows: 2, rtl: false });
   const [findGutter, setFindGutter] = useState(true);
-  const pages = resolvePages(range);
+  const pages = ps.pages;
   const current = S().currentPage;
   const page = pages.includes(current) || !pages.length ? current : pages[0];
   const parts = o.mode === 'grid' ? Math.max(1, Math.round(o.columns) || 1) * Math.max(1, Math.round(o.rows) || 1) : 2;
@@ -624,7 +609,7 @@ function DivideDialog({ close }: Close) {
       )}
       {o.mode === 'leftRight' && <Check checked={findGutter} onChange={setFindGutter} label="Find the gutter between the two pages" />}
       {o.mode !== 'topBottom' && <Check checked={o.rtl} onChange={(rtl) => setO({ ...o, rtl })} label="Right to left (Arabic, Hebrew, Japanese books)" />}
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
       <DividePreview page={page} o={o} findGutter={findGutter} />
     </Modal>
   );
@@ -641,16 +626,16 @@ function AnchorGrid({ value, onChange }: { value: org.Anchor; onChange: (a: org.
 
 function ResizeDialog({ close }: Close) {
   const t = useT();
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   const [size, setSize] = useState<[number, number]>(PAPER.A4);
   const [o, setO] = useState<Omit<org.ResizeOptions, 'width' | 'height'>>({ mode: 'scale', anchor: 'center', matchOrientation: true });
   return (
-    <Modal title={t('Resize pages')} onClose={close} footer={<Foot close={close} label="Resize" ok={() => oc.resize(resolvePages(range), { ...o, width: size[0], height: size[1] })} />}>
+    <Modal title={t('Resize pages')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Resize" ok={() => oc.resize(ps.pages, { ...o, width: size[0], height: size[1] })} />}>
       <SizeRows size={size} onChange={setSize} />
       <Check checked={o.matchOrientation} onChange={(matchOrientation) => setO({ ...o, matchOrientation })} label="Keep each page's orientation" />
       <Row label="Content"><Choice value={o.mode} onChange={(mode) => setO({ ...o, mode })} options={[['scale', 'Scale to fit the new size'], ['box', 'Keep its size (change the page box only)']]} /></Row>
       <div className="row"><span>{t('Anchor')}</span><AnchorGrid value={o.anchor} onChange={(anchor) => setO({ ...o, anchor })} /></div>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }
@@ -658,12 +643,12 @@ function ResizeDialog({ close }: Close) {
 function MarginsDialog({ close }: Close) {
   const t = useT();
   const [m, setM] = useState({ top: 10 * UNIT.mm, right: 10 * UNIT.mm, bottom: 10 * UNIT.mm, left: 10 * UNIT.mm });
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   return (
-    <Modal title={t('Add page margins')} onClose={close} footer={<Foot close={close} label="Apply" ok={() => oc.addMargins(resolvePages(range), m)} />}>
+    <Modal title={t('Add page margins')} onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Apply" ok={() => oc.addMargins(ps.pages, m)} />}>
       <Hint>Enlarges the pages on each side; the content keeps its size and place.</Hint>
       <MarginRows value={m} onChange={setM} />
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }
@@ -673,16 +658,16 @@ function MarginsDialog({ close }: Close) {
 function WatermarkDialog({ close }: Close) {
   const t = useT();
   const [o, setO] = useState({ text: tr('CONFIDENTIAL'), fontSize: 60, color: '#e53935', opacity: 0.25, angle: 45, under: false });
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   return (
-    <Modal title={t('Add watermark')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!o.text.trim()} ok={() => oc.addWatermark({ ...o, pages: resolvePages(range) })} />}>
+    <Modal title={t('Add watermark')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!ps.pages.length || !o.text.trim()} ok={() => oc.addWatermark({ ...o, pages: ps.pages })} />}>
       <Row label="Text"><input value={o.text} onChange={(e) => setO({ ...o, text: e.target.value })} /></Row>
       <Row label="Font size"><Num value={o.fontSize} min={6} max={300} onChange={(fontSize) => setO({ ...o, fontSize })} /></Row>
       <Row label="Colour"><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></Row>
       <Row label="Opacity"><input type="range" min={0.05} max={1} step={0.05} value={o.opacity} onChange={(e) => setO({ ...o, opacity: Number(e.target.value) })} /><span className="muted">{Math.round(o.opacity * 100)}%</span></Row>
       <Row label="Angle"><Num value={o.angle} min={-180} max={180} onChange={(angle) => setO({ ...o, angle })} /></Row>
       <Row label="Placement"><Choice value={o.under ? 'under' : 'over'} onChange={(v) => setO({ ...o, under: v === 'under' })} options={[['over', 'In front of the page content'], ['under', 'Behind the page content']]} /></Row>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }
@@ -694,9 +679,9 @@ function BackgroundDialog({ close }: Close) {
   const [image, setImage] = useState<File | null>(null);
   const [scale, setScale] = useState(100);
   const [opacity, setOpacity] = useState(1);
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   return (
-    <Modal title={t('Add background')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!useColor && !image} ok={() => oc.addBackground({ pages: resolvePages(range), color: useColor ? color : null, imageFile: image, scale: scale / 100, opacity })} />}>
+    <Modal title={t('Add background')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!ps.pages.length || (!useColor && !image)} ok={() => oc.addBackground({ pages: ps.pages, color: useColor ? color : null, imageFile: image, scale: scale / 100, opacity })} />}>
       <Row label="Colour">
         <input type="checkbox" style={NONE} checked={useColor} onChange={(e) => setUseColor(e.target.checked)} />
         {useColor && <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />}
@@ -706,7 +691,7 @@ function BackgroundDialog({ close }: Close) {
       {image && <Row label="Image size (%)"><Num value={scale} min={1} max={100} onChange={setScale} /></Row>}
       <Row label="Opacity"><input type="range" min={0.05} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} /><span className="muted">{Math.round(opacity * 100)}%</span></Row>
       <Hint>The background is drawn behind the page content. Pages with an opaque white background of their own hide it.</Hint>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }
@@ -720,16 +705,16 @@ function HeaderFooterDialog({ close }: Close) {
   const t = useT();
   const [texts, setTexts] = useState<Partial<Record<Position, string>>>({ 'bottom-center': tr('Page {page} of {pages}') });
   const [o, setO] = useState({ fontSize: 10, color: '#000000', margin: 24, startNumber: 1 });
-  const [range, setRange] = useState(() => initialRange('all'));
+  const ps = usePageScope('document');
   return (
-    <Modal title={t('Add headers and footers')} wide onClose={close} footer={<Foot close={close} label="Apply" ok={() => oc.addHeadersFooters({ ...o, texts, pages: resolvePages(range) })} />}>
+    <Modal title={t('Add headers and footers')} wide onClose={close} footer={<Foot close={close} disabled={!ps.pages.length} label="Apply" ok={() => oc.addHeadersFooters({ ...o, texts, pages: ps.pages })} />}>
       {org.POSITIONS.map((p) => <Row key={p} label={POSITION_LABELS[p]}><input value={texts[p] ?? ''} onChange={(e) => setTexts({ ...texts, [p]: e.target.value })} /></Row>)}
       <p className="muted small">{t('Placeholders:')} <code>{'{page}'}</code> <code>{'{pages}'}</code> <code>{'{date}'}</code> <code>{'{title}'}</code></p>
       <Row label="Font size"><Num value={o.fontSize} min={4} max={72} onChange={(fontSize) => setO({ ...o, fontSize })} /></Row>
       <Row label="Colour"><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></Row>
       <Row label="Margin (pt)"><Num value={o.margin} min={0} onChange={(margin) => setO({ ...o, margin })} /></Row>
       <Row label="First page number"><Num value={o.startNumber} min={0} onChange={(startNumber) => setO({ ...o, startNumber })} /></Row>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }
@@ -737,10 +722,10 @@ function HeaderFooterDialog({ close }: Close) {
 function BatesDialog({ close }: Close) {
   const t = useT();
   const [o, setO] = useState<Omit<org.BatesOptions, 'pages'>>({ prefix: '', suffix: '', start: 1, digits: 6, position: 'bottom-right', fontSize: 9, color: '#000000', margin: 24 });
-  const [range, setRange] = useState(() => initialRange('all'));
-  const pages = resolvePages(range);
+  const ps = usePageScope('document');
+  const pages = ps.pages;
   return (
-    <Modal title={t('Bates numbering')} onClose={close} footer={<Foot close={close} label="Apply" ok={() => oc.addBates({ ...o, pages })} />}>
+    <Modal title={t('Bates numbering')} onClose={close} footer={<Foot close={close} label="Apply" disabled={!pages.length} ok={() => oc.addBates({ ...o, pages })} />}>
       <Row label="Prefix"><input value={o.prefix} onChange={(e) => setO({ ...o, prefix: e.target.value })} /></Row>
       <Row label="Start number"><Num value={o.start} min={0} onChange={(start) => setO({ ...o, start: Math.max(0, Math.round(start)) })} /></Row>
       <Row label="Digits"><Num value={o.digits} min={1} max={15} onChange={(digits) => setO({ ...o, digits: Math.min(15, Math.max(1, Math.round(digits))) })} /></Row>
@@ -750,7 +735,7 @@ function BatesDialog({ close }: Close) {
       <Row label="Font size"><Num value={o.fontSize} min={4} max={72} onChange={(fontSize) => setO({ ...o, fontSize })} /></Row>
       <Row label="Colour"><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></Row>
       <Row label="Margin (pt)"><Num value={o.margin} min={0} onChange={(margin) => setO({ ...o, margin })} /></Row>
-      <PagesRow value={range} onChange={setRange} />
+      <PageScopePicker state={ps} />
     </Modal>
   );
 }

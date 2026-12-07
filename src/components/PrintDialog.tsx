@@ -1,15 +1,14 @@
 /** Print dialog like PDF-XChange's: what to print, paper, scaling, pages per sheet, with a preview. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Modal, parseRange } from './Dialogs';
-import { useStore } from '../store/store';
+import { Modal } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 import { printPreviewSheet, printWithOptions, releasePrintCache, savePrintPdf } from '../store/printCommands';
 import { DEFAULT_PRINT, PAPERS, type Paper, type PerSheet, type PrintOptions } from '../lib/printLayout';
 import { closePdf, openPdf, renderToCanvas } from '../lib/pdfjs';
 import { tf, useT } from '../lib/i18n';
 
 type Settings = Omit<PrintOptions, 'pages'>;
-type Scope = 'all' | 'current' | 'selected' | 'range';
 
 const STORAGE_KEY = 'pdf-xploder.print';
 const NOFLEX = { flex: 'none' } as const;
@@ -91,22 +90,13 @@ function Preview({ o }: { o: PrintOptions }) {
 
 export function PrintDialog({ close }: { close: () => void }) {
   const t = useT();
-  const count = useStore((s) => s.pageIds.length);
-  const current = useStore((s) => s.currentPage);
-  const selected = useStore((s) => s.selectedPages);
   const [o, setO] = useState<Settings>(initialSettings);
-  const [scope, setScope] = useState<Scope>(selected.length > 1 ? 'selected' : 'all');
-  const [range, setRange] = useState(() => `1-${count}`);
+  const ps = usePageScope('document');
   const set = (patch: Partial<Settings>) => setO({ ...o, ...patch });
 
   useEffect(() => () => releasePrintCache(), []);
 
-  const pages = useMemo(() => {
-    if (scope === 'current') return [current];
-    if (scope === 'selected') return [...selected].sort((a, b) => a - b);
-    if (scope === 'range') return parseRange(range, count);
-    return Array.from({ length: count }, (_, i) => i);
-  }, [scope, current, selected, range, count]);
+  const pages = useMemo(() => ps.pages, [ps.pages.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const options: PrintOptions = { ...o, pages };
 
   const ok = () => {
@@ -131,13 +121,7 @@ export function PrintDialog({ close }: { close: () => void }) {
       <div className="print-layout">
         <div className="print-options">
           <h3 className="section">{t('Pages')}</h3>
-          <label className="row"><input type="radio" style={NOFLEX} checked={scope === 'all'} onChange={() => setScope('all')} /> {t('All pages')}</label>
-          <label className="row"><input type="radio" style={NOFLEX} checked={scope === 'current'} onChange={() => setScope('current')} /> {tf('Current page ({n})', { n: current + 1 })}</label>
-          {selected.length > 1 && <label className="row"><input type="radio" style={NOFLEX} checked={scope === 'selected'} onChange={() => setScope('selected')} /> {tf('Selected pages ({n})', { n: selected.length })}</label>}
-          <label className="row">
-            <input type="radio" style={NOFLEX} checked={scope === 'range'} onChange={() => setScope('range')} />
-            <input aria-label={t('Page range')} value={range} placeholder={t('e.g. 1-3, 5')} onFocus={() => setScope('range')} onChange={(e) => setRange(e.target.value)} />
-          </label>
+          <PageScopePicker label="" state={ps} />
           {o.imposition !== 'booklet' && <label className="row"><span>{t('Subset')}</span>
             <select aria-label={t('Subset')} value={o.subset} onChange={(e) => set({ subset: e.target.value as Settings['subset'] })}>
               <option value="all">{t('All pages in range')}</option>
@@ -145,8 +129,8 @@ export function PrintDialog({ close }: { close: () => void }) {
               <option value="even">{t('Even pages only')}</option>
             </select>
           </label>}
-          {o.imposition !== 'booklet' && <label className="row"><input type="checkbox" style={NOFLEX} checked={o.reverse} onChange={(e) => set({ reverse: e.target.checked })} /> {t('Reverse order')}</label>}
-          <label className="row"><input type="checkbox" style={NOFLEX} checked={o.comments} onChange={(e) => set({ comments: e.target.checked })} /> {t('Print comments')}</label>
+          {o.imposition !== 'booklet' && <label className="row"><span /><input type="checkbox" style={NOFLEX} checked={o.reverse} onChange={(e) => set({ reverse: e.target.checked })} /> {t('Reverse order')}</label>}
+          <label className="row"><span /><input type="checkbox" style={NOFLEX} checked={o.comments} onChange={(e) => set({ comments: e.target.checked })} /> {t('Print comments')}</label>
 
           <h3 className="section">{t('Paper')}</h3>
           <label className="row"><span>{t('Size')}</span>
@@ -195,7 +179,7 @@ export function PrintDialog({ close }: { close: () => void }) {
             </label>
           )}
           {(o.imposition === 'booklet' || (o.imposition === 'none' && o.perSheet > 1)) && (
-            <label className="row"><input type="checkbox" style={NOFLEX} checked={o.borders} onChange={(e) => set({ borders: e.target.checked })} /> {t('Page borders')}</label>
+            <label className="row"><span /><input type="checkbox" style={NOFLEX} checked={o.borders} onChange={(e) => set({ borders: e.target.checked })} /> {t('Page borders')}</label>
           )}
           {o.imposition !== 'poster' && <label className="row"><span>{t('Scaling')}</span>
             <select aria-label={t('Scaling')} value={o.scaling} onChange={(e) => set({ scaling: e.target.value as Settings['scaling'] })}>

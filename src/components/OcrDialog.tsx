@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Modal, parseRange, useDialog } from './Dialogs';
-import { useStore } from '../store/store';
+import { Modal, useDialog } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 import { useCan } from '../store/permissions';
 import { runOcr, type OcrOptions, type PageProgress, type PageStatus } from '../store/ocrCommands';
 import { DEFAULT_THREADS, OCR_LANGUAGES } from '../lib/ocr/config';
@@ -57,23 +57,16 @@ const STATUS: Record<PageStatus, string> = {
 /** Page OCR, modelled on PDF-XChange Editor's OCR dialog. */
 export function OcrDialog({ close }: { close: () => void }) {
   const t = useT();
-  const count = useStore((s) => s.pageIds.length);
   const canModify = useCan('modify');
   const [o, setO] = useState(initialSettings);
-  const [scope, setScope] = useState<'all' | 'current' | 'range'>(() => {
-    const p = (useDialog.getState().payload as { pages?: number[] } | undefined)?.pages;
-    return p?.length || useStore.getState().selectedPages.length > 1 ? 'range' : 'all';
-  });
-  const [range, setRange] = useState(() => {
-    const p = (useDialog.getState().payload as { pages?: number[] } | undefined)?.pages ?? (useStore.getState().selectedPages.length > 1 ? useStore.getState().selectedPages : []);
-    return p.length ? [...p].sort((a, b) => a - b).map((i) => i + 1).join(', ') : `1-${useStore.getState().pageIds.length}`;
-  });
+  // Pages handed over by the caller (a context menu), else the usual start.
+  const ps = usePageScope((useDialog.getState().payload as { pages?: number[] } | undefined)?.pages ?? 'document');
   const [progress, setProgress] = useState<PageProgress[] | null>(null);
   const [engine, setEngine] = useState<{ status: string; progress: number } | undefined>();
   const abort = useRef<AbortController | null>(null);
   const set = (patch: Partial<Settings>) => setO((v) => ({ ...v, ...patch }));
 
-  const pages = scope === 'all' ? Array.from({ length: count }, (_, i) => i) : scope === 'current' ? [useStore.getState().currentPage] : parseRange(range, count);
+  const pages = ps.pages;
   const running = progress !== null;
   const maxThreads = Math.max(4, Math.min(16, (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4));
 
@@ -112,13 +105,7 @@ export function OcrDialog({ close }: { close: () => void }) {
     >
       {!running ? (
         <>
-          <div className="row">
-            <span>{t('Pages')}</span>
-            <label className="inline" style={INLINE}><input type="radio" style={NOFLEX} checked={scope === 'all'} onChange={() => setScope('all')} /> {t('All')}</label>
-            <label className="inline" style={INLINE}><input type="radio" style={NOFLEX} checked={scope === 'current'} onChange={() => setScope('current')} /> {t('Current page')}</label>
-            <label className="inline" style={INLINE}><input type="radio" style={NOFLEX} checked={scope === 'range'} onChange={() => setScope('range')} /> {t('Range')}</label>
-            <input value={range} disabled={scope !== 'range'} onChange={(e) => setRange(e.target.value)} placeholder={t('e.g. 1-3, 5')} style={{ flex: 1, minWidth: 0 }} />
-          </div>
+          <PageScopePicker state={ps} />
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <span>{t('Languages')}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
