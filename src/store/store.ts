@@ -390,6 +390,26 @@ async function hasImportableAnnotations(pdf: PDFDocumentProxy): Promise<boolean>
   }
 }
 
+/**
+ * The signature check of each opened file (by its original bytes): it runs after the
+ * document is open, so a quick edit and save can come before it ends. Resolves to null
+ * when the check failed.
+ */
+const signatureChecks = new WeakMap<Uint8Array, Promise<SignatureInfo[] | null>>();
+
+/**
+ * Whether the document as opened carries digital signatures, once its check has ended.
+ * Without a finished check (it failed, or the document came from the session backup and
+ * was not checked here), any /ByteRange in the file counts as a signature.
+ */
+export async function hasSignatures(s: Pick<State, 'signatures' | 'originalBytes'>): Promise<boolean> {
+  if (s.signatures.length) return true;
+  if (!s.originalBytes) return false;
+  const found = await signatureChecks.get(s.originalBytes);
+  if (found) return found.length > 0;
+  return !found && containsAscii(s.originalBytes, '/ByteRange');
+}
+
 /** Commands in progress (see run). */
 const running: { label: string }[] = [];
 
@@ -627,20 +647,24 @@ export const useStore = create<Store>()((set, get) => {
     });
     if (!editable) get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
     const tab = get().activeTab;
-    // Loaded only for files that contain a signature at all.
-    (containsAscii(original, '/ByteRange') ? import('../lib/signature').then((m) => m.verifySignatures(original)) : Promise.resolve([] as SignatureInfo[]))
-      .then((signatures) => {
-        // The tab may have been switched away meanwhile: then store the result with it.
-        if (get().activeTab !== tab) {
-          const p = parked.get(tab);
-          if (p?.originalBytes === original) p.signatures = signatures;
-          return;
-        }
-        if (get().originalBytes !== original) return;
-        set({ signatures });
-        if (signatures.length && get().sidebar !== 'signatures') set({ sidebar: 'signatures' });
-      })
-      .catch((e) => console.warn('Signature check failed', e));
+    // Loaded only for files that contain a signature at all. Save waits for it (hasSignatures).
+    const check = (containsAscii(original, '/ByteRange') ? import('../lib/signature').then((m) => m.verifySignatures(original)) : Promise.resolve([] as SignatureInfo[])).catch((e) => {
+      console.warn('Signature check failed', e);
+      return null;
+    });
+    signatureChecks.set(original, check);
+    void check.then((signatures) => {
+      if (!signatures) return;
+      // The tab may have been switched away meanwhile: then store the result with it.
+      if (get().activeTab !== tab) {
+        const p = parked.get(tab);
+        if (p?.originalBytes === original) p.signatures = signatures;
+        return;
+      }
+      if (get().originalBytes !== original) return;
+      set({ signatures });
+      if (signatures.length && get().sidebar !== 'signatures') set({ sidebar: 'signatures' });
+    });
   }
 
   /** Fields that belong to one document; everything else (tools, styles, panes…) is shared. */
