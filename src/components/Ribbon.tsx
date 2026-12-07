@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  MonitorDown, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
+  MonitorDown, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
   MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, RotateCcw, RotateCw,
   ImagePlus, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Frame,
-  Images, SprayCan, Blend, SpellCheck, Files, Fullscreen, ChevronsDown,
+  Images, SprayCan, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -575,6 +575,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<Images size={L} />} label="Extract images" title="Save every image of the document in a ZIP file (JPEGs unchanged, others as PNG)" disabled={!canCopy} onClick={cleanup.extractAllImages} />
           <Btn icon={<Frame size={L} />} label="Rasterize" title="Turn the selected pages into images (text, fields and comments become part of the picture)" disabled={!canModify} onClick={() => cmd.rasterizePages()} />
           <Btn icon={<Blend size={L} />} label="Greyscale" title="Convert pages, images and comments to shades of grey" disabled={!canModify} onClick={cleanup.greyscale} />
+          <Btn icon={<Archive size={L} />} label="PDF/A" title="Save a copy for long-term archiving (PDF/A-2b or PDF/A-3b)" disabled={!canCopy} onClick={() => show('pdfa')} />
         </Group>
         <Group label="Flatten">
           <Btn icon={<Layers size={L} />} label="Flatten comments" disabled={!canModify} onClick={cmd.flattenAnnotations} />
@@ -605,6 +606,13 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="highlight" icon={<Highlighter size={L} />} label="Highlight" />
           <Btn icon={<FileText size={L} />} label="Summarize comments" title="Generate a PDF listing every comment" disabled={noDoc} onClick={() => show('commentSummary')} />
           <Btn icon={<FileSpreadsheet size={L} />} label="Export comments CSV" title="Save every comment as a CSV file" disabled={noDoc} onClick={extra.exportCommentsCsv} />
+        </Group>
+        <Group label="Exchange">
+          <Btn icon={<FileInput size={L} />} label="Import data" title="Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)" disabled={noDoc || (!canAnnotate && !canSign)} onClick={() => void import('../store/dataExchange').then((m) => m.importCommentData())} />
+          <Btn icon={<FileOutput size={L} />} label="Export data" title="Save the comments and form data as an FDF or XFDF file for Acrobat and other editors" disabled={noDoc} menu={[
+            { label: 'XFDF (XML)', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('xfdf')) },
+            { label: 'FDF', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('fdf')) },
+          ]} />
         </Group>
         <Group label="Signatures">
           <SidebarBtn tab="signatures" icon={<ShieldCheck size={L} />} label="Validate" />
