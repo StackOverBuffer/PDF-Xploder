@@ -6,7 +6,7 @@ import { RotateCcw, RotateCw, Trash2, FilePlus2, Copy, FileOutput } from 'lucide
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import * as cmd from '../store/commands';
-import { routeDrop } from '../store/dropCommands';
+import { routeDrop } from '../store/drop';
 import { dragSummary } from '../lib/dropFiles';
 import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { PAGE_DRAG_TYPE, draggingFromOtherTab, dropPages, endPageDrag, startPageDrag } from '../store/pageTransfer';

@@ -5,7 +5,7 @@ import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTr
 import { anyUnsavedUnprotected, useStore, type SidebarTab } from './store/store';
 import { useSession } from './store/session';
 import * as cmd from './store/commands';
-import { newFromImages, routeDrop } from './store/dropCommands';
+import { newFromImages, routeDrop } from './store/drop';
 import { dragSummary } from './lib/dropFiles';
 import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './components/FileDrop';
 import { Ribbon } from './components/Ribbon';

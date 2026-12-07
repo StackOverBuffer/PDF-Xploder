@@ -13,7 +13,7 @@ import { viewRectToPdf, viewSize } from '../lib/geometry';
 import { tf } from '../lib/i18n';
 import { pdfNameFor } from '../lib/textImport';
 import type { Annotation, Pt } from '../lib/types';
-import { normaliseImage, openDropped, openFiles } from './commands';
+import { normaliseImage, openFiles } from './commands';
 import { commitInserted, pageCountOf } from './organizeCommands';
 import { requirePermission } from './permissions';
 import { reportProgress, uid, useStore } from './store';
@@ -21,8 +21,6 @@ import { reportProgress, uid, useStore } from './store';
 const S = () => useStore.getState();
 
 /** Where files were dropped: a new document, before page `at`, or onto a page at a view point (scale 1). */
-export type DropTarget = { kind: 'new' } | { kind: 'pages'; at: number } | { kind: 'page'; page: number; point: Pt };
-
 type Loaded = { file: File; img: { src: string; width: number; height: number } };
 
 /** Decode the images one after another (progress in the busy bar); the ones that fail are named in a message. */
@@ -45,7 +43,7 @@ async function loadImages(files: File[]): Promise<Loaded[]> {
   return ok;
 }
 
-function skipped(files: File[]) {
+export function skipped(files: File[]) {
   if (files.length) S().notify(tf('Skipped (not an image or PDF): {names}', { names: files.map((f) => f.name).join(', ') }), 'error');
 }
 
@@ -164,23 +162,3 @@ export async function placeImagesOnPage(files: File[], page: number, point: Pt) 
     if (loaded.length > 1) S().notify(tf('Placed {n} images on page {page}.', { n: loaded.length, page: page + 1 }), 'info', { undo: true });
   });
 }
-
-/**
- * Handle a drop. Call from the drop event itself: the files (and, for PDFs opened as they
- * are, their file handles) are only readable during it.
- */
-export function routeDrop(dt: DataTransfer, target: DropTarget) {
-  const files = Array.from(dt.files);
-  if (!files.length) return;
-  const c = classifyFiles(files);
-  if (target.kind === 'pages' && S().pdf) return void insertFilesAsPages(files, target.at);
-  // No images: open PDFs and text files as before (keeping their handles, so Save writes back).
-  if (!c.images.length) return openDropped(dt);
-  if (target.kind === 'page' && S().pdf) {
-    if (c.pdfs.length || c.texts.length) void openFiles([...c.pdfs, ...c.texts]);
-    skipped(c.other);
-    return void placeImagesOnPage(c.images, target.page, target.point);
-  }
-  void newDocumentFromFiles(files);
-}
-

@@ -4,7 +4,7 @@ import { can } from '../store/permissions';
 import { pdfToView, viewRectToPdf, type VRect } from '../lib/geometry';
 import { PageView } from './PageView';
 import { ViewScale } from './viewScale';
-import { routeDrop } from '../store/dropCommands';
+import { routeDrop } from '../store/drop';
 import { dragSummary } from '../lib/dropFiles';
 import { viewerDropTarget, type ViewerDropTarget } from '../lib/dropTarget';
 import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';

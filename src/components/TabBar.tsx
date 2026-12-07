@@ -5,7 +5,7 @@ import { useStore, type TabInfo } from '../store/store';
 import * as cmd from '../store/commands';
 import { useT } from '../lib/i18n';
 import { useContextMenu, type MenuItem } from './Menu';
-import { routeDrop } from '../store/dropCommands';
+import { routeDrop } from '../store/drop';
 import { dragSummary } from '../lib/dropFiles';
 import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { PAGE_DRAG_TYPE, draggingPages, dropPages, dropPagesAsNewDocument } from '../store/pageTransfer';

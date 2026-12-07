@@ -17,7 +17,7 @@ import { setSplit, usePanes } from '../store/panes';
 import { isFacing } from '../lib/viewLayout';
 import { useCan } from '../store/permissions';
 import * as cmd from '../store/commands';
-import { newFromImages } from '../store/dropCommands';
+import { newFromImages } from '../store/drop';
 import * as extra from '../store/extras';
 import { selectContent, type ContentFilter } from '../store/content';
 import { useDialog } from './Dialogs';
