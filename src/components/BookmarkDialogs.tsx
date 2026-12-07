@@ -5,8 +5,8 @@ import * as bc from '../store/bookmarkCommands';
 import { validateBookmarks, type BookmarkProblem, type CaseMode } from '../lib/bookmarkTools';
 import { pickFile } from '../lib/download';
 import { useT } from '../lib/i18n';
-import { Modal } from './Dialogs';
-import { resolvePages } from './OrganizeDialogs';
+import { DialogButtons, Modal } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 
 export type BookmarkDialogName = 'bmEveryNth' | 'bmHeadings' | 'bmToc' | 'bmText' | 'bmCase' | 'bmReplace' | 'bmAddText' | 'bmValidate' | 'bmBuildToc';
 export const BOOKMARK_DIALOGS: BookmarkDialogName[] = ['bmEveryNth', 'bmHeadings', 'bmToc', 'bmText', 'bmCase', 'bmReplace', 'bmAddText', 'bmValidate', 'bmBuildToc'];
@@ -18,15 +18,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return <label className="row"><span>{t(label)}</span>{children}</label>;
 }
 
-function Footer({ close, ok, label = 'OK', disabled }: { close: () => void; ok: () => void; label?: string; disabled?: boolean }) {
-  const t = useT();
-  return (
-    <>
-      <button onClick={close}>{t('Cancel')}</button>
-      <button className="primary" disabled={disabled} onClick={() => { close(); ok(); }}>{t(label)}</button>
-    </>
-  );
-}
+const Footer = DialogButtons;
 
 function ModeChoice({ mode, setMode }: { mode: bc.GenerateMode; setMode: (m: bc.GenerateMode) => void }) {
   const t = useT();
@@ -34,8 +26,8 @@ function ModeChoice({ mode, setMode }: { mode: bc.GenerateMode; setMode: (m: bc.
     <div className="row">
       <span>{t('Existing bookmarks')}</span>
       <span className="inline">
-        <label className="inline"><input type="radio" checked={mode === 'append'} onChange={() => setMode('append')} /> {t('Keep and add')}</label>
-        <label className="inline"><input type="radio" checked={mode === 'replace'} onChange={() => setMode('replace')} /> {t('Replace')}</label>
+        <label className="inline"><input type="radio" name="bm-mode" checked={mode === 'append'} onChange={() => setMode('append')} /> {t('Keep and add')}</label>
+        <label className="inline"><input type="radio" name="bm-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} /> {t('Replace')}</label>
       </span>
     </div>
   );
@@ -60,13 +52,13 @@ function EveryNth({ close }: { close: () => void }) {
 
 function Headings({ close }: { close: () => void }) {
   const t = useT();
-  const [pages, setPages] = useState(t('all'));
+  const ps = usePageScope('document');
   const [levels, setLevels] = useState(3);
   const [mode, setMode] = useState<bc.GenerateMode>('replace');
   return (
-    <Modal title={t('Generate Bookmarks from Page Text')} onClose={close} footer={<Footer close={close} ok={() => bc.bookmarksFromHeadings(resolvePages(pages), levels, mode)} label="Generate" />}>
+    <Modal title={t('Generate Bookmarks from Page Text')} onClose={close} footer={<Footer close={close} disabled={!ps.pages.length} ok={() => bc.bookmarksFromHeadings(ps.pages, levels, mode)} label="Generate" />}>
       <p className="muted small">{t('Lines set in a larger font than the body text become bookmarks; the largest size is the top level.')}</p>
-      <Row label="Pages"><input value={pages} onChange={(e) => setPages(e.target.value)} /></Row>
+      <PageScopePicker state={ps} />
       <Row label="Levels"><input type="number" min={1} max={6} value={levels} onChange={(e) => setLevels(Math.max(1, Math.min(6, Number(e.target.value))))} /></Row>
       <ModeChoice mode={mode} setMode={setMode} />
     </Modal>
@@ -75,13 +67,13 @@ function Headings({ close }: { close: () => void }) {
 
 function FromToc({ close }: { close: () => void }) {
   const t = useT();
-  const [pages, setPages] = useState(String(S().currentPage + 1));
+  const ps = usePageScope('target');
   const [offset, setOffset] = useState(0);
   const [mode, setMode] = useState<bc.GenerateMode>('replace');
   return (
-    <Modal title={t('Generate Bookmarks from Table of Contents')} onClose={close} footer={<Footer close={close} ok={() => bc.bookmarksFromToc(resolvePages(pages), offset, mode)} label="Generate" />}>
+    <Modal title={t('Generate Bookmarks from Table of Contents')} onClose={close} footer={<Footer close={close} disabled={!ps.pages.length} ok={() => bc.bookmarksFromToc(ps.pages, offset, mode)} label="Generate" />}>
       <p className="muted small">{t('Reads entries like “2.1 Title ........ 17”; numbering or indentation sets the level.')}</p>
-      <Row label="Contents pages"><input value={pages} onChange={(e) => setPages(e.target.value)} /></Row>
+      <PageScopePicker label="Contents pages" state={ps} />
       <Row label="Page number offset"><input type="number" value={offset} onChange={(e) => setOffset(Number(e.target.value))} /></Row>
       <p className="muted small">{t('Use an offset when printed page numbers differ from the PDF pages (e.g. +2 if page “1” is the third page).')}</p>
       <ModeChoice mode={mode} setMode={setMode} />
@@ -113,7 +105,7 @@ function ChangeCase({ close }: { close: () => void }) {
   const modes: [CaseMode, string][] = [['upper', 'UPPER CASE'], ['lower', 'lower case'], ['title', 'Title Case'], ['sentence', 'Sentence case']];
   return (
     <Modal title={t('Change Case of Bookmark Titles')} onClose={close} footer={<Footer close={close} ok={() => bc.changeCase(mode)} label="Apply" />}>
-      {modes.map(([m, l]) => <label key={m} className="row"><input type="radio" checked={mode === m} onChange={() => setMode(m)} /> <span>{t(l)}</span></label>)}
+      {modes.map(([m, l]) => <label key={m} className="row"><input type="radio" name="bm-case" checked={mode === m} onChange={() => setMode(m)} /> <span>{t(l)}</span></label>)}
     </Modal>
   );
 }

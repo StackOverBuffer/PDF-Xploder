@@ -26,7 +26,7 @@ export function ScaleDialog({ close }: { close: () => void }) {
     close();
   };
   return (
-    <Modal title={t('Measurement scale')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!valid} onClick={ok}>{t('OK')}</button></>}>
+    <Modal title={t('Measurement scale')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!valid} onClick={ok}>{t('Apply')}</button></>}>
       <p className="muted small">{t('The scale the drawing was made at. To match a known length instead, measure it and choose “Set scale from this line” in its properties.')}</p>
       <label className="row">
         <span>{t('Scale')}</span>
@@ -63,11 +63,11 @@ export function CalibrateDialog({ close, annotation }: { close: () => void; anno
     close();
   };
   return (
-    <Modal title={t('Set scale from this line')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!(value > 0)} onClick={ok}>{t('OK')}</button></>}>
+    <Modal title={t('Set scale from this line')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!(value > 0)} onClick={ok}>{t('Apply')}</button></>}>
       <p className="muted small">{t('Enter the real length of the measured line (for example a dimension printed on the drawing). All measurements in the document use the new scale.')}</p>
       <label className="row">
         <span>{t('Real length')}</span>
-        <input autoFocus inputMode="decimal" value={real} aria-label={t('Real length')} onChange={(e) => setReal(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && value > 0 && ok()} />
+        <input autoFocus inputMode="decimal" value={real} aria-label={t('Real length')} onChange={(e) => setReal(e.target.value)} />
         <select aria-label={t('Unit')} style={NOFLEX} value={unit} onChange={(e) => setUnit(e.target.value as MeasureUnit)}>
           {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
         </select>

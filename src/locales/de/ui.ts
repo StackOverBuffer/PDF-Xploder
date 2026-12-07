@@ -434,6 +434,8 @@ const DE: Record<string, string> = {
   'Selected pages ({n})': 'Ausgewählte Seiten ({n})',
   'Page range': 'Seitenbereich',
   'e.g. 1-3, 5': 'z. B. 1-3, 5',
+  'No pages chosen': 'Keine Seiten gewählt',
+  'Summarize': 'Zusammenfassen',
   'Subset': 'Teilmenge',
   'All pages in range': 'Alle Seiten im Bereich',
   'Odd pages only': 'Nur ungerade Seiten',
