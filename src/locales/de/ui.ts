@@ -230,6 +230,7 @@ const DE: Record<string, string> = {
     'Hiermit wird ein Bild der Unterschrift platziert. Kryptografische (zertifikatbasierte) digitale Signaturen sind geplant.',
   'Keyboard shortcuts': 'Tastenkürzel', Print: 'Drucken', 'Undo / Redo': 'Rückgängig / Wiederholen', Find: 'Suche', 'Zoom in / out': 'Vergrößern / Verkleinern',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)', 'Redo (Ctrl+Y)': 'Wiederholen (Strg+Y)',
+  'Development version, built from the dev branch': 'Entwicklungsversion, erstellt aus dem dev-Branch',
   'Delete selected annotation': 'Ausgewählten Kommentar löschen', 'Select tool / deselect': 'Auswahlwerkzeug / Auswahl aufheben', 'Edit comments': 'Anmerkungen bearbeiten',
   'Select text': 'Textauswahl', Snapshot: 'Bildschirmfoto', Hand: 'Hand', 'Previous / next page': 'Vorherige / nächste Seite',
   'Accessibility check': 'Barrierefreiheit prüfen', 'Checking…': 'Wird geprüft…', '{n} of {count} checks need attention.': '{n} von {count} Prüfungen erfordern Aufmerksamkeit.',

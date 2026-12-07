@@ -40,6 +40,7 @@ The dev build is made with `APP_CHANNEL=dev` (see the `pwa` plugin in `vite.conf
 
 - its service worker keeps its own offline cache (`pdf-xploder-dev-…`), and the released app's service
   worker leaves everything under `dev/` alone, so neither replaces nor deletes the other's files;
+- it shows a yellow **DEV** badge next to the name in the title bar;
 - installed as an app it is called **PDF-Xploder Dev**, a separate app from the released one;
 - it carries `<meta name="robots" content="noindex">`, so search engines list only the released site.
 

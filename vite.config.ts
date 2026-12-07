@@ -43,10 +43,12 @@ function pdfjsAssets(): Plugin {
  * Write the offline service worker (pwa/sw.js) into the build with the list of every built file.
  * APP_CHANNEL=dev marks the dev build that GitHub Pages serves under /dev/ (CONTRIBUTING.md): it gets
  * its own offline cache, "Dev" in its installed app name, and is kept out of search engines.
+ * The app shows a badge for it in the title bar (import.meta.env.VITE_APP_CHANNEL, src/components/Ribbon.tsx).
  */
+const channel = process.env.APP_CHANNEL ?? '';
+if (!/^[a-z]*$/.test(channel)) throw new Error(`APP_CHANNEL must be lower-case letters: ${channel}`);
+
 function pwa(): Plugin {
-  const channel = process.env.APP_CHANNEL ?? '';
-  if (!/^[a-z]*$/.test(channel)) throw new Error(`APP_CHANNEL must be lower-case letters: ${channel}`);
   let outDir = 'dist';
   const list = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(join(dir, e.name)) : [join(dir, e.name)]));
   return {
@@ -89,6 +91,7 @@ export default defineConfig({
   // Served from a sub-path on GitHub Pages (e.g. /PDF-Xploder/); see .github/workflows/pages.yml.
   base: process.env.BASE_PATH || '/',
   plugins: [react(), pdfjsAssets(), pwa()],
+  define: { 'import.meta.env.VITE_APP_CHANNEL': JSON.stringify(channel) },
   resolve: {
     alias: {
       // Internal module of @cantoo/pdf-lib (not in its package exports) used to
