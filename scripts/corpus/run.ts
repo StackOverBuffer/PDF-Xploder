@@ -73,7 +73,7 @@ const summary = [
   `| saved with damage the original already had (qpdf) | ${count((r) => r.qpdfInherited)} |`,
   `| refused by pdf.js (broken on purpose) | ${count((r) => r.openError)} |`,
   `| need a password | ${count((r) => r.password)} |`,
-  `| read-only (pdf-lib cannot parse them) | ${count((r) => r.readOnly)} |`,
+  `| read-only (pdf-lib cannot parse them, or reads other pages) | ${count((r) => r.readOnly)} |`,
   `| known issues | ${Object.keys(known).filter((f) => files.includes(f)).length} |`,
   `| **new problems** | **${newProblems.length}** |`,
   '',
