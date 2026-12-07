@@ -60,25 +60,25 @@ export function OrganizeTab() {
         <Btn icon={<FileOutput size={L} />} label="Extract Pages" disabled={!canCopy} onClick={open('orgExtract')} />
         <Btn icon={<ArrowRightLeft size={L} />} label="Move Pages" disabled={!canAssemble} onClick={open('orgMove')} />
         <Stack>
-          <Btn size="small" icon={<Combine size={I} />} label="Merge Pages" disabled={!canAssemble} onClick={open('orgMerge')} />
-          <Btn size="small" icon={<Split size={I} />} label="Split Document" disabled={!canCopy} menu={[
+          <Btn size="small" icon={<Combine size={I} />} label="Merge Pages" title="Insert all pages of other PDF files into this document" disabled={!canAssemble} onClick={open('orgMerge')} />
+          <Btn size="small" icon={<Split size={I} />} label="Split Document" title="Save parts of this document as separate PDF files" disabled={!canCopy} menu={[
             { label: 'By Number of Pages…', icon: <FileStack size={M} />, onClick: open('orgSplit', 'pages') },
             { label: 'Into Single Pages…', icon: <Files size={M} />, onClick: open('orgSplit', 'single') },
             { label: 'By Page Ranges…', icon: <SquareSplitVertical size={M} />, onClick: open('orgSplit', 'ranges') },
             { label: 'By Bookmarks…', icon: <Bookmark size={M} />, onClick: open('orgSplit', 'bookmarks') },
             { label: 'By File Size…', onClick: open('orgSplit', 'size') },
           ]} />
-          <Btn size="small" icon={<Copy size={I} />} label="Duplicate Pages" disabled={!canAssemble} onClick={open('orgDuplicate')} />
+          <Btn size="small" icon={<Copy size={I} />} label="Duplicate Pages" title="Insert copies of the selected pages" disabled={!canAssemble} onClick={open('orgDuplicate')} />
         </Stack>
         <Stack>
-          <Btn size="small" icon={<Replace size={I} />} label="Replace Pages" disabled={!canAssemble} onClick={open('orgReplace')} />
-          <Btn size="small" icon={<Repeat2 size={I} />} label="Swap Pages" disabled={!canAssemble} onClick={open('orgSwap')} />
-          <Btn size="small" icon={<Shuffle size={I} />} label="Interleave Pages" disabled={!canAssemble} onClick={open('orgInterleave')} />
-          <Btn size="small" icon={<Layers size={I} />} label="Overlay Pages" disabled={!canModify} onClick={open('orgOverlay')} />
+          <Btn size="small" icon={<Replace size={I} />} label="Replace Pages" title="Replace pages with pages from another PDF file" disabled={!canAssemble} onClick={open('orgReplace')} />
+          <Btn size="small" icon={<Repeat2 size={I} />} label="Swap Pages" title="Swap the places of two pages or groups of pages" disabled={!canAssemble} onClick={open('orgSwap')} />
+          <Btn size="small" icon={<Shuffle size={I} />} label="Interleave Pages" title="Combine this document page by page, alternately, with another PDF file, e.g. separately scanned front and back sides" disabled={!canAssemble} onClick={open('orgInterleave')} />
+          <Btn size="small" icon={<Layers size={I} />} label="Overlay Pages" title="Place the pages of another PDF file in front of or behind the pages, e.g. a letterhead" disabled={!canModify} onClick={open('orgOverlay')} />
         </Stack>
         <Stack>
-          <Btn size="small" icon={<Shrink size={I} />} label="Normalize Pages" disabled={!canModify} onClick={open('orgNormalize')} />
-          <Btn size="small" icon={<CopyCheck size={I} />} label="Find Duplicates" disabled={!hasDoc} onClick={open('orgFindDuplicates')} />
+          <Btn size="small" icon={<Shrink size={I} />} label="Normalize Pages" title="Tidy up page geometry: page boxes, page rotation and, optionally, one common page size" disabled={!canModify} onClick={open('orgNormalize')} />
+          <Btn size="small" icon={<CopyCheck size={I} />} label="Find Duplicates" title="Find identical or similar-looking pages and delete them if you like" disabled={!hasDoc} onClick={open('orgFindDuplicates')} />
           <Btn size="small" icon={<ArrowDownUp size={I} />} label="Reverse Order" title="Reverse the order of the selected pages (or of all pages)" disabled={!canAssemble} onClick={() => oc.reversePages(S().selectedPages)} />
         </Stack>
       </Group>

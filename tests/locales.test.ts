@@ -33,6 +33,7 @@ describe('every translated string has a German entry', () => {
   // the German tables, or the UI shows English.
   const sources: [file: string, re: RegExp][] = [
     ['src/components/Ribbon.tsx', /\btitle="([^"]+)"/g],
+    ['src/components/OrganizeTab.tsx', /\btitle="([^"]+)"/g],
     ['src/components/Ribbon.tsx', /\bt\('([^']+)'/g],
     ['src/lib/pageTree.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/lib/signature.ts', /\b(?:tr|tf)\('([^']+)'/g],
