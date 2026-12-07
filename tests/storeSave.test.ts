@@ -19,7 +19,7 @@ import * as sec from '../src/lib/security';
 import { createTestCertificate, readP12, signPdf, verifySignatures } from '../src/lib/signature';
 import * as cmd from '../src/store/commands';
 import { can } from '../src/store/permissions';
-import { useStore } from '../src/store/store';
+import { hasSignatures, useStore } from '../src/store/store';
 import { lastMessage, makeDoc, nodePdfjs, openFresh, rectAnnot, S } from './storeHarness';
 
 await nodePdfjs();
@@ -147,6 +147,23 @@ describe('saving a signed document', () => {
     await cmd.save();
     expect(downloads).toHaveLength(1);
     expect(await verifySignatures(last())).toEqual([]);
+  });
+
+  it('asks, and drops the signature, even when saving before the signature check has ended', async () => {
+    await openFresh(await signed(), 'signed.pdf');
+    // Straight after opening: the check is still running.
+    expect(S().signatures).toHaveLength(0);
+    S().addAnnotation(0, rectAnnot('quick change'));
+    answers.push(true);
+    await cmd.save();
+    expect(asked).toHaveLength(1);
+    expect(await verifySignatures(last())).toEqual([]);
+  });
+
+  it('counts a signature in a file whose check did not run here (restored from the session backup)', async () => {
+    const bytes = await signed();
+    expect(await hasSignatures({ signatures: [], originalBytes: bytes })).toBe(true);
+    expect(await hasSignatures({ signatures: [], originalBytes: await makeDoc(1) })).toBe(false);
   });
 
   it('writes an unchanged signed document back untouched, so the signature stays valid', async () => {
