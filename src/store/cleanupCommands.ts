@@ -16,7 +16,7 @@ import type { Annotation } from '../lib/types';
 const S = () => useStore.getState();
 
 /** Rewriting the file breaks digital signatures: ask first. */
-async function okToRewrite(): Promise<boolean> {
+export async function okToRewrite(): Promise<boolean> {
   if (!hasSignature(S().bytes!)) return true;
   return ask({ message: tr('This document is digitally signed. Changing it this way invalidates the signatures.'), ok: 'Continue', danger: true });
 }

@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Frame,
-  Images, SprayCan, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
+  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -504,6 +504,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="redact" icon={<EraserIcon size={L} />} label="Mark area" />
           <Btn icon={<SearchCheck size={L} />} label="Search & redact" title="Find text and mark every match for redaction" disabled={!canAnnotate} onClick={() => openSearch('redact')} />
           <Btn icon={<ShieldCheck size={L} />} label="Apply" disabled={!canModify} onClick={cmd.applyRedactions} />
+          <Btn icon={<ScanEye size={L} />} label="Hidden content" title="Find text the pages do not show (under boxes, white, tiny, off the page) and older versions left in the file" disabled={noDoc} onClick={() => show('hiddenContent')} />
         </Group>
         <Group label="Security">
           <Btn icon={<Lock size={L} />} label="Password" disabled={noDoc} title="Passwords and encryption" onClick={() => show('security')} />
@@ -595,6 +596,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
       <>
         <Group label="Send">
           <Btn icon={<Share2 size={L} />} label="Share file" title="Send the PDF with another app (mail, messenger…)" disabled={noDoc} onClick={extra.shareFile} />
+          <Btn icon={<ScanEye size={L} />} label="Hidden content" title="Find text the pages do not show (under boxes, white, tiny, off the page) and older versions left in the file" disabled={noDoc} onClick={() => show('hiddenContent')} />
           <Btn icon={<FileArchive size={L} />} label="Compress" title="Make the file smaller: recompress images, remove unused objects" disabled={!canModify} onClick={() => show('optimize')} />
           <Btn icon={<SaveAll size={L} />} label="Download" disabled={noDoc} onClick={cmd.saveAs} />
           <Btn icon={<Printer size={L} />} label="Print" disabled={!canPrint} onClick={cmd.print} />
