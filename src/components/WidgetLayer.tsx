@@ -13,6 +13,7 @@ import { tf, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
 import { KIND_LABEL } from './FieldProperties';
 import { openLinkAfterAsking, safeLinkUrl } from '../lib/ask';
+import { endPeek, peekLink } from '../lib/linkPeek';
 
 /** The subset of pdf.js annotation data used here. */
 interface AnnotData {
@@ -68,21 +69,27 @@ const css = (c: Uint8ClampedArray | null | undefined) => (c && c.length >= 3 ? `
 
 const toRect = (r: AnnotData['rect']): Rect => ({ x: Math.min(r[0], r[2]), y: Math.min(r[1], r[3]), w: Math.abs(r[2] - r[0]), h: Math.abs(r[3] - r[1]) });
 
-async function followLink(a: AnnotData) {
+/** Where a link inside the document goes (null for a web address or an action that goes nowhere here). */
+async function linkTarget(a: AnnotData): Promise<{ page: number; y?: number; x?: number } | null> {
   const s = useStore.getState();
+  if (a.url ?? a.unsafeUrl) return null;
+  if (a.dest !== undefined) return s.pdf ? resolveDest(s.pdf, a.dest) : null;
+  const named: Record<string, number> = { FirstPage: 0, LastPage: s.pageIds.length - 1, NextPage: s.currentPage + 1, PrevPage: s.currentPage - 1 };
+  const page = a.action ? named[a.action] : undefined;
+  return page !== undefined && page >= 0 && page < s.pageIds.length ? { page } : null;
+}
+
+async function followLink(a: AnnotData) {
+  endPeek();
   // pdf.js leaves `url` empty for addresses it does not consider safe; those are shown
   // and refused in openLinkAfterAsking rather than opened.
   const url = a.url ?? a.unsafeUrl;
   if (url) {
     return openLinkAfterAsking(url);
   }
-  if (a.dest !== undefined && s.pdf) {
-    const r = await resolveDest(s.pdf, a.dest);
-    if (r) s.goToPage(r.page, r.y);
-    return;
-  }
-  const named: Record<string, number> = { FirstPage: 0, LastPage: s.pageIds.length - 1, NextPage: s.currentPage + 1, PrevPage: s.currentPage - 1 };
-  if (a.action && a.action in named) s.goToPage(named[a.action]);
+  const r = await linkTarget(a);
+  // Remembered for Back (Alt+←), like any jump.
+  if (r) useStore.getState().goToPage(r.page, r.y);
 }
 
 interface Props {
@@ -129,7 +136,13 @@ export const WidgetLayer = memo(function WidgetLayer({ index, geom, scale }: Pro
               className="pdf-link"
               style={style}
               href={href ?? '#'}
-              title={target ?? t('Go to destination')}
+              // A link into the document shows a preview of its target instead of a tooltip.
+              title={target}
+              aria-label={target ? undefined : t('Go to destination')}
+              onMouseEnter={target ? undefined : (e) => peekLink(e.currentTarget, () => linkTarget(a))}
+              onFocus={target ? undefined : (e) => peekLink(e.currentTarget, () => linkTarget(a))}
+              onMouseLeave={endPeek}
+              onBlur={endPeek}
               onClick={(e) => {
                 e.preventDefault();
                 followLink(a);

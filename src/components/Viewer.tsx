@@ -13,6 +13,7 @@ import { layoutNow, useReading } from '../store/reading';
 import { activatePane, setOtherView, usePanes, type Pane } from '../store/panes';
 import { computeLayout, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
 import type { TextMarkupKind } from '../lib/types';
+import { registerPlaceProbe } from '../lib/viewHistory';
 
 const MARKUP: TextMarkupKind[] = ['highlight', 'underline', 'strikeout'];
 
@@ -257,11 +258,13 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !scrollRequest || !activeRef.current) return;
-    const { page, y: uy } = scrollRequest;
+    const { page, y: uy, frac } = scrollRequest;
     const L = layoutRef.current;
     let target = L.tops[page] ?? 0;
     const g = useStore.getState().geoms[page];
-    if (uy !== undefined && g) {
+    if (frac !== undefined && L.heights[page] !== undefined) {
+      target += frac * L.heights[page] - el.clientHeight / 3;
+    } else if (uy !== undefined && g) {
       const v = pdfToView(g, { x: g.view[0], y: uy });
       target += v.y * L.scale - el.clientHeight / 3;
     } else {
@@ -269,6 +272,22 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
     }
     el.scrollTo({ top: Math.max(0, target) });
   }, [scrollRequest]);
+
+  // Back / Forward: where this pane shows now, by the same reading line a third down the view as above.
+  useEffect(
+    () =>
+      registerPlaceProbe(() => {
+        const el = ref.current;
+        if (!el || !isActive()) return null;
+        const L = layoutRef.current;
+        const page = view().currentPage;
+        const top = L.tops[page];
+        const h = L.heights[page];
+        if (top === undefined || !h) return { page, frac: 0 };
+        return { page, frac: Math.min(1, Math.max(0, (el.scrollTop + el.clientHeight / 3 - top) / h)) };
+      }),
+    [isActive, view],
+  );
 
   // Ctrl + wheel zooms, proportionally to the wheel (smooth on touchpads), at most once per frame.
   // Without Ctrl in the single page and facing layouts, the wheel turns to the next row at the end of one.

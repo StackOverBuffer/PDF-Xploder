@@ -108,7 +108,7 @@ const DE: Record<string, string> = {
   'Location: {location}': 'Ort: {location}',
 
   // status bar
-  'First page': 'Erste Seite', 'Previous page': 'Vorherige Seite', 'Page number': 'Seitenzahl', 'Next page': 'Nächste Seite', 'Last page': 'Letzte Seite',
+  Back: 'Zurück', Forward: 'Vorwärts', 'Back / forward': 'Zurück / vorwärts', 'First page': 'Erste Seite', 'Previous page': 'Vorherige Seite', 'Page number': 'Seitenzahl', 'Next page': 'Nächste Seite', 'Last page': 'Letzte Seite',
   'rotated {deg}°': 'um {deg}° gedreht', 'view rotated': 'Ansicht gedreht', 'Zoom in': 'Vergrößern', 'Zoom out': 'Verkleinern', 'Fit width': 'Seitenbreite', 'Fit page': 'Ganze Seite',
 
   // properties pane

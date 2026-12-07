@@ -49,10 +49,16 @@ describe('every translated string has a German entry', () => {
     ['src/store/fieldDetect.ts', /(?:\btf\(|notify\(|run\(|: )'([^']+)'/g],
     ['src/store/dropCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
     ['src/components/FileDrop.tsx', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/HiddenContentDialog.tsx', /\b(?:t|tf)\('([^']+)'|^\s+\w+: \['([^']+)', '([^']+)'\]/gm],
+    ['src/store/hiddenContentCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
+    ['src/lib/repair.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/RepairDialog.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/store/repairCommands.ts', /run\('([^']+)'/g],
+    ['src/store/store.ts', /\b(?:tr|tf)\('(This (?:file was|document is) damaged[^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {
-      const keys = [...readFileSync(file, 'utf8').matchAll(re)].map((m) => m[1] ?? m[2]);
+      const keys = [...readFileSync(file, 'utf8').matchAll(re)].flatMap((m) => m.slice(1).filter((k): k is string => !!k));
       expect(keys.length, `scan found nothing in ${file}`).toBeGreaterThan(0);
       for (const key of keys) {
         expect(key, key).toBe(key.trim());
