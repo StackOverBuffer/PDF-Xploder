@@ -6,7 +6,7 @@
  * images and the tests. Turning pages upright is a change of the page rotation,
  * not of the pixels: see orientation.ts.
  */
-import { binarize, downscale, pageBackground, rotateRaster, toGray, transpose, type Gray, type Raster, type RGB } from './raster';
+import { binarize, downscale, median, pageBackground, rotateRaster, toGray, transpose, type Box, type Gray, type Raster, type RGB } from './raster';
 import { detectSkew } from './skew';
 
 export interface CleanupOptions {
@@ -24,13 +24,101 @@ export interface CleanupOptions {
   deskew: boolean;
   /** Turn pages upright (quarter turns of the page rotation), found automatically. */
   rotate: boolean;
+  /** Cut the page to the edges of the paper where the scanner background around it differs from the paper. */
+  cropToPaper: boolean;
 }
 
-export const DEFAULT_CLEANUP: CleanupOptions = { brightness: 0, contrast: 0, binarize: true, speckSize: 0.6, removeBorders: true, deskew: true, rotate: true };
+export const DEFAULT_CLEANUP: CleanupOptions = { brightness: 0, contrast: 0, binarize: true, speckSize: 0.6, removeBorders: true, deskew: true, rotate: true, cropToPaper: true };
 
 /** Whether the options change anything at all. */
 export const cleanupDoesSomething = (o: CleanupOptions) =>
-  o.binarize || o.removeBorders || o.deskew || o.rotate || o.speckSize > 0 || o.brightness !== 0 || o.contrast !== 0;
+  o.binarize || o.removeBorders || o.deskew || o.rotate || o.cropToPaper || o.speckSize > 0 || o.brightness !== 0 || o.contrast !== 0;
+
+/** The pixels within `d` of the image edges. */
+function ring(width: number, height: number, d: number, at: (i: number) => void) {
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) if (x < d || y < d || x >= width - d || y >= height - d) at(y * width + x);
+}
+
+/** Median colour of the outermost pixels: the scanner background where the paper does not reach the edges. */
+export function edgeColour(img: Raster): RGB {
+  const c: number[][] = [[], [], []];
+  const step = Math.max(1, Math.round((img.width + img.height) / 2000));
+  let k = 0;
+  ring(img.width, img.height, 2, (i) => {
+    if (k++ % step) return;
+    for (let j = 0; j < 3; j++) c[j].push(img.data[i * 4 + j]);
+  });
+  return c.map((v) => median(v)) as RGB;
+}
+
+/**
+ * The paper in a scan, as a box in its pixels, when it lies on a background
+ * that differs clearly from the paper (a dark or grey scanner lid, a table
+ * under a photographed page). Null when the whole picture is paper, when the
+ * paper and the background look alike, or when no clear sheet stands out.
+ * `dpi` is the image's resolution.
+ */
+export function paperBox(img: Raster, dpi: number): Box | null {
+  const f = Math.max(1, Math.round(dpi / 50));
+  const g = downscale(toGray(img), f);
+  const { width: w, height: h, data } = g;
+  if (w < 20 || h < 20) return null;
+  // The background all round the edges...
+  const edge: number[] = [];
+  ring(w, h, 2, (i) => edge.push(data[i]));
+  const bg = median(edge);
+  if (edge.filter((v) => Math.abs(v - bg) <= 25).length < edge.length * 0.8) return null;
+  // ...and the paper in the middle must be told apart.
+  const centre: number[] = [];
+  for (let y = Math.floor(h * 0.3); y < h * 0.7; y++) for (let x = Math.floor(w * 0.3); x < w * 0.7; x++) centre.push(data[y * w + x]);
+  const paper = pageBackgroundGray(centre);
+  if (Math.abs(paper - bg) < 35) return null;
+  // Background: what is reached from the edges through pixels nearer the background's grey than the paper's.
+  const isBg = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  let top = 0;
+  const push = (p: number) => {
+    if (!isBg[p] && Math.abs(data[p] - bg) < Math.abs(data[p] - paper)) {
+      isBg[p] = 1;
+      stack[top++] = p;
+    }
+  };
+  ring(w, h, 1, push);
+  while (top) {
+    const p = stack[--top];
+    const x = p % w;
+    if (x > 0) push(p - 1);
+    if (x < w - 1) push(p + 1);
+    if (p >= w) push(p - w);
+    if (p < (h - 1) * w) push(p + w);
+  }
+  const sheet = new Uint8Array(w * h);
+  for (let i = 0; i < sheet.length; i++) sheet[i] = isBg[i] ? 0 : 1;
+  const { size, box } = components({ width: w, height: h, data: sheet });
+  let best = 0;
+  for (let i = 1; i < size.length; i++) if (size[i] > size[best]) best = i;
+  if (!best) return null;
+  const [x0, y0, x1, y1] = box[best];
+  // A sheet, not a scrap: most of the picture, and filling most of its own box.
+  if ((x1 - x0) * (y1 - y0) < w * h * 0.2 || size[best] < (x1 - x0) * (y1 - y0) * 0.7) return null;
+  // Nothing to cut: the paper reaches (nearly) every edge.
+  const margin = Math.max(1, Math.round(Math.min(w, h) * 0.01));
+  if (x0 < margin && y0 < margin && x1 > w - margin && y1 > h - margin) return null;
+  // One small pixel inside, past the soft edge of the sheet.
+  return {
+    x0: Math.min(img.width, (x0 + 1) * f),
+    y0: Math.min(img.height, (y0 + 1) * f),
+    x1: Math.max(0, Math.min(img.width, (x1 - 1) * f)),
+    y1: Math.max(0, Math.min(img.height, (y1 - 1) * f)),
+  };
+}
+
+/** The paper's grey among sampled values: the median of the brighter half (text and pictures are darker). */
+function pageBackgroundGray(v: number[]): number {
+  const m = median(v);
+  return median(v.filter((x) => x >= m));
+}
 
 /** Smallest skew worth straightening, in degrees: below it, resampling costs more sharpness than it gains. */
 export const MIN_DESKEW = 0.2;
@@ -289,6 +377,8 @@ export interface CleanupResult {
   ink?: Gray;
   /** The skew that was straightened, in degrees clockwise (0: none). */
   skew: number;
+  /** The paper's box in the image's pixels (after straightening), when it should be cut to it. */
+  paper?: Box;
 }
 
 /**
@@ -298,8 +388,10 @@ export interface CleanupResult {
  */
 export function cleanScan(src: Raster, o: CleanupOptions, dpi: number): CleanupResult {
   const skew = o.deskew ? scanSkew(src, dpi) : 0;
-  let img: Raster = { width: src.width, height: src.height, data: src.data.slice() };
+  // Turned first, the corners filled like the edges, so the paper and the borders are found as they will stay.
+  let img: Raster = skew ? rotateRaster(src, -skew, edgeColour(src)) : { width: src.width, height: src.height, data: src.data.slice() };
   const paper = pageBackground(img);
+  const sheet = o.cropToPaper ? paperBox(img, dpi) ?? undefined : undefined;
 
   let border: Gray | undefined;
   if (o.removeBorders) {
@@ -309,11 +401,6 @@ export function cleanScan(src: Raster, o: CleanupOptions, dpi: number): CleanupR
     border = dilate(edgeDarkness(g, Math.min(110, paperLum * 0.5)), Math.round(dpi / 50));
     // Paper colour, not white: next to white, the adaptive threshold would take plain paper for ink.
     paint(img, border, paper);
-  }
-  if (skew) {
-    img = rotateRaster(img, -skew, paper);
-    // The border, painted before turning, is turned with the picture.
-    if (border) border = rotateMask(border, -skew);
   }
   adjustLevels(img, o.brightness, o.contrast);
 
@@ -332,32 +419,13 @@ export function cleanScan(src: Raster, o: CleanupOptions, dpi: number): CleanupR
       d[p] = d[p + 1] = d[p + 2] = v;
       d[p + 3] = 255;
     }
-    return { image: img, ink, skew };
+    return { image: img, ink, skew, paper: sheet };
   }
   if (speckPx >= 1) {
     const specks = findSpecks(adaptiveThreshold(toGray(img), window), speckPx);
     paint(img, specks, adjustedPaper(paper, o));
   }
-  return { image: img, skew };
-}
-
-/** A mask turned `deg` clockwise about its centre (nearest pixel), as rotateRaster turns pictures. */
-function rotateMask(m: Gray, deg: number): Gray {
-  const { width: w, height: h, data } = m;
-  const out = new Uint8Array(w * h);
-  const rad = (deg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  for (let Y = 0; Y < h; Y++) {
-    const dy = Y + 0.5 - h / 2;
-    for (let X = 0; X < w; X++) {
-      const dx = X + 0.5 - w / 2;
-      const sx = Math.round(cos * dx + sin * dy + w / 2 - 0.5);
-      const sy = Math.round(-sin * dx + cos * dy + h / 2 - 0.5);
-      if (sx >= 0 && sy >= 0 && sx < w && sy < h) out[Y * w + X] = data[sy * w + sx];
-    }
-  }
-  return { width: w, height: h, data: out };
+  return { image: img, skew, paper: sheet };
 }
 
 /** The paper colour after brightness and contrast. */

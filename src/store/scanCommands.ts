@@ -18,7 +18,7 @@ import { cleanScan, type CleanupOptions } from '../lib/ocr/cleanup';
 export { DEFAULT_CLEANUP, cleanupDoesSomething, type CleanupOptions } from '../lib/ocr/cleanup';
 import { cleanPageImages, findScanImage } from '../lib/ocr/scanImages';
 import { softMasks } from '../lib/optimize';
-import { rotateQuarter, type Raster } from '../lib/ocr/raster';
+import { crop, rotateQuarter, type Raster } from '../lib/ocr/raster';
 import type { OcrEngine } from '../lib/ocr/engine';
 
 const S = () => useStore.getState();
@@ -160,7 +160,7 @@ async function hasText(index: number): Promise<boolean> {
  * do it: a page with a text layer is not straightened (its text would no
  * longer line up), and the turn is found from the picture only (no OCR probe).
  */
-export async function previewCleanup(index: number, o: CleanupOptions, dpi: number, before?: Raster): Promise<{ before: Raster; after: Raster; skew: number; turns: number }> {
+export async function previewCleanup(index: number, o: CleanupOptions, dpi: number, before?: Raster): Promise<{ before: Raster; after: Raster; skew: number; turns: number; cropped: boolean }> {
   const page = await S().pdf!.getPage(index + 1);
   const src = before ?? (await renderPage(page, dpi));
   const text = o.deskew || o.rotate ? await hasText(index) : false;
@@ -170,7 +170,8 @@ export async function previewCleanup(index: number, o: CleanupOptions, dpi: numb
     const tc = await page.getTextContent();
     turns = turnsFromText(tc.items.filter((i): i is TextItemLike & typeof i => 'str' in i), page.rotate) ?? (await detectOrientation(src, dpi)).turns ?? 0;
   }
-  return { before: src, after: turns ? rotateQuarter(r.image, turns) : r.image, skew: r.skew, turns };
+  const cut = r.paper ? crop(r.image, r.paper) : r.image;
+  return { before: src, after: turns ? rotateQuarter(cut, turns) : cut, skew: r.skew, turns, cropped: !!r.paper };
 }
 
 /** Which of the pages have a scanned image that clean-up can work on. */
@@ -218,6 +219,7 @@ export async function cleanScans(pages: number[], o: CleanupOptions): Promise<bo
   const parts = [
     r.cleaned ? tf('Cleaned up {n} page(s).', { n: r.cleaned }) : '',
     r.straightened ? tf('Straightened {n} page(s).', { n: r.straightened }) : '',
+    r.cropped ? tf('Cut {n} page(s) to the paper edges.', { n: r.cropped }) : '',
     r.turned ? tf('Turned {n} page(s) upright.', { n: r.turned }) : '',
     r.skipped ? tf('{n} page(s) without a scanned image were skipped.', { n: r.skipped }) : '',
   ];

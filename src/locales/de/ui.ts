@@ -622,8 +622,8 @@ const DE: Record<string, string> = {
   'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß', Brightness: 'Helligkeit', Contrast: 'Kontrast',
   'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
   'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
-  'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.':
-    'Nur das gescannte Bild jeder Seite wird geändert: Die Seitengröße und erkannter Text (OCR) bleiben erhalten. Seiten mit erkanntem Text werden nicht begradigt, da ihr Text sonst nicht mehr passen würde: Begradigen Sie diese mit „Seiten OCR“.',
+  'Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.':
+    'Nur das gescannte Bild jeder Seite wird geändert, abgesehen vom Zuschneiden auf das Papier: Erkannter Text (OCR) bleibt erhalten. Seiten mit erkanntem Text werden nicht begradigt, da ihr Text sonst nicht mehr passen würde: Begradigen Sie diese mit „Seiten OCR“.',
   'Turn pages upright (automatic)': 'Seiten aufrecht drehen (automatisch)',
   'Find pages that lie sideways or upside down and turn them upright, by their text or the text lines in their picture':
     'Seiten finden, die quer oder auf dem Kopf liegen, und sie anhand ihres Textes oder der Textzeilen im Bild aufrecht drehen',
@@ -633,6 +633,11 @@ const DE: Record<string, string> = {
   'Turned {deg}° clockwise.': 'Um {deg}° im Uhrzeigersinn gedreht.',
   'Straightened by {deg}°.': 'Um {deg}° begradigt.',
   'Straightened {n} page(s).': '{n} Seite(n) begradigt.',
+  'Cut to the paper edges (automatic)': 'Auf die Papierkanten zuschneiden (automatisch)',
+  'Find the edges of the paper where the scanner background around it is darker or a different colour, and cut the page to them':
+    'Die Papierkanten finden, wo der Scannerhintergrund dunkler oder andersfarbig ist, und die Seite darauf zuschneiden',
+  'Cut to the paper edges.': 'Auf die Papierkanten zugeschnitten.',
+  'Cut {n} page(s) to the paper edges.': '{n} Seite(n) auf die Papierkanten zugeschnitten.',
   'The document changed in the meantime; nothing was changed.': 'Das Dokument wurde inzwischen geändert; es wurde nichts geändert.',
   'None of these pages has a scanned image to clean up.': 'Keine dieser Seiten enthält ein gescanntes Bild, das bereinigt werden kann.',
   'Cleaned up {n} page(s).': '{n} Seite(n) bereinigt.',
