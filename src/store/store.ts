@@ -387,10 +387,14 @@ const IMPORTED_SUBTYPES = new Set(['Highlight', 'Underline', 'Squiggly', 'Strike
 /** Whether any page has a comment that the import would turn into an editable one (asked of the pdf.js worker, which already has the file). */
 async function hasImportableAnnotations(pdf: PDFDocumentProxy): Promise<boolean> {
   try {
-    const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-    for (const page of pages) {
-      const list = await page.getAnnotations();
-      if (list.some((a: { subtype?: string }) => a.subtype && IMPORTED_SUBTYPES.has(a.subtype))) return true;
+    // In batches of requests sent together: one round trip to the worker per page took
+    // a third of a second for 2,000 pages.
+    const BATCH = 64;
+    for (let i = 0; i < pdf.numPages; i += BATCH) {
+      const lists = await Promise.all(
+        Array.from({ length: Math.min(BATCH, pdf.numPages - i) }, (_, k) => pdf.getPage(i + k + 1).then((page) => page.getAnnotations())),
+      );
+      if (lists.some((list) => list.some((a: { subtype?: string }) => a.subtype && IMPORTED_SUBTYPES.has(a.subtype)))) return true;
     }
     return false;
   } catch {
@@ -525,6 +529,12 @@ export const useStore = create<Store>()((set, get) => {
 
   async function openDocumentImpl(bytes: Uint8Array, name: string, opts: OpenOptions = {}) {
     let original = bytes;
+    // The encryption check (editing worker) runs while pdf.js opens the file (its own worker).
+    const inspect = (b: Uint8Array) => secW.inspectEncryption(b).then(
+      (info) => ({ info }),
+      (error: unknown) => ({ error }),
+    );
+    let inspected = inspect(bytes);
     let loaded;
     let repaired: RepairReport | null = null;
     try {
@@ -545,6 +555,7 @@ export const useStore = create<Store>()((set, get) => {
         throw e;
       }
       bytes = original = fixed.bytes;
+      inspected = inspect(bytes);
       repaired = fixed.report;
     }
     let encryption: EncryptionInfo = { encrypted: false, permissions: ALL_PERMISSIONS };
@@ -552,7 +563,9 @@ export const useStore = create<Store>()((set, get) => {
     // encrypted, with its restrictions ignored. Try again here; failing that, ask pdf.js.
     let checked = true;
     try {
-      encryption = await secW.inspectEncryption(bytes);
+      const r = await inspected;
+      if ('error' in r) throw r.error;
+      encryption = r.info;
     } catch (e) {
       console.warn('Encryption check failed in the worker', e);
       try {

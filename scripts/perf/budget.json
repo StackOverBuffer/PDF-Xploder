@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 597,
+    "jsGzipKB": 596,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 597
+    "startupJsGzipKB": 596
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -60,9 +60,33 @@
     "src/lib/pdfa/",
     "src/store/pdfaCommands",
     "src/components/PdfADialog",
-    "src/components/LinkPreview"
+    "src/components/LinkPreview",
+    "src/components/PrefsDialog",
+    "src/lib/accessibility",
+    "src/lib/commentSummary",
+    "src/lib/tocPages"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"
-  ]
+  ],
+  "large": {
+    "long": {
+      "firstPageMs": 2000,
+      "jumpMs": 1000,
+      "scrollFrameP95Ms": 70,
+      "scrollSettleMs": 1000,
+      "searchMs": 6000,
+      "saveMs": 3500,
+      "peakMemoryMB": 1700
+    },
+    "scan": {
+      "firstPageMs": 5500,
+      "jumpMs": 1000,
+      "scrollFrameP95Ms": 60,
+      "scrollSettleMs": 1000,
+      "searchMs": 1000,
+      "saveMs": 4500,
+      "peakMemoryMB": 5000
+    }
+  }
 }
