@@ -208,6 +208,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
   const show = useDialog((d) => d.show);
   const reading = extra.useExtras((x) => x.reading);
   const invert = extra.useExtras((x) => x.invert);
+  const showText = extra.useExtras((x) => x.showText);
   const theme = useTheme((x) => x.theme);
   const pageLayout = usePrefs((p) => p.pageLayout);
   const coverPage = usePrefs((p) => p.coverPage);
@@ -570,6 +571,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<ScanText size={L} />} label="OCR Pages" title="Recognise text in scanned pages (runs locally in the browser)" disabled={!canModify} onClick={() => show('ocr')} />
           <Btn icon={<RotateCw size={L} />} label="Auto-rotate" title="Turn pages upright by their text" disabled={!canAssemble} onClick={() => show('scanCleanup', 'rotate')} />
           <Btn icon={<Contrast size={L} />} label="Clean up scans" disabled={!canModify} onClick={() => show('scanCleanup')} />
+          <Btn icon={<Highlighter size={L} />} label="Show text" title="Tint the text that can be selected and searched, such as the text OCR recognised on a scan" active={showText} disabled={noDoc} onClick={extra.toggleShowText} />
         </Group>
         <Group label="Create">
           <Btn icon={<FileText size={L} />} label="From Markdown" title="Create a PDF from a Markdown or text file" onClick={cmd.newFromTextFiles} />

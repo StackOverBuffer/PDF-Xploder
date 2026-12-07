@@ -632,6 +632,10 @@ const DE: Record<string, string> = {
   '{n} page(s) without recognisable text were left as they are.': '{n} Seite(n) ohne erkennbaren Text wurden unverändert gelassen.',
   'The document changed in the meantime; nothing was rotated.': 'Das Dokument wurde inzwischen geändert; es wurde nichts gedreht.',
   'Clean up scans': 'Scans bereinigen', 'Clean-up': 'Bereinigung', 'Cleaning up scans…': 'Scans werden bereinigt…',
+  'Show text': 'Text zeigen',
+  'Tint the text that can be selected and searched, such as the text OCR recognised on a scan':
+    'Den Text farbig hinterlegen, der sich auswählen und durchsuchen lässt, etwa den per OCR erkannten Text eines Scans',
+  'No recognised text here': 'Hier kein erkannter Text',
   'Black and white (adaptive threshold)': 'Schwarzweiß (adaptiver Schwellenwert)',
   'Turn the page into pure black and white with a threshold that adapts to shadows and uneven paper':
     'Die Seite in reines Schwarzweiß umwandeln, mit einem Schwellenwert, der sich an Schatten und ungleichmäßiges Papier anpasst',
