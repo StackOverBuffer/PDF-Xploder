@@ -64,11 +64,15 @@ export interface CleanupReport {
   cleaned: number;
   /** Pages without a scanned image (or with one that cannot be read). */
   skipped: number;
+  /** Pages whose scan was straightened. */
+  straightened: number;
 }
 
 /**
  * Clean the scanned images of the given pages (0-based). Images that pages
  * outside the list also show are left alone, so those pages do not change.
+ * Pages in `keepAngle` are not straightened: their text layer (OCR) was placed
+ * on the picture as it is and would no longer line up.
  */
 export async function cleanPageImages(
   doc: PDFDocument,
@@ -76,6 +80,7 @@ export async function cleanPageImages(
   o: CleanupOptions,
   codec: ImageCodec,
   progress?: (done: number, total: number) => void,
+  keepAngle: ReadonlySet<number> = new Set(),
 ): Promise<CleanupReport> {
   const ctx = doc.context;
   const masks = softMasks(ctx);
@@ -84,7 +89,7 @@ export async function cleanPageImages(
   doc.getPages().forEach((p, i) => {
     if (!wanted.has(i)) for (const u of pageImageUses(doc, p)) usedElsewhere.add(u.ref.toString());
   });
-  const report: CleanupReport = { cleaned: 0, skipped: 0 };
+  const report: CleanupReport = { cleaned: 0, skipped: 0, straightened: 0 };
   const done = new Set<string>();
   for (const [k, index] of pages.entries()) {
     progress?.(k, pages.length);
@@ -99,7 +104,7 @@ export async function cleanPageImages(
       report.skipped++;
       continue;
     }
-    const { image, ink } = cleanScan(pixels, o, img.dpi);
+    const { image, ink, skew } = cleanScan(pixels, { ...o, deskew: o.deskew && !keepAngle.has(index) }, img.dpi);
     const dict = img.stream.dict.clone(ctx);
     for (const name of ['Filter', 'DecodeParms', 'Length', 'Decode', 'BitsPerComponent', 'ColorSpace', 'Width', 'Height']) dict.delete(N(name));
     dict.set(N('Width'), PDFNumber.of(img.width));
@@ -130,6 +135,7 @@ export async function cleanPageImages(
     ctx.assign(img.ref, PDFRawStream.of(dict, contents));
     done.add(key);
     report.cleaned++;
+    if (skew) report.straightened++;
   }
   progress?.(pages.length, pages.length);
   return report;

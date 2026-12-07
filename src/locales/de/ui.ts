@@ -622,8 +622,18 @@ const DE: Record<string, string> = {
   'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß', Brightness: 'Helligkeit', Contrast: 'Kontrast',
   'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
   'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
-  'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.':
-    'Nur das gescannte Bild jeder Seite wird geändert: Die Seitengröße und erkannter Text (OCR) bleiben erhalten.',
+  'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.':
+    'Nur das gescannte Bild jeder Seite wird geändert: Die Seitengröße und erkannter Text (OCR) bleiben erhalten. Seiten mit erkanntem Text werden nicht begradigt, da ihr Text sonst nicht mehr passen würde: Begradigen Sie diese mit „Seiten OCR“.',
+  'Turn pages upright (automatic)': 'Seiten aufrecht drehen (automatisch)',
+  'Find pages that lie sideways or upside down and turn them upright, by their text or the text lines in their picture':
+    'Seiten finden, die quer oder auf dem Kopf liegen, und sie anhand ihres Textes oder der Textzeilen im Bild aufrecht drehen',
+  'Straighten skewed scans (automatic)': 'Schiefe Scans begradigen (automatisch)',
+  'Find text lines that run at a slight angle (up to 15°) and straighten the picture':
+    'Leicht schräg verlaufende Textzeilen (bis 15°) finden und das Bild gerade ausrichten',
+  'Turned {deg}° clockwise.': 'Um {deg}° im Uhrzeigersinn gedreht.',
+  'Straightened by {deg}°.': 'Um {deg}° begradigt.',
+  'Straightened {n} page(s).': '{n} Seite(n) begradigt.',
+  'The document changed in the meantime; nothing was changed.': 'Das Dokument wurde inzwischen geändert; es wurde nichts geändert.',
   'None of these pages has a scanned image to clean up.': 'Keine dieser Seiten enthält ein gescanntes Bild, das bereinigt werden kann.',
   'Cleaned up {n} page(s).': '{n} Seite(n) bereinigt.',
   '{n} page(s) without a scanned image were skipped.': '{n} Seite(n) ohne gescanntes Bild wurden übersprungen.',

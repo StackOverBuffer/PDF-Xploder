@@ -1,10 +1,13 @@
 /**
- * Scan clean-up on plain pixel buffers: brightness and contrast, adaptive
- * (Sauvola) thresholding to black and white, speck removal (small isolated
- * connected components) and removal of dark scanner borders. Runs without a
- * DOM, so the same code cleans the preview, the page images and the tests.
+ * Scan clean-up on plain pixel buffers: straightening a skewed scan, brightness
+ * and contrast, adaptive (Sauvola) thresholding to black and white, speck
+ * removal (small isolated connected components) and removal of dark scanner
+ * borders. Runs without a DOM, so the same code cleans the preview, the page
+ * images and the tests. Turning pages upright is a change of the page rotation,
+ * not of the pixels: see orientation.ts.
  */
-import { pageBackground, toGray, type Gray, type Raster, type RGB } from './raster';
+import { binarize, downscale, pageBackground, rotateRaster, toGray, transpose, type Gray, type Raster, type RGB } from './raster';
+import { detectSkew } from './skew';
 
 export interface CleanupOptions {
   /** −100 … 100 (0 leaves the image alone). */
@@ -17,12 +20,49 @@ export interface CleanupOptions {
   speckSize: number;
   /** Paint dark areas that run in from the image edges (scanner lid, page shadow) in the paper colour. */
   removeBorders: boolean;
+  /** Straighten text lines that run at a slight angle (up to 15°), found automatically. */
+  deskew: boolean;
+  /** Turn pages upright (quarter turns of the page rotation), found automatically. */
+  rotate: boolean;
 }
 
-export const DEFAULT_CLEANUP: CleanupOptions = { brightness: 0, contrast: 0, binarize: true, speckSize: 0.6, removeBorders: true };
+export const DEFAULT_CLEANUP: CleanupOptions = { brightness: 0, contrast: 0, binarize: true, speckSize: 0.6, removeBorders: true, deskew: true, rotate: true };
 
 /** Whether the options change anything at all. */
-export const cleanupDoesSomething = (o: CleanupOptions) => o.binarize || o.removeBorders || o.speckSize > 0 || o.brightness !== 0 || o.contrast !== 0;
+export const cleanupDoesSomething = (o: CleanupOptions) =>
+  o.binarize || o.removeBorders || o.deskew || o.rotate || o.speckSize > 0 || o.brightness !== 0 || o.contrast !== 0;
+
+/** Smallest skew worth straightening, in degrees: below it, resampling costs more sharpness than it gains. */
+export const MIN_DESKEW = 0.2;
+
+/** The ink mask without blobs that touch the image edges (scanner borders, shadows, cut-off pictures). */
+export function withoutEdgeBlobs(bin: Gray): Gray {
+  const { width: w, height: h } = bin;
+  const { labels, box } = components(bin);
+  const out = bin.data.slice();
+  for (let i = 0; i < out.length; i++) {
+    const l = labels[i];
+    if (!l) continue;
+    const [x0, y0, x1, y1] = box[l];
+    if (x0 === 0 || y0 === 0 || x1 === w || y1 === h) out[i] = 0;
+  }
+  return { width: w, height: h, data: out };
+}
+
+/**
+ * How far a scan's text lines run off straight, in degrees clockwise (rotate by
+ * −angle to straighten), or 0 when there is no clear skew: too little text, a
+ * photo, or lines that are already straight. Lines may run across the image or
+ * down it (an image stored turned a quarter). `dpi` is the image's resolution.
+ */
+export function scanSkew(img: Raster, dpi: number): number {
+  const bin = withoutEdgeBlobs(binarize(downscale(toGray(img), Math.max(1, Math.round(dpi / 100)))));
+  const h = detectSkew(bin);
+  const v = detectSkew(transpose(bin));
+  // Mirroring across the diagonal turns a clockwise skew into a counter-clockwise one.
+  const [angle, confidence] = v.confidence > h.confidence * 1.3 ? [-v.angle, v.confidence] : [h.angle, h.confidence];
+  return confidence > 0.05 && Math.abs(angle) >= MIN_DESKEW ? angle : 0;
+}
 
 /** Lookup table for brightness (shift) and contrast (stretch about mid-grey). */
 export function levelsTable(brightness: number, contrast: number): Uint8ClampedArray {
@@ -247,14 +287,18 @@ export interface CleanupResult {
   image: Raster;
   /** Set when binarised: the ink mask (1 = black), ready to store as a 1-bit image. */
   ink?: Gray;
+  /** The skew that was straightened, in degrees clockwise (0: none). */
+  skew: number;
 }
 
 /**
  * Clean a scanned image. `dpi` is its resolution, which sets the threshold
- * window and the speck size in pixels.
+ * window and the speck size in pixels. Straightening keeps the image's size:
+ * the corners it turns in are filled with the paper colour.
  */
 export function cleanScan(src: Raster, o: CleanupOptions, dpi: number): CleanupResult {
-  const img: Raster = { width: src.width, height: src.height, data: src.data.slice() };
+  const skew = o.deskew ? scanSkew(src, dpi) : 0;
+  let img: Raster = { width: src.width, height: src.height, data: src.data.slice() };
   const paper = pageBackground(img);
 
   let border: Gray | undefined;
@@ -265,6 +309,11 @@ export function cleanScan(src: Raster, o: CleanupOptions, dpi: number): CleanupR
     border = dilate(edgeDarkness(g, Math.min(110, paperLum * 0.5)), Math.round(dpi / 50));
     // Paper colour, not white: next to white, the adaptive threshold would take plain paper for ink.
     paint(img, border, paper);
+  }
+  if (skew) {
+    img = rotateRaster(img, -skew, paper);
+    // The border, painted before turning, is turned with the picture.
+    if (border) border = rotateMask(border, -skew);
   }
   adjustLevels(img, o.brightness, o.contrast);
 
@@ -283,13 +332,32 @@ export function cleanScan(src: Raster, o: CleanupOptions, dpi: number): CleanupR
       d[p] = d[p + 1] = d[p + 2] = v;
       d[p + 3] = 255;
     }
-    return { image: img, ink };
+    return { image: img, ink, skew };
   }
   if (speckPx >= 1) {
     const specks = findSpecks(adaptiveThreshold(toGray(img), window), speckPx);
     paint(img, specks, adjustedPaper(paper, o));
   }
-  return { image: img };
+  return { image: img, skew };
+}
+
+/** A mask turned `deg` clockwise about its centre (nearest pixel), as rotateRaster turns pictures. */
+function rotateMask(m: Gray, deg: number): Gray {
+  const { width: w, height: h, data } = m;
+  const out = new Uint8Array(w * h);
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  for (let Y = 0; Y < h; Y++) {
+    const dy = Y + 0.5 - h / 2;
+    for (let X = 0; X < w; X++) {
+      const dx = X + 0.5 - w / 2;
+      const sx = Math.round(cos * dx + sin * dy + w / 2 - 0.5);
+      const sy = Math.round(-sin * dx + cos * dy + h / 2 - 0.5);
+      if (sx >= 0 && sy >= 0 && sx < w && sy < h) out[Y * w + X] = data[sy * w + sx];
+    }
+  }
+  return { width: w, height: h, data: out };
 }
 
 /** The paper colour after brightness and contrast. */

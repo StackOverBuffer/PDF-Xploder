@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import { draw, encodePng, hasCanvas } from './ocrHelpers';
-import { createRaster, fillBox, rotateQuarter, toGray, type Raster } from '../src/lib/ocr/raster';
-import { adaptiveThreshold, adjustLevels, cleanScan, DEFAULT_CLEANUP, dilate, components, edgeDarkness, findSpecks, levelsTable, packBits } from '../src/lib/ocr/cleanup';
+import { createRaster, fillBox, rotateQuarter, rotateRaster, toGray, type Raster } from '../src/lib/ocr/raster';
+import { adaptiveThreshold, adjustLevels, cleanScan, cleanupDoesSomething, DEFAULT_CLEANUP, dilate, components, edgeDarkness, findSpecks, levelsTable, packBits, scanSkew } from '../src/lib/ocr/cleanup';
 import { detectOrientation, turnsFromText } from '../src/lib/ocr/orientation';
 import { cleanPageImages, findScanImage } from '../src/lib/ocr/scanImages';
 import type { ImageCodec } from '../src/lib/optimize';
@@ -95,7 +95,7 @@ describe('scan clean-up', () => {
     fillBox(r, { x0: 0, y0: 0, x1: 200, y1: 6 }, [15, 15, 15]); // top border
     fillBox(r, { x0: 40, y0: 60, x1: 160, y1: 66 }, [40, 40, 40]); // a text line
     fillBox(r, { x0: 100, y0: 120, x1: 102, y1: 122 }, [30, 30, 30]); // a speck
-    const { image, ink } = cleanScan(r, { brightness: 0, contrast: 0, binarize: true, speckSize: 0.8, removeBorders: true }, 100);
+    const { image, ink } = cleanScan(r, { ...DEFAULT_CLEANUP, deskew: false, speckSize: 0.8 }, 100);
     expect(ink).toBeDefined();
     expect(px(image, 100, 63)).toBe(0);
     expect(px(image, 100, 2)).toBe(255);
@@ -105,7 +105,7 @@ describe('scan clean-up', () => {
     expect(black).toBeGreaterThanOrEqual(120 * 6 * 0.9);
     expect(black).toBeLessThan(120 * 6 * 1.3);
     // Without binarising, the border becomes paper colour and the text stays dark.
-    const soft = cleanScan(r, { brightness: 10, contrast: 20, binarize: false, speckSize: 0, removeBorders: true }, 100);
+    const soft = cleanScan(r, { ...DEFAULT_CLEANUP, deskew: false, brightness: 10, contrast: 20, binarize: false, speckSize: 0 }, 100);
     expect(soft.ink).toBeUndefined();
     expect(px(soft.image, 100, 2)).toBeGreaterThan(200);
     expect(px(soft.image, 100, 63)).toBeLessThan(60);
@@ -117,6 +117,66 @@ describe('scan clean-up', () => {
     ink.data[9] = 1;
     ink.data[10 + 4] = 1;
     expect([...packBits(ink)]).toEqual([0x7f, 0xbf, 0xf7, 0xff]);
+  });
+});
+
+/** A 150 dpi page of "words": dark blocks in lines, on slightly grey paper, without a canvas. */
+function blockPage(): Raster {
+  const r = createRaster(1000, 1300, [240, 238, 232]);
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (let y = 150; y < 1150; y += 34) {
+    let x = 120;
+    while (x < 860) {
+      const w = 20 + Math.round(rnd() * 70);
+      fillBox(r, { x0: x, y0: y, x1: Math.min(880, x + w), y1: y + 14 }, [30, 30, 30]);
+      x += w + 12;
+    }
+  }
+  return r;
+}
+
+describe('straightening skewed scans', () => {
+  it('finds no skew on straight, blank and nearly straight pages', () => {
+    expect(scanSkew(blockPage(), 150)).toBe(0);
+    expect(scanSkew(createRaster(800, 1000), 150)).toBe(0);
+    expect(scanSkew(rotateRaster(blockPage(), 0.1, [240, 238, 232]), 150)).toBe(0);
+  });
+
+  it('measures the skew both ways and with text lines running down the image', () => {
+    for (const deg of [2.5, -4, 9]) {
+      const skewed = rotateRaster(blockPage(), deg, [240, 238, 232]);
+      expect(scanSkew(skewed, 150), `skew ${deg}`).toBeCloseTo(deg, 0);
+      // The same scan stored turned a quarter: turning it back by the answer straightens it.
+      for (const q of [1, 3]) {
+        const turned = rotateQuarter(skewed, q);
+        const a = scanSkew(turned, 150);
+        expect(Math.abs(a), `skew ${deg}, quarter ${q}`).toBeCloseTo(Math.abs(deg), 0);
+        expect(scanSkew(rotateRaster(turned, -a, [240, 238, 232]), 150)).toBe(0);
+      }
+    }
+  });
+
+  it('straightens the picture in clean-up, keeping its size, and only when asked', () => {
+    const skewed = rotateRaster(blockPage(), 3, [240, 238, 232]);
+    const done = cleanScan(skewed, DEFAULT_CLEANUP, 150);
+    expect(done.skew).toBeCloseTo(3, 0);
+    expect(done.image.width).toBe(1000);
+    expect(done.image.height).toBe(1300);
+    expect(scanSkew(done.image, 150)).toBe(0);
+    // The corners turned in are paper (white once binarised), not black.
+    expect(px(done.image, 2, 2)).toBe(255);
+    expect(px(done.image, 997, 1297)).toBe(255);
+    const kept = cleanScan(skewed, { ...DEFAULT_CLEANUP, deskew: false }, 150);
+    expect(kept.skew).toBe(0);
+    expect(scanSkew(kept.image, 150)).toBeCloseTo(3, 0);
+  });
+
+  it('counts straightening and turning as something to do', () => {
+    const none = { ...DEFAULT_CLEANUP, binarize: false, removeBorders: false, speckSize: 0, deskew: false, rotate: false };
+    expect(cleanupDoesSomething(none)).toBe(false);
+    expect(cleanupDoesSomething({ ...none, deskew: true })).toBe(true);
+    expect(cleanupDoesSomething({ ...none, rotate: true })).toBe(true);
   });
 });
 
@@ -244,9 +304,9 @@ describe('cleaning the scanned images of pages', () => {
     const s = findScanImage(doc, 0)!;
     const contentBefore = doc.getPage(0).node.Contents()!.toString();
     // The image is also shown on page 3 (not in the list): it must stay.
-    expect(await cleanPageImages(doc, [0, 1], { ...DEFAULT_CLEANUP, speckSize: 2 }, codec)).toEqual({ cleaned: 0, skipped: 2 });
+    expect(await cleanPageImages(doc, [0, 1], { ...DEFAULT_CLEANUP, speckSize: 2 }, codec)).toEqual({ cleaned: 0, skipped: 2, straightened: 0 });
     const report = await cleanPageImages(doc, [0, 1, 2], { ...DEFAULT_CLEANUP, speckSize: 2 }, codec);
-    expect(report).toEqual({ cleaned: 2, skipped: 1 });
+    expect(report).toEqual({ cleaned: 2, skipped: 1, straightened: 0 });
     const img = doc.context.lookup(s.ref) as PDFRawStream;
     expect(img.dict.lookup(PDFName.of('BitsPerComponent'))?.toString()).toBe('1');
     expect(img.dict.lookup(PDFName.of('ColorSpace'))?.toString()).toBe('/DeviceGray');
@@ -262,6 +322,20 @@ describe('cleaning the scanned images of pages', () => {
     expect(doc.getPage(0).node.Contents()!.toString()).toBe(contentBefore);
     const saved = await PDFDocument.load(await doc.save());
     expect(saved.getPageCount()).toBe(3);
+  });
+
+  it('straightens skewed scans, except on pages whose text layer must keep lining up', async () => {
+    // A skewed scan on one page of its own, as read from a file.
+    const skewedPage = async () => {
+      const d = await PDFDocument.create();
+      d.addPage([480, 624]).drawImage(await d.embedPng(encodePng(rotateRaster(blockPage(), 3, [240, 238, 232]))), { x: 0, y: 0, width: 480, height: 624 });
+      return PDFDocument.load(await d.save());
+    };
+    // Each page shows its own copy, so both are judged on their own.
+    const two = await PDFDocument.create();
+    for (const src of [await skewedPage(), await skewedPage()]) two.addPage((await two.copyPages(src, [0]))[0]);
+    const report = await cleanPageImages(two, [0, 1], DEFAULT_CLEANUP, codec, undefined, new Set([1]));
+    expect(report).toEqual({ cleaned: 2, skipped: 0, straightened: 1 });
   });
 
   it('keeps colour images as JPEG when not binarising', async () => {
