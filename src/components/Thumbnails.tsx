@@ -6,6 +6,9 @@ import { RotateCcw, RotateCw, Trash2, FilePlus2, Copy, FileOutput } from 'lucide
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import * as cmd from '../store/commands';
+import { routeDrop } from '../store/drop';
+import { dragSummary } from '../lib/dropFiles';
+import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { PAGE_DRAG_TYPE, draggingFromOtherTab, dropPages, endPageDrag, startPageDrag } from '../store/pageTransfer';
 import { viewSize } from '../lib/geometry';
 import { tf, useT } from '../lib/i18n';
@@ -164,6 +167,7 @@ export function Thumbnails() {
   const canAssemble = useCan('assemble');
   const canCopy = useCan('copy');
   const [dropAt, setDropAt] = useState<number | null>(null);
+  const [fileHint, setFileHint] = useState<{ hint: DropHint; x: number; y: number } | null>(null);
   const anchor = useRef(0);
 
   const onClick = useCallback((e: React.MouseEvent, i: number) => {
@@ -193,18 +197,34 @@ export function Thumbnails() {
     startPageDrag(pages);
   }, []);
 
-  const onDragOver = useCallback((e: React.DragEvent, i: number) => {
-    if (!e.dataTransfer.types.includes(PAGE_DRAG_TYPE)) return;
+  /** Files dragged over the list: they go in before page `at`. */
+  const fileDragOver = useCallback((e: React.DragEvent, at: number) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = draggingFromOtherTab() ? 'copy' : 'move';
+    const hint = fileDropHint(dragSummary(e.dataTransfer), { kind: 'pages', at });
+    e.dataTransfer.dropEffect = hint.ok ? 'copy' : 'none';
+    setDropAt((prev) => (prev === at ? prev : at));
+    setFileHint({ hint, x: e.clientX, y: e.clientY });
+  }, []);
+
+  const onDragOver = useCallback((e: React.DragEvent, i: number) => {
+    const files = isFileDrag(e);
+    if (!files && !e.dataTransfer.types.includes(PAGE_DRAG_TYPE)) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const at = e.clientY < r.top + r.height / 2 ? i : i + 1;
+    if (files) return fileDragOver(e, at);
+    e.preventDefault();
+    e.dataTransfer.dropEffect = draggingFromOtherTab() ? 'copy' : 'move';
     setDropAt((prev) => (prev === at ? prev : at));
-  }, []);
+  }, [fileDragOver]);
 
   const onDrop = (e: React.DragEvent) => {
     const to = dropAt;
     setDropAt(null);
+    setFileHint(null);
+    if (isFileDrag(e)) {
+      e.preventDefault();
+      return routeDrop(e.dataTransfer, { kind: 'pages', at: to ?? count });
+    }
     if (!e.dataTransfer.types.includes(PAGE_DRAG_TYPE)) return;
     e.preventDefault();
     // Pages from another tab: copy them in (below the last page when dropped on empty space).
@@ -230,12 +250,18 @@ export function Thumbnails() {
         key={docSession}
         ref={setList}
         onDragOver={(e) => {
+          // Files over the empty space below the last page: appended.
+          if (isFileDrag(e) && e.target === e.currentTarget) return fileDragOver(e, count);
           if (e.dataTransfer.types.includes(PAGE_DRAG_TYPE) && draggingFromOtherTab()) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
           }
         }}
-        onDragLeave={() => setDropAt(null)}
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          setDropAt(null);
+          setFileHint(null);
+        }}
         onDrop={onDrop}
       >
         {Array.from({ length: count }, (_, i) => (
@@ -252,6 +278,7 @@ export function Thumbnails() {
           />
         ))}
       </div>
+      {fileHint && <DropLabel hint={fileHint.hint} x={fileHint.x} y={fileHint.y} />}
     </div>
   );
 }

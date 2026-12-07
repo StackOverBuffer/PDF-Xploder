@@ -48,6 +48,8 @@ void sessionRestored.then(startAutosave);
 setupPwa({
   // Files the system hands over open after the restored tabs, so they end up active.
   openFiles: (files, handles) => void sessionRestored.then(() => openFiles(files, handles)),
+  // Shared from another app (phones): images become a new document, PDFs open.
+  sharedFiles: (files) => void sessionRestored.then(() => import('./store/dropCommands').then((m) => m.newDocumentFromFiles(files))),
   onReady: () => useStore.getState().notify('PDF-Xploder is ready to work offline.'),
 });
 

@@ -47,6 +47,8 @@ describe('every translated string has a German entry', () => {
     ['src/components/PageScope.tsx', /\b(?:t|tf)\('([^']+)'/g],
     ['src/store/pdfaCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/store/fieldDetect.ts', /(?:\btf\(|notify\(|run\(|: )'([^']+)'/g],
+    ['src/store/dropCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
+    ['src/components/FileDrop.tsx', /\b(?:tr|tf)\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

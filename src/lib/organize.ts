@@ -237,6 +237,18 @@ export interface ImagePageOptions {
 /** Insert one page per image before position `at`, the image fitted and centred. */
 export async function insertImagePages(bytes: Uint8Array, images: PageImage[], at: number, o: ImagePageOptions): Promise<Uint8Array> {
   const doc = await load(bytes);
+  await addImagePages(doc, images, at, o);
+  return save(doc);
+}
+
+/** A new document with one page per image (as insertImagePages). */
+export async function imagesToDocument(images: PageImage[], o: ImagePageOptions): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  await addImagePages(doc, images, 0, o);
+  return save(doc);
+}
+
+async function addImagePages(doc: PDFDocument, images: PageImage[], at: number, o: ImagePageOptions) {
   for (const [k, im] of images.entries()) {
     const img = im.png ? await doc.embedPng(im.data) : await doc.embedJpg(im.data);
     let [w, h] = o.size ?? [img.width * 0.75 + 2 * o.margin, img.height * 0.75 + 2 * o.margin];
@@ -245,7 +257,6 @@ export async function insertImagePages(bytes: Uint8Array, images: PageImage[], a
     const page = doc.insertPage(at + k, [w, h]);
     page.drawImage(img, { x: (w - img.width * k2) / 2, y: (h - img.height * k2) / 2, width: img.width * k2, height: img.height * k2 });
   }
-  return save(doc);
 }
 
 // ---------------------------------------------------------------- reading content

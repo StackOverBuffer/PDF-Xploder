@@ -1,10 +1,13 @@
 import { AskHost } from './components/AskHost';
 import { can } from './store/permissions';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FileText, FolderOpen, FilePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
+import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
 import { anyUnsavedUnprotected, useStore, type SidebarTab } from './store/store';
 import { useSession } from './store/session';
 import * as cmd from './store/commands';
+import { newFromImages, routeDrop } from './store/drop';
+import { dragSummary } from './lib/dropFiles';
+import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './components/FileDrop';
 import { Ribbon } from './components/Ribbon';
 import { TabBar } from './components/TabBar';
 import { FOCUS_COMMAND_SEARCH } from './components/CommandSearch';
@@ -189,23 +192,28 @@ function ViewerPanes() {
 function Welcome() {
   const t = useT();
   const recent = useSession((x) => x.recent);
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState<{ hint: DropHint; x: number; y: number } | null>(null);
   return (
     <div
       className={`welcome ${over ? 'drag-over' : ''}`}
-      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); cmd.openDropped(e.dataTransfer); }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (isFileDrag(e)) setOver({ hint: fileDropHint(dragSummary(e.dataTransfer), { kind: 'new' }), x: e.clientX, y: e.clientY });
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}
+      onDrop={(e) => { e.preventDefault(); setOver(null); routeDrop(e.dataTransfer, { kind: 'new' }); }}
     >
+      {over && <DropLabel hint={over.hint} x={over.x} y={over.y} />}
       <div className="welcome-card">
         <h1>PDF-Xploder</h1>
         <p className="muted">{t('View, annotate, organise, fill and sign PDFs — entirely in your browser. Files never leave your device.')}</p>
         <div className="welcome-actions">
           <button className="primary big" title="Ctrl+O" onClick={cmd.openFromDialog}><FolderOpen size={18} /> {t('Open PDF…')}</button>
           <button className="big" title="Ctrl+N" onClick={cmd.newDocument}><FilePlus size={18} /> {t('New blank')}</button>
+          <button className="big" onClick={newFromImages}><ImagePlus size={18} /> {t('From images')}</button>
           <button className="big" onClick={openSample}><Sparkles size={18} /> {t('Try a sample')}</button>
         </div>
-        <p className="muted small">{t('…or drop PDF files here. Dropping several combines them into one document.')}</p>
+        <p className="muted small">{t('…or drop PDF files or images here. Each PDF opens in its own tab; images become a new document.')}</p>
         <p className="welcome-legal small muted">
           {t('Free software under the GNU AGPL 3.0.')} <a href={SOURCE_URL} target="_blank" rel="noopener">{t('Source code')}</a> · <a href={LICENSE_URL} target="_blank" rel="noopener">{t('Licence')}</a>
         </p>

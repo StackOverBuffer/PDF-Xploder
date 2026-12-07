@@ -53,6 +53,19 @@
       "launch_type": "single-client"
     }
   ],
+  "share_target": {
+    "action": "./?share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": ["image/*", "application/pdf", ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"]
+        }
+      ]
+    }
+  },
   "launch_handler": {
     "client_mode": "focus-existing"
   },

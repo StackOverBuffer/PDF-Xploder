@@ -4,8 +4,25 @@ const DE: Record<string, string> = {
   'View, annotate, organise, fill and sign PDFs — entirely in your browser. Files never leave your device.':
     'PDFs anzeigen, kommentieren, organisieren, ausfüllen und unterschreiben – vollständig im Browser. Ihre Dateien verlassen nie Ihr Gerät.',
   'Open PDF…': 'PDF öffnen…', 'New blank': 'Neues leeres Dokument', 'Try a sample': 'Beispiel ausprobieren',
-  '…or drop PDF files here. Dropping several combines them into one document.':
-    '…oder PDF-Dateien hier ablegen. Mehrere Dateien werden zu einem Dokument zusammengeführt.',
+  '…or drop PDF files or images here. Each PDF opens in its own tab; images become a new document.':
+    '…oder PDF-Dateien oder Bilder hier ablegen. Jedes PDF öffnet sich in einer eigenen Registerkarte, Bilder werden zu einem neuen Dokument.',
+  'From images': 'Aus Bildern', 'From Images…': 'Aus Bildern…',
+
+  // dropping files and images
+  'New document from {n} file(s)': 'Neues Dokument aus {n} Datei(en)', 'Open {n} file(s)': '{n} Datei(en) öffnen',
+  'Drop files to open them': 'Dateien zum Öffnen ablegen', 'Open in a new tab': 'In neuer Registerkarte öffnen',
+  'This document does not allow inserting pages.': 'Dieses Dokument erlaubt kein Einfügen von Seiten.',
+  'Only images and PDF files can be inserted as pages.': 'Nur Bilder und PDF-Dateien können als Seiten eingefügt werden.',
+  'Insert as pages before page 1': 'Als Seiten vor Seite 1 einfügen', 'Insert as pages after page {n}': 'Als Seiten nach Seite {n} einfügen',
+  'This document does not allow changes.': 'Dieses Dokument erlaubt keine Änderungen.',
+  'This document does not allow comments.': 'Dieses Dokument erlaubt keine Kommentare.',
+  'Place {n} image(s) on page {page}': '{n} Bild(er) auf Seite {page} platzieren', 'Place on page {page}': 'Auf Seite {page} platzieren',
+  'This browser cannot read HEIC photos. Save them as JPEG first: {names}':
+    'Dieser Browser kann keine HEIC-Fotos lesen. Speichern Sie sie zuerst als JPEG: {names}',
+  'These images could not be read: {names}': 'Diese Bilder konnten nicht gelesen werden: {names}',
+  'Skipped (not an image or PDF): {names}': 'Übersprungen (kein Bild und kein PDF): {names}',
+  'Inserted {n} page(s).': '{n} Seite(n) eingefügt.', 'Placing images…': 'Bilder werden platziert…',
+  'Placed {n} images on page {page}.': '{n} Bilder auf Seite {page} platziert.',
   'Creating sample…': 'Beispiel wird erstellt…',
 
   // common

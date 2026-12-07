@@ -66,8 +66,28 @@ async function navigate(req) {
   }
 }
 
+// Files shared to the installed app (Android's share sheet, see share_target in the manifest):
+// kept in a cache of their own until the page picks them up (lib/pwa.ts), then the app opens.
+const SHARE_CACHE = `${PREFIX}shared`;
+
+async function receiveShare(req) {
+  const data = await req.formData();
+  const cache = await caches.open(SHARE_CACHE);
+  for (const key of await cache.keys()) await cache.delete(key);
+  const files = data.getAll('files').filter((f) => typeof f !== 'string');
+  for (const [i, f] of files.entries()) {
+    const headers = { 'content-type': f.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name) };
+    await cache.put(new URL(`shared/${i}`, self.registration.scope).href, new Response(f, { headers }));
+  }
+  return Response.redirect(new URL(`./?shared=${files.length}`, self.registration.scope).href, 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).searchParams.has('share-target') && req.url.startsWith(self.registration.scope) && !(DEV_SCOPE && req.url.startsWith(DEV_SCOPE))) {
+    e.respondWith(receiveShare(req));
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = req.url;
   if (DEV_SCOPE && url.startsWith(DEV_SCOPE)) return;

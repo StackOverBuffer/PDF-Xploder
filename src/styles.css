@@ -359,7 +359,12 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .split-stacked > .viewer + .viewer { border-top: 4px solid var(--border); }
 /* The pane commands act on. */
 .viewer.active { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; }
-.viewer.drag-over { outline: 3px dashed var(--accent); outline-offset: -6px; }
+/* Files dragged over the viewer: the page that gets the images, or a line where pages go in, and a label at the pointer. */
+.drop-page-outline, .drop-gap-line { position: absolute; left: 50%; pointer-events: none; z-index: 5; }
+.drop-page-outline { outline: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.drop-gap-line { height: 4px; background: var(--accent); border-radius: 2px; }
+.drop-label { position: fixed; z-index: 1000; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.25); white-space: nowrap; }
+.drop-label.refused { background: #b3261e; }
 .pages { position: relative; margin: 0 auto; }
 .page-slot { position: absolute; left: 50%; }
 .page { position: relative; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.3); overflow: hidden; }
