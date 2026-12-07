@@ -13,7 +13,7 @@ import { tf, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
 import { KIND_LABEL } from './FieldProperties';
 import { openLinkAfterAsking, safeLinkUrl } from '../lib/ask';
-import { endPeek, peekLink } from './LinkPreview';
+import { endPeek, peekLink } from '../lib/linkPeek';
 
 /** The subset of pdf.js annotation data used here. */
 interface AnnotData {

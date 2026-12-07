@@ -26,13 +26,15 @@ import { AttachmentsPanel } from './components/AttachmentsPanel';
 import { FormsPanel } from './components/FormsPanel';
 import { SearchPanel } from './components/SearchPanel';
 /** Loaded with the pane: the spell checker is not needed to open documents. */
+// The link preview window loads the first time the pointer rests on a link into the document.
+const LinkPreview = lazy(() => import('./components/LinkPreview').then((m) => ({ default: m.LinkPreview })));
 const SpellPanel = lazy(() => import('./components/SpellPanel').then((m) => ({ default: m.SpellPanel })));
 /** Full screen and autoscroll controls: loaded when first used. */
 const ReadingControls = lazy(() => import('./components/ReadingControls').then((m) => ({ default: m.ReadingControls })));
 import { DocBanner, SignaturesPanel, XfaBanner } from './components/SignaturesPanel';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { StatusBar } from './components/StatusBar';
-import { LinkPreview } from './components/LinkPreview';
+import { usePeek } from './lib/linkPeek';
 import { Dialogs, useDialog } from './components/Dialogs';
 import { countFields } from './lib/pdfjs';
 import type { FieldInfo } from './lib/pdfOps';
@@ -369,6 +371,7 @@ const SITE_DESCRIPTION = 'Edit, annotate, organise, fill, sign, OCR and protect 
 export function App() {
   const t = useT();
   const hasDoc = useStore((s) => !!s.pdf);
+  const hasPeek = usePeek((p) => !!p.peek);
   // A document being opened or restored: no start screen in between.
   const opening = useStore((s) => s.opening || (!s.pdf && !!s.bytes));
   const sidebar = useStore((s) => s.sidebar);
@@ -436,7 +439,7 @@ export function App() {
       {hasDoc && <StatusBar />}
       {hasDoc && reading && <Suspense fallback={null}><ReadingControls /></Suspense>}
       <Dialogs />
-      <LinkPreview />
+      {hasPeek && <Suspense fallback={null}><LinkPreview /></Suspense>}
       <BusyShield />
       <Toasts />
       <AskHost />

@@ -3,53 +3,16 @@
  * a citation, a table of contents entry) shows that place in a small window next to it.
  */
 import { useEffect, useRef, useState } from 'react';
-import { create } from 'zustand';
 import { useStore } from '../store/store';
 import { drawPage } from '../lib/render/draw';
 import { PRIORITY } from '../lib/renderQueue';
 import { pdfToView, viewSize } from '../lib/geometry';
 import { tf } from '../lib/i18n';
-
-export interface LinkTarget {
-  page: number;
-  /** User-space y (and x) of the target, when the destination gives them. */
-  y?: number;
-  x?: number;
-}
-
-interface Peek extends LinkTarget {
-  /** The link's box on screen. */
-  at: { left: number; top: number; bottom: number; width: number };
-}
-
-export const usePeek = create<{ peek: Peek | null }>(() => ({ peek: null }));
+import { endPeek, usePeek, type Peek } from '../lib/linkPeek';
 
 /** Width and height of the window (CSS pixels) and how long the pointer rests first. */
 export const PEEK_W = 520;
 export const PEEK_H = 240;
-const DELAY = 350;
-
-let timer = 0;
-let token = 0;
-
-/** The pointer (or focus) came to a link: after a short rest, show where it goes. */
-export function peekLink(el: HTMLElement, target: () => Promise<LinkTarget | null>) {
-  window.clearTimeout(timer);
-  const mine = ++token;
-  timer = window.setTimeout(async () => {
-    const t = await target().catch(() => null);
-    if (mine !== token || !t || !el.isConnected) return;
-    const r = el.getBoundingClientRect();
-    usePeek.setState({ peek: { ...t, at: { left: r.left, top: r.top, bottom: r.bottom, width: r.width } } });
-  }, DELAY);
-}
-
-/** The pointer left the link (or it was followed): no preview. */
-export function endPeek() {
-  window.clearTimeout(timer);
-  token++;
-  if (usePeek.getState().peek) usePeek.setState({ peek: null });
-}
 
 /** Where the window goes: under the link, or above it when there is no room below; inside the window. */
 export function peekPosition(at: Peek['at'], vw: number, vh: number, w = PEEK_W, h = PEEK_H + 28): { left: number; top: number } {
