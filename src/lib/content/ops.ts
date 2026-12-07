@@ -3,7 +3,7 @@
  * in the background worker (pdf-lib parses and saves the entire file).
  */
 import type { PDFDocument } from '@cantoo/pdf-lib';
-import { describeObjects, editPage, loadForEditing, readPage, writePage, type ContentEdit, type ObjectInfo } from './page';
+import { describeObjects, editPage, loadForEditing, readPage, writePage, type ContentEdit, type EditReport, type ObjectInfo } from './page';
 import { findInContent, replaceOnPage, type FindOptions, type TextMatch } from './findText';
 import { saveDoc } from '../pdfSave';
 
@@ -52,10 +52,11 @@ export async function rewriteForCheck(bytes: Uint8Array, pages: number[]): Promi
 }
 
 /** Apply content edits to one page; returns the new document and the ids of the affected objects. */
-export async function editPageContent(bytes: Uint8Array, page: number, edits: ContentEdit[]): Promise<{ bytes: Uint8Array; ids: number[] }> {
+export async function editPageContent(bytes: Uint8Array, page: number, edits: ContentEdit[]): Promise<{ bytes: Uint8Array; ids: number[]; report: EditReport }> {
   const doc = await loadForEditing(bytes);
-  const ids = await editPage(doc.getPage(page), edits);
-  return { bytes: await saveDoc(doc), ids };
+  const report: EditReport = {};
+  const ids = await editPage(doc.getPage(page), edits, report);
+  return { bytes: await saveDoc(doc), ids, report };
 }
 
 /** Replace text on `pages` (or only the match `at`); returns the new document and the number of replacements. */

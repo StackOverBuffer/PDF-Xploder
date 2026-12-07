@@ -160,8 +160,16 @@ async function applyNow(page: number, edits: ContentEdit[]) {
   if (!edits.length || !requirePermission('modify')) return;
   await S().run('Editing page…', async () => {
     if (!(await confirmPageIsEditable(page))) return;
-    const { bytes, ids } = await contentW.editPageContent(S().bytes!, page, edits);
-    await S().commitBytes(bytes);
+    const { bytes, ids, report } = await contentW.editPageContent(S().bytes!, page, edits);
+    // A paragraph edit moves text: its comments move with it (loaded only then).
+    let annotations: ReturnType<typeof S>['annotations'] | undefined;
+    if (report.paragraph) {
+      const { followEdit } = await import('../lib/content/annotFollow');
+      const pageId = S().pageIds[page];
+      const moved = followEdit(S().annotations[pageId] ?? [], report);
+      if (moved) annotations = { ...S().annotations, [pageId]: moved };
+    }
+    await S().commitBytes(bytes, undefined, annotations);
     // The rewritten page is in normalised form: no need to check it again.
     verified.add(S().pageIds[page]);
     useStore.setState({ contentSelection: ids.length ? { page, ids } : null });
