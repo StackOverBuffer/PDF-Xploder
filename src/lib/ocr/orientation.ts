@@ -16,7 +16,7 @@
  */
 import { binarize, crop, downscale, rotateQuarter, rotateRaster, toGray, transpose, type Gray, type Raster } from './raster';
 import { detectSkew, uprightness } from './skew';
-import { components, withoutEdgeBlobs } from './cleanup';
+import { components, letterInk, withoutEdgeBlobs } from './cleanup';
 import type { OcrPage } from './types';
 
 /** A pdf.js text item: its string and text matrix in user space. */
@@ -108,8 +108,10 @@ export async function detectOrientation(img: Raster, dpi: number, probe?: Probe)
   if (ink < bin.data.length * 0.001 || !textLike(bin, dpi / f / 2)) return { turns: null, method: 'none' };
 
   // Line direction: text lines give a much sharper projection one way than the other.
-  const h = detectSkew(bin);
-  const v = detectSkew(transpose(bin));
+  // Line direction from letters and words only: frames and rules would outvote them.
+  const letters = letterInk(bin, dpi / f / 2);
+  const h = detectSkew(letters);
+  const v = detectSkew(transpose(letters));
   if (Math.max(h.confidence, v.confidence) < 0.05) return { turns: null, method: 'none' };
   const vertical = v.confidence > h.confidence * 1.3;
   if (!vertical && !(h.confidence > v.confidence * 1.3)) return { turns: null, method: 'none' };

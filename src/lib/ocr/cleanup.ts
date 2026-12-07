@@ -138,13 +138,37 @@ export function withoutEdgeBlobs(bin: Gray): Gray {
 }
 
 /**
+ * Only the ink that looks like letters and words: components between about
+ * 0.03 and 0.6 inch long and not much longer than they are thick. Frames, ruling lines, big display lettering, pictures and textured
+ * backgrounds are dropped, since their long straight edges and bands would
+ * otherwise outvote the text when judging which way the lines run and how far
+ * they are skewed. `dpi` is the mask's resolution.
+ */
+export function letterInk(bin: Gray, dpi: number): Gray {
+  const { box, labels } = components(bin);
+  const keep = new Uint8Array(box.length);
+  for (let i = 1; i < box.length; i++) {
+    const [x0, y0, x1, y1] = box[i];
+    const w = x1 - x0;
+    const h = y1 - y0;
+    const long = Math.max(w, h);
+    const thick = Math.max(1, Math.min(w, h));
+    keep[i] = long >= Math.max(2, dpi * 0.03) && long <= dpi * 0.6 && long / thick <= 10 ? 1 : 0;
+  }
+  const out = new Uint8Array(bin.data.length);
+  for (let p = 0; p < out.length; p++) out[p] = keep[labels[p]];
+  return { width: bin.width, height: bin.height, data: out };
+}
+
+/**
  * How far a scan's text lines run off straight, in degrees clockwise (rotate by
  * −angle to straighten), or 0 when there is no clear skew: too little text, a
  * photo, or lines that are already straight. Lines may run across the image or
  * down it (an image stored turned a quarter). `dpi` is the image's resolution.
  */
 export function scanSkew(img: Raster, dpi: number): number {
-  const bin = withoutEdgeBlobs(binarize(downscale(toGray(img), Math.max(1, Math.round(dpi / 100)))));
+  const f = Math.max(1, Math.round(dpi / 100));
+  const bin = letterInk(withoutEdgeBlobs(binarize(downscale(toGray(img), f))), dpi / f);
   const h = detectSkew(bin);
   const v = detectSkew(transpose(bin));
   // Mirroring across the diagonal turns a clockwise skew into a counter-clockwise one.
