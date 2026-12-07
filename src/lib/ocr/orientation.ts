@@ -16,7 +16,7 @@
  */
 import { binarize, crop, downscale, rotateQuarter, rotateRaster, toGray, transpose, type Gray, type Raster } from './raster';
 import { detectSkew, uprightness } from './skew';
-import { components } from './cleanup';
+import { components, withoutEdgeBlobs } from './cleanup';
 import type { OcrPage } from './types';
 
 /** A pdf.js text item: its string and text matrix in user space. */
@@ -71,20 +71,6 @@ const grayToRaster = (g: Gray): Raster => {
 export function readability(p: OcrPage): number {
   const words = p.lines.flatMap((l) => l.words).filter((w) => w.text.trim().length > 1);
   return words.reduce((s, w) => s + w.conf, 0) / Math.sqrt(words.length + 1);
-}
-
-/** The ink mask without blobs that touch the image edges (scanner borders, shadows, cut-off pictures). */
-export function withoutEdgeBlobs(bin: Gray): Gray {
-  const { width: w, height: h } = bin;
-  const { labels, box } = components(bin);
-  const out = bin.data.slice();
-  for (let i = 0; i < out.length; i++) {
-    const l = labels[i];
-    if (!l) continue;
-    const [x0, y0, x1, y1] = box[l];
-    if (x0 === 0 || y0 === 0 || x1 === w || y1 === h) out[i] = 0;
-  }
-  return { width: w, height: h, data: out };
 }
 
 /**
