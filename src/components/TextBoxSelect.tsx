@@ -29,6 +29,8 @@ export interface AreaReading {
   box: VRect;
   /** What the engine is doing (English; shown translated). */
   status: string;
+  /** The page has a text layer, but none of it lies in the box: say so, or this looks like OCR running again. */
+  noText?: boolean;
 }
 
 export const useTextBox = create<{ sel: TextBoxSelection | null; reading: AreaReading | null }>()(() => ({ sel: null, reading: null }));
@@ -56,9 +58,9 @@ useStore.subscribe((s, prev) => {
  * Recognise the text in `box` (view space at scale 1) of a page, select it and
  * copy it to the clipboard (store/areaOcr.ts, loaded on demand).
  */
-export function readArea(page: number, box: VRect): void {
+export function readArea(page: number, box: VRect, noText = false): void {
   const seq = ++readingSeq;
-  useTextBox.setState({ sel: null, reading: { page, box, status: 'Recognising text…' } });
+  useTextBox.setState({ sel: null, reading: { page, box, status: 'Recognising text…', noText } });
   import('../store/areaOcr')
     .then((m) => m.readArea(page, box, () => seq === readingSeq))
     .catch(() => {
@@ -247,7 +249,7 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
         if (!pageEl || !isArea(box)) return;
         const found = textInBox(pageEl, box, S);
         // No text there (a scan or a picture of text), or Alt held: recognise it.
-        if (e.altKey || !found.rects.length) readArea(index, box);
+        if (e.altKey || !found.rects.length) readArea(index, box, !e.altKey && !!pageEl.querySelector('.textLayer span:not(.markedContent)'));
         else useTextBox.setState({ sel: { page: index, rects: found.rects, text: found.text } });
       }}
       onPointerCancel={() => setDrag(null)}
@@ -267,7 +269,7 @@ export const TextBoxLayer = memo(function TextBoxLayer({ index, geom, scale: S }
       </svg>
       {reading && !drag && (
         <span className="textbox-note" style={{ left: reading.box.left * S, top: Math.max(0, reading.box.top * S - 24) }}>
-          {tr(reading.status)}
+          {reading.noText ? `${tr('No recognised text here')} · ${tr(reading.status)}` : tr(reading.status)}
         </span>
       )}
       {sel && !drag && !canCopy && <span className="textbox-note">{tr('Copying is not allowed by this document’s security settings.')}</span>}

@@ -22,9 +22,10 @@ import { ask, askText } from '../lib/ask';
 const S = () => useStore.getState();
 
 /** UI state of these extras that other components react to. */
-export const useExtras = create<{ reading: boolean; invert: boolean; attachmentsVersion: number }>()(() => ({
+export const useExtras = create<{ reading: boolean; invert: boolean; showText: boolean; attachmentsVersion: number }>()(() => ({
   reading: false,
   invert: false,
+  showText: false,
   attachmentsVersion: 0,
 }));
 
@@ -279,6 +280,13 @@ export function toggleInvert() {
   const invert = !useExtras.getState().invert;
   useExtras.setState({ invert });
   document.body.classList.toggle('invert-pages', invert);
+}
+
+/** Tint the text layer (typed text, or text found by OCR over a scan), to see what can be selected and searched. */
+export function toggleShowText() {
+  const showText = !useExtras.getState().showText;
+  useExtras.setState({ showText });
+  document.body.classList.toggle('show-text-layer', showText);
 }
 
 export async function runAccessibilityCheck(): Promise<CheckResult[]> {

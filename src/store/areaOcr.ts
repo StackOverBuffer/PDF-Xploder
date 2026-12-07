@@ -119,7 +119,7 @@ export async function readArea(page: number, box: VRect, current: () => boolean)
   if (!s.pdf || !geom) return stop();
   try {
     const res = await recogniseArea(page, geom, box, (status) => {
-      if (live()) useTextBox.setState({ reading: { page, box, status } });
+      if (live()) useTextBox.setState((x) => ({ reading: x.reading && { ...x.reading, status } }));
     });
     if (!live()) return stop();
     useTextBox.setState({ reading: null });
