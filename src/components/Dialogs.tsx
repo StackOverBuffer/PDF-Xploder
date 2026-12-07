@@ -31,6 +31,7 @@ const HiddenContentDialog = lazy(() => import('./HiddenContentDialog').then((m) 
 const CalibrateDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.CalibrateDialog })));
 const BarcodeDialog = lazy(() => import('./BarcodeDialog').then((m) => ({ default: m.BarcodeDialog })));
 const OptimizeDialog = lazy(() => import('./OptimizeDialog').then((m) => ({ default: m.OptimizeDialog })));
+const RepairDialog = lazy(() => import('./RepairDialog').then((m) => ({ default: m.RepairDialog })));
 const FontsTab = lazy(() => import('./PropertiesTabs').then((m) => ({ default: m.FontsTab })));
 const SecurityTab = lazy(() => import('./PropertiesTabs').then((m) => ({ default: m.SecurityTab })));
 const SanitizeDialog = lazy(() => import('./SanitizeDialog').then((m) => ({ default: m.SanitizeDialog })));
@@ -40,7 +41,7 @@ const BatchDialog = lazy(() => import('./BatchDialog').then((m) => ({ default: m
 const ExportImageDialog = lazy(() => import('./ExportImageDialog').then((m) => ({ default: m.ExportImageDialog })));
 const ScanCleanupDialog = lazy(() => import('./ScanCleanupDialog').then((m) => ({ default: m.ScanCleanupDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
 
 export const useDialog = create<{ open: DialogName | null; payload: unknown; show(d: DialogName, payload?: unknown): void; close(): void }>()((set) => ({
   open: null,
@@ -416,6 +417,7 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'accessibility': return <AccessibilityDialog close={close} />;
     case 'recompress': return <RecompressDialog close={close} />;
     case 'optimize': return <OptimizeDialog close={close} />;
+    case 'repair': return <RepairDialog close={close} />;
     case 'sanitize': return <SanitizeDialog close={close} />;
     case 'hiddenContent': return <HiddenContentDialog close={close} />;
     case 'pdfa': return <PdfADialog close={close} />;

@@ -18,7 +18,7 @@ const IN_WORKER: Record<WorkerModule, Set<string>> = {
   ops: new Set([
     'exportWithAnnotations', 'extractPages', 'deletePages', 'setFormValues', 'insertDocument', 'splitEvery', 'rotatePages', 'reorderPages',
     'cropPages', 'setMetadata', 'getMetadata', 'replacePagesWithImages', 'insertBlankPage', 'flattenFormFields', 'duplicatePages', 'addWatermark',
-    'addHeaderFooter', 'getFormFields', 'importForEditing', 'dropStaleSignatures',
+    'addHeaderFooter', 'getFormFields', 'importForEditing', 'dropStaleSignatures', 'repairPdf',
   ]),
   org: new Set([
     'assemblePages', 'splitBySize', 'splitByRanges', 'splitByBookmarks', 'setPageLabels', 'getPageLabels', 'resizePages', 'removePageMarks',

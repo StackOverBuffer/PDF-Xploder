@@ -9,7 +9,8 @@ import { load as loadPdfLib, type FieldInfo, type FieldValue } from '../lib/pdfO
 import { copyFromWorker, ops as opsW, sec as secW } from '../lib/worker';
 import { ALL_PERMISSIONS, allPermissionsGranted, containsAscii, inspectEncryption, opensWith, type EncryptionInfo, type Permissions, type SecuritySettings } from '../lib/security';
 import type { SignatureInfo } from '../lib/signature';
-import { tr } from '../lib/i18n';
+import { tf, tr } from '../lib/i18n';
+import type { RepairReport } from '../lib/repair';
 import { DEFAULT_SCALE, type MeasureScale } from '../lib/measure';
 import { ask, askText } from '../lib/ask';
 import { openingZoom } from '../lib/prefs';
@@ -516,13 +517,28 @@ export const useStore = create<Store>()((set, get) => {
   }
 
   async function openDocumentImpl(bytes: Uint8Array, name: string, opts: OpenOptions = {}) {
-    const original = bytes;
+    let original = bytes;
     let loaded;
+    let repaired: RepairReport | null = null;
     try {
       loaded = await loadPdfJs(bytes, opts.password, 0);
     } catch (e) {
       if (e instanceof PasswordCancelled) return;
-      throw e;
+      // The viewer cannot open it at all (cut off, index destroyed…): rebuild it from the
+      // objects it still holds (File › Repair) and open that, as an unsaved change.
+      const fixed = await opsW.repairPdf(bytes).catch((err) => {
+        console.warn('Repair failed', err);
+        return null;
+      });
+      if (!fixed?.report.damaged) throw e;
+      try {
+        loaded = await loadPdfJs(fixed.bytes, opts.password, 0);
+      } catch (e2) {
+        if (e2 instanceof PasswordCancelled) return;
+        throw e;
+      }
+      bytes = original = fixed.bytes;
+      repaired = fixed.report;
     }
     let encryption: EncryptionInfo = { encrypted: false, permissions: ALL_PERMISSIONS };
     // A failed check must not count as "not encrypted": the file would be edited still
@@ -645,7 +661,16 @@ export const useStore = create<Store>()((set, get) => {
       // Measuring goes on at the scale of the measurements already in the file.
       measureScale: Object.values(annotations).flat().map((a) => ('measure' in a ? a.measure?.scale : undefined)).find(Boolean) ?? DEFAULT_SCALE,
     });
-    if (!editable) get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
+    if (repaired) {
+      set({ dirty: true });
+      get().notify(tf('This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.', { n: loaded.geoms.length }));
+    }
+    if (!editable) {
+      get().notify(
+        tr(encryption.encrypted ? 'This document is damaged or uses unsupported encryption: it is open read-only.' : 'This document is damaged: it is open read-only. File › Repair can rebuild it.'),
+        'error',
+      );
+    }
     const tab = get().activeTab;
     // Loaded only for files that contain a signature at all. Save waits for it (hasSignatures).
     const check = (containsAscii(original, '/ByteRange') ? import('../lib/signature').then((m) => m.verifySignatures(original)) : Promise.resolve([] as SignatureInfo[])).catch((e) => {
