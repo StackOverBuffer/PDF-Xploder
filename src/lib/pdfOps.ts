@@ -400,7 +400,10 @@ export async function setMetadata(bytes: Uint8Array, m: Metadata): Promise<Uint8
 // ---------------------------------------------------------------- forms
 
 export { getFormFields, type FieldInfo } from './forms';
-export { repairPdf } from './repair';
+/** File › Repair (lib/repair), loaded on first use: it is not needed to start the app. */
+export async function repairPdf(bytes: Uint8Array): Promise<{ bytes: Uint8Array; report: import('./repair').RepairReport }> {
+  return (await import('./repair')).repairPdf(bytes);
+}
 import type { FieldValue } from './forms';
 import { dropXfa, saveDoc } from './pdfSave';
 import { addInsertedFileBookmark, copiedOutline, outlineOf } from './outline';
