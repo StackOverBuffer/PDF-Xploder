@@ -56,6 +56,7 @@ Day-to-day work goes into the `dev` branch ([try it](https://stackoverbuffer.git
 npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests (geometry, PDF operations, …)
+npm run check      # before pushing: type check, unit tests and the bundle budget, as CI runs them
 npm run build      # production build in dist/
 ```
 
@@ -76,8 +77,10 @@ limits in `scripts/perf/budget.json`) fails a pull request when:
 
 The job summary lists every startup file and the biggest modules in them. A new feature belongs in
 a dynamic `import()` (dialogs: `lazy()` in `src/components/Dialogs.tsx`; libraries: like
-`loadFontkit` in `src/lib/fonts.ts`; ribbon commands: like `cleanup` in `src/components/Ribbon.tsx`).
-If growth is intended, raise the budget in the same pull request and say why.
+`loadFontkit` in `src/lib/fonts.ts`; ribbon commands: like `cleanup` in `src/components/Ribbon.tsx`;
+side panes and ribbon tabs: `lazy()` in `src/App.tsx` and `src/components/Ribbon.tsx`).
+If growth is intended, raise the budget in the same pull request and say why. Within 1% of the
+budget the job passes with a warning, so there is time to move something out first.
 
 ```bash
 npm run perf:bundle    # build into .perf/dist, check the startup code

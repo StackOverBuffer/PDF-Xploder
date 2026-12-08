@@ -89,6 +89,18 @@ export type FieldValue = string | boolean | string[];
 
 export type FieldPatch = Partial<FieldProps> & { name?: string };
 
+/** Each kind of field's name in the app: English labels (translation keys). */
+export const KIND_LABEL: Record<FieldKind, string> = {
+  text: 'Text field', checkbox: 'Check box', radio: 'Radio buttons', dropdown: 'Dropdown', list: 'List box',
+  signature: 'Signature field', button: 'Button', other: 'Field',
+};
+
+/** A field's value as shown: the unsaved edit if there is one, otherwise the value in the file. */
+export function fieldValue(f: FieldInfo, edits: Record<string, FieldValue>): FieldValue | undefined {
+  if (f.name in edits) return edits[f.name];
+  return 'value' in f ? f.value : undefined;
+}
+
 // ---------------------------------------------------------------- helpers
 
 /** Widget annotations of a field with their indirect references. */

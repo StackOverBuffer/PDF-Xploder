@@ -90,6 +90,13 @@ for (const f of initial) {
 }
 
 const failures: string[] = [];
+// Close to the budget: said before a pull request goes over it (a warning, not a failure).
+const NEAR = 0.99;
+const warnings: string[] = [];
+if (jsGzip <= budget.initial.jsGzipKB * 1024 && jsGzip > budget.initial.jsGzipKB * 1024 * NEAR)
+  warnings.push(`Initial JavaScript is ${kb(jsGzip)} gzipped, within 1% of the budget of ${budget.initial.jsGzipKB} KB: load something on demand before adding more.`);
+if (cssGzip <= budget.initial.cssGzipKB * 1024 && cssGzip > budget.initial.cssGzipKB * 1024 * NEAR)
+  warnings.push(`Initial CSS is ${kb(cssGzip)} gzipped, within 1% of the budget of ${budget.initial.cssGzipKB} KB.`);
 if (jsGzip > budget.initial.jsGzipKB * 1024) failures.push(`Initial JavaScript is ${kb(jsGzip)} gzipped, over the budget of ${budget.initial.jsGzipKB} KB.`);
 if (cssGzip > budget.initial.cssGzipKB * 1024) failures.push(`Initial CSS is ${kb(cssGzip)} gzipped, over the budget of ${budget.initial.cssGzipKB} KB.`);
 for (const l of leaks) failures.push(`Loaded at startup but should load on demand: ${l}`);
@@ -122,9 +129,12 @@ const summary = [
   '</details>',
   '',
   failures.length ? failures.map((f) => `- ❌ ${f}`).join('\n') : '✅ Within budget, and no on-demand feature is loaded at startup.',
+  ...warnings.map((w) => `- ⚠️ ${w}`),
   '',
 ].join('\n');
 console.log(summary);
+// Annotations on the pull request's checks page.
+if (process.env.GITHUB_ACTIONS) for (const w of warnings) console.log(`::warning title=Bundle budget::${w}`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
 
 const report: BundleReport = {

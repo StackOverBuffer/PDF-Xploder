@@ -93,13 +93,16 @@ export default defineConfig({
   plugins: [react(), pdfjsAssets(), pwa()],
   define: { 'import.meta.env.VITE_APP_CHANNEL': JSON.stringify(channel) },
   resolve: {
-    alias: {
+    alias: [
+      // The spelling dictionaries' files (their packages only export a Node.js loader). See src/lib/spell/.
+      { find: 'spell-dictionaries', replacement: fileURLToPath(new URL('./node_modules/', import.meta.url)) },
       // Internal module of @cantoo/pdf-lib (not in its package exports) used to
       // derive a file's encryption key from a password. See src/lib/security.ts.
-      // The spelling dictionaries' files (their packages only export a Node.js loader). See src/lib/spell/.
-      'spell-dictionaries': fileURLToPath(new URL('./node_modules/', import.meta.url)),
-      'pdf-lib-internal/crypto': fileURLToPath(new URL('./node_modules/@cantoo/pdf-lib/es/core/crypto.js', import.meta.url)),
-    },
+      { find: 'pdf-lib-internal/crypto', replacement: fileURLToPath(new URL('./node_modules/@cantoo/pdf-lib/es/core/crypto.js', import.meta.url)) },
+      // pdf-lib's colour parsing with sRGB only, instead of every colour space (src/lib/vendor/culoriRgb.ts).
+      // Exactly "culori": the stand-in itself imports "culori/fn".
+      { find: /^culori$/, replacement: fileURLToPath(new URL('./src/lib/vendor/culoriRgb.ts', import.meta.url)) },
+    ],
   },
   build: {
     target: 'es2022',

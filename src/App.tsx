@@ -20,19 +20,21 @@ import { toggleAutoscroll, toggleFullScreen, useReading } from './store/reading'
 import { Viewer } from './components/Viewer';
 import { usePanes } from './store/panes';
 import { Thumbnails } from './components/Thumbnails';
-import { Outline } from './components/Outline';
-import { CommentsPanel } from './components/CommentsPanel';
-import { AttachmentsPanel } from './components/AttachmentsPanel';
-import { FormsPanel } from './components/FormsPanel';
 import { SearchPanel } from './components/SearchPanel';
 /** Loaded with the pane: the spell checker is not needed to open documents. */
 // The link preview window loads the first time the pointer rests on a link into the document.
 const LinkPreview = lazy(() => import('./components/LinkPreview').then((m) => ({ default: m.LinkPreview })));
+// Side panes other than Pages, Search and Signatures load when first opened, to keep the start-up code small.
+const Outline = lazy(() => import('./components/Outline').then((m) => ({ default: m.Outline })));
+const CommentsPanel = lazy(() => import('./components/CommentsPanel').then((m) => ({ default: m.CommentsPanel })));
+const AttachmentsPanel = lazy(() => import('./components/AttachmentsPanel').then((m) => ({ default: m.AttachmentsPanel })));
+// The Properties pane loads with the first document; an empty pane holds its place until then.
+const PropertiesPanel = lazy(() => import('./components/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
+const FormsPanel = lazy(() => import('./components/FormsPanel').then((m) => ({ default: m.FormsPanel })));
 const SpellPanel = lazy(() => import('./components/SpellPanel').then((m) => ({ default: m.SpellPanel })));
 /** Full screen and autoscroll controls: loaded when first used. */
 const ReadingControls = lazy(() => import('./components/ReadingControls').then((m) => ({ default: m.ReadingControls })));
 import { DocBanner, SignaturesPanel, XfaBanner } from './components/SignaturesPanel';
-import { PropertiesPanel } from './components/PropertiesPanel';
 import { StatusBar } from './components/StatusBar';
 import { usePeek } from './lib/linkPeek';
 import { Dialogs, useDialog } from './components/Dialogs';
@@ -421,20 +423,22 @@ export function App() {
         )}
         {hasDoc && sidebar && (
           <aside className="sidebar">
-            {sidebar === 'pages' && <Thumbnails />}
-            {sidebar === 'outline' && <Outline />}
-            {sidebar === 'comments' && <CommentsPanel />}
-            {sidebar === 'attachments' && <AttachmentsPanel />}
-            {sidebar === 'forms' && <FormsPanel />}
-            {sidebar === 'search' && <SearchPanel />}
-            {sidebar === 'spelling' && <Suspense fallback={null}><SpellPanel /></Suspense>}
-            {sidebar === 'signatures' && <SignaturesPanel />}
+            <Suspense fallback={null}>
+              {sidebar === 'pages' && <Thumbnails />}
+              {sidebar === 'outline' && <Outline />}
+              {sidebar === 'comments' && <CommentsPanel />}
+              {sidebar === 'attachments' && <AttachmentsPanel />}
+              {sidebar === 'forms' && <FormsPanel />}
+              {sidebar === 'search' && <SearchPanel />}
+              {sidebar === 'spelling' && <SpellPanel />}
+              {sidebar === 'signatures' && <SignaturesPanel />}
+            </Suspense>
           </aside>
         )}
         {hasDoc && sidebar && <PaneResizer pane="sidebar" />}
         <main className="main">{hasDoc ? <><DocBanner /><XfaBanner /><ViewerPanes /></> : opening ? <div className="main-loading" /> : <Welcome />}</main>
         {hasDoc && showProps && <PaneResizer pane="props" />}
-        {hasDoc && showProps && <PropertiesPanel />}
+        {hasDoc && showProps && <Suspense fallback={<aside className="props" />}><PropertiesPanel /></Suspense>}
       </div>
       {hasDoc && <StatusBar />}
       {hasDoc && reading && <Suspense fallback={null}><ReadingControls /></Suspense>}

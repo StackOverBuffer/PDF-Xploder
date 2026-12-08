@@ -1,15 +1,10 @@
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
-import type { FieldInfo, FieldValue } from '../lib/pdfOps';
-import { fillBlockers } from '../lib/forms';
+import type { FieldValue } from '../lib/pdfOps';
+import { fieldValue, fillBlockers } from '../lib/forms';
 import { fillForm, resetFormEdits } from '../store/commands';
 import { tf, useT } from '../lib/i18n';
 import { ask } from '../lib/ask';
-
-export function fieldValue(f: FieldInfo, edits: Record<string, FieldValue>): FieldValue | undefined {
-  if (f.name in edits) return edits[f.name];
-  return 'value' in f ? f.value : undefined;
-}
 
 export function FormsPanel() {
   const t = useT();

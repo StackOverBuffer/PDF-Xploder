@@ -64,7 +64,16 @@
     "src/components/PrefsDialog",
     "src/lib/accessibility",
     "src/lib/commentSummary",
-    "src/lib/tocPages"
+    "src/lib/tocPages",
+    "src/components/Outline",
+    "src/components/CommentsPanel",
+    "src/components/AttachmentsPanel",
+    "src/components/FormsPanel",
+    "src/components/PropertiesPanel",
+    "src/components/ContentProperties",
+    "src/components/FieldProperties",
+    "src/components/OrganizeTab",
+    "src/components/BookmarksTab"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"

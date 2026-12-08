@@ -24,6 +24,9 @@ export function formatSignedDate(lang: string | undefined, now?: Date): string {
   return lang === 'de' ? `${pad(day)}.${pad(month + 1)}.${year}` : `${MONTHS[month]} ${day}, ${year}`;
 }
 
+/** The standard stamps offered in the ribbon and the Properties pane. */
+export const STAMPS = ['Approved', 'Not Approved', 'Draft', 'Final', 'Confidential', 'For Comment', 'Void', 'Received', 'Reviewed', 'Rejected'];
+
 /**
  * A dynamic stamp's label is a template with a `dynamic:` prefix; at placement
  * time it becomes `Base – author – date` (en dash). Anything else passes through.

@@ -76,8 +76,7 @@ function ContentToolHelp() {
   );
 }
 import type { Annotation } from '../lib/types';
-
-export const STAMPS = ['Approved', 'Not Approved', 'Draft', 'Final', 'Confidential', 'For Comment', 'Void', 'Received', 'Reviewed', 'Rejected'];
+import { STAMPS } from '../lib/fillSign';
 
 const SWATCHES = ['#ffeb3b', '#ff9800', '#e53935', '#d81b60', '#8e24aa', '#1e88e5', '#00acc1', '#43a047', '#111111', '#757575', '#ffffff'];
 

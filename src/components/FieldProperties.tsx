@@ -3,14 +3,8 @@ import { Lock, Trash2, Plus } from 'lucide-react';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import { addRadioButton, deleteField, updateFieldProps } from '../store/commands';
-import type { Alignment, FieldInfo, FieldPatch, Visibility } from '../lib/forms';
+import { KIND_LABEL, type Alignment, type FieldInfo, type FieldPatch, type Visibility } from '../lib/forms';
 import { tf, useT } from '../lib/i18n';
-
-/** English labels (translation keys). */
-export const KIND_LABEL: Record<FieldInfo['kind'], string> = {
-  text: 'Text field', checkbox: 'Check box', radio: 'Radio buttons', dropdown: 'Dropdown', list: 'List box',
-  signature: 'Signature field', button: 'Button', other: 'Field',
-};
 
 function Check({ label, checked, onChange, disabled, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
   return (
