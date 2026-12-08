@@ -36,6 +36,13 @@ const jobs = Number(flag('--jobs') ?? Math.max(1, availableParallelism()));
 const timeout = Number(flag('--timeout') ?? process.env.FUZZ_TIMEOUT ?? 60_000);
 const replay = args.includes('--replay') ? args.slice(args.indexOf('--replay') + 1) : null;
 const out = resolve('.fuzz');
+/**
+ * Damaged files left out of the run (still checked with --replay): slow, not broken. Each
+ * takes about 20 s alone but over a minute next to the others on a CI runner.
+ */
+const SKIP: Record<string, string> = {
+  'rich-xref-stream-s1-149-flate-bomb+keyword.pdf': 'decompression bomb: about 20 s alone, over 60 s under load in CI',
+};
 const here = resolve('scripts/fuzz');
 
 if (only && !mutations.some((m) => m.name === only)) throw new Error(`No mutation named ${only}: ${mutations.map((m) => m.name).join(', ')}`);
@@ -61,6 +68,7 @@ if (replay) {
       const caseSeed = (seed * 1_000_003 + s * 10_007 + i) >>> 0;
       const { bytes, applied } = damage(doc.bytes, caseSeed, only);
       const file = `${doc.name}-s${seed}-${i}-${applied.join('+') || 'none'}.pdf`;
+      if (SKIP[file] && !only) continue;
       writeFileSync(join(out, 'cases', file), bytes);
       files.push({ path: join(out, 'cases', file), file });
     }
@@ -123,6 +131,7 @@ const summary = [
   `| refused with a message | ${count((r) => r.refused)} |`,
   `| edited and saved | ${count((r) => r.saved)} |`,
   `| hangs in pdf.js itself (not counted) | ${upstream.length} |`,
+  ...(replay ? [] : [`| left out (slow, see SKIP in run.ts) | ${Object.keys(SKIP).filter((f) => f.includes(`-s${seed}-`)).length} |`]),
   `| **failed** | **${failed.length}**${kinds.size ? ` (${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} |`,
   '',
   upstream.length ? `### Hangs in pdf.js itself\n\npdf.js alone, without the app, hangs on these too (see pdfjs-only.ts):\n\n${upstream.map((r) => `- ${r.file}`).join('\n')}\n` : '',

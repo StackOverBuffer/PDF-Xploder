@@ -53,6 +53,10 @@ whose `/BitsPerComponent` is an absurd number), and the viewer's pdf.js worker w
 way. Such files are listed under "Hangs in pdf.js itself" and do not fail the run: report them to
 pdf.js. Only a hang that pdf.js alone does not have counts as the app's.
 
+Slow files left out: a damaged file that is only slow (no hang, no crash) but goes over the
+time limit on a loaded CI runner is listed in `SKIP` in `run.ts` and left out of the run. Check
+it with `--replay` after changing the code it is slow in.
+
 Known limit: an image that claims to be huge (a 192 × 1,000,000 picture in a 100 KB file)
 takes pdf.js about 15 seconds per page to decode. It does not crash, so the test only draws
 the first page of each file.
