@@ -27,6 +27,9 @@ const DE: Record<string, string> = {
 
   // common
   'Loading…': 'Wird geladen…', Cancel: 'Abbrechen', Apply: 'Anwenden', Close: 'Schließen', Save: 'Speichern', Open: 'Öffnen',
+  // the progress panel of a running command
+  'Cancelled.': 'Abgebrochen.', 'Cancelling…': 'Wird abgebrochen…',
+  'Stop this action. The document stays as it was. (Esc)': 'Diesen Vorgang abbrechen. Das Dokument bleibt unverändert. (Esc)',
   Delete: 'Löschen', Duplicate: 'Duplizieren', Remove: 'Entfernen', Done: 'Fertig', Next: 'Weiter', Previous: 'Zurück',
   None: 'Keine', Text: 'Text', Name: 'Name', Pages: 'Seiten', 'Page {n}': 'Seite {n}', 'page {n}': 'Seite {n}', 'p.{n}': 'S. {n}',
   '{n} page(s)': '{n} Seite(n)', Colour: 'Farbe', 'Custom colour': 'Benutzerdefinierte Farbe', 'Fill colour': 'Füllfarbe', Stroke: 'Kontur',

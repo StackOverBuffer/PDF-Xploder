@@ -34,7 +34,7 @@ const IN_WORKER: Record<WorkerModule, Set<string>> = {
 let worker: Worker | null = null;
 let failed = false;
 let seq = 0;
-const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+const pending = new Map<number, { mod: WorkerModule; fn: string; args: unknown[]; resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 
 function getWorker(): Worker | null {
   if (worker || failed || typeof Worker === 'undefined' || typeof document === 'undefined') return worker;
@@ -66,6 +66,7 @@ function getWorker(): Worker | null {
     failed = true;
     for (const p of pending.values()) p.reject(new Error('retry-local'));
     pending.clear();
+    answerShares();
   };
   return worker;
 }
@@ -91,7 +92,7 @@ function send(w: Worker, mod: WorkerModule, fn: string, args: unknown[], byRef: 
     return a;
   });
   return new Promise<unknown>((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { mod, fn, args, resolve, reject });
     // Arguments are copied: the caller keeps its bytes (undo history, the open document).
     w.postMessage({ id, mod, fn, args: sent, keys, lang: useLang.getState().lang });
   });
@@ -147,9 +148,29 @@ export const db = routed('db', realDb);
 function shareDocument(bytes: Uint8Array, port: MessagePort): boolean {
   const k = keyOf.get(bytes);
   if (!worker || !k || !workerHas.has(k)) return false;
+  // The answer comes back through here (the bytes are handed over, not copied), so that a
+  // share the worker never answers (see cancelWorkerJobs) can still be answered with null.
+  const relay = new MessageChannel();
+  unanswered.add(port);
+  relay.port2.onmessage = (e: MessageEvent<Uint8Array | null>) => {
+    relay.port2.close();
+    if (!unanswered.delete(port)) return;
+    port.postMessage(e.data, e.data ? [e.data.buffer] : []);
+    port.close();
+  };
   const req: ShareRequest = { share: k };
-  worker.postMessage(req, [port]);
+  worker.postMessage(req, [relay.port1]);
   return true;
+}
+/** Ports waiting for a document from the worker (see shareDocument). */
+const unanswered = new Set<MessagePort>();
+/** The worker is gone: nobody gets a document from it. */
+function answerShares() {
+  for (const port of unanswered) {
+    port.postMessage(null);
+    port.close();
+  }
+  unanswered.clear();
 }
 setDocumentSharer(shareDocument);
 
@@ -168,6 +189,38 @@ export function copyFromWorker(bytes: Uint8Array): Promise<Uint8Array | null> {
       resolve(e.data);
     };
   });
+}
+
+/** How many calls were sent to the worker so far: cancelWorkerJobs stops only the ones sent after this. */
+export function workerCallCount(): number {
+  return seq;
+}
+
+/**
+ * The user cancelled the running command: stop the worker, which may be deep in a long
+ * operation (a repair, a big export). Calls sent since `since` (see workerCallCount: those of
+ * the cancelled command) fail with an AbortError. Older ones (background work such as the
+ * check whether a file can be edited) and the session backup are sent again to a fresh
+ * worker, and documents other threads were waiting for are answered with null (they then
+ * copy them themselves).
+ */
+export function cancelWorkerJobs(since = 0): void {
+  if (!worker || !pending.size) return;
+  worker.terminate();
+  worker = null;
+  workerHas = new Set();
+  answerShares();
+  const calls = [...pending.entries()];
+  pending.clear();
+  for (const [id, p] of calls) {
+    if (id > since && p.mod !== 'db') {
+      p.reject(Object.assign(new Error('Cancelled.'), { name: 'AbortError' }));
+      continue;
+    }
+    const w = getWorker();
+    if (!w) p.reject(new Error('retry-local'));
+    else send(w, p.mod, p.fn, p.args, false).then(p.resolve, p.reject);
+  }
 }
 
 /** Start the worker ahead of time (when the browser is idle), so the first operation does not wait for it to load. */

@@ -6,7 +6,7 @@ import { inheritOffscreen } from '../lib/render/offscreen';
 import { activeViewer } from '../lib/activeViewer';
 import { closePdf, countFields, openPdf, pageGeoms, PasswordCancelled, type PDFDocumentProxy } from '../lib/pdfjs';
 import { load as loadPdfLib, type FieldInfo, type FieldValue } from '../lib/pdfOps';
-import { copyFromWorker, ops as opsW, sec as secW } from '../lib/worker';
+import { cancelWorkerJobs, copyFromWorker, ops as opsW, sec as secW, workerCallCount } from '../lib/worker';
 import { ALL_PERMISSIONS, allPermissionsGranted, containsAscii, inspectEncryption, opensWith, type EncryptionInfo, type Permissions, type SecuritySettings } from '../lib/security';
 import type { SignatureInfo } from '../lib/signature';
 import { tf, tr } from '../lib/i18n';
@@ -174,6 +174,12 @@ interface State {
   busy: string | null;
   /** How far the running command is, when it works through steps (pages). */
   progress: { done: number; total: number } | null;
+  /** The running command can be stopped (see cancelRun): it was started as cancellable, or reports progress. */
+  cancellable: boolean;
+  /** Cancel was pressed; the command is stopping. */
+  cancelling: boolean;
+  /** The running command shows its own progress (the OCR dialog): no progress panel. */
+  ownProgress: boolean;
   /** A message; `undo` offers to undo the change it reports (while it is the latest one, on that tab). */
   toast: Toast | null;
   /** The messages shown (newest last, at most three): a new one never hides an older one's Undo. */
@@ -272,7 +278,13 @@ interface Actions {
   setSearch(patch: Partial<State['search']>): void;
   setAuthor(a: string): void;
 
-  run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined>;
+  /**
+   * Run a command: the app is busy until it finishes, and its errors become a message.
+   * `fn` gets a signal that aborts when the user presses Cancel. Cancel shows once the
+   * command reports progress or calls allowCancel; `ownProgress` hides the progress panel
+   * for a command whose dialog shows its own.
+   */
+  run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>, opts?: { ownProgress?: boolean }): Promise<T | undefined>;
   notify(msg: string, kind?: 'info' | 'error', opts?: { undo?: boolean }): void;
 }
 
@@ -437,6 +449,43 @@ export async function hasSignatures(s: Pick<State, 'signatures' | 'originalBytes
 
 /** Commands in progress (see run). */
 const running: { label: string; key: string }[] = [];
+/** Aborted by Cancel; shared by the running commands (null while none runs). */
+let runAbort: AbortController | null = null;
+/** Worker calls sent before the running command started (see workerCallCount): Cancel leaves them alone. */
+let runFirstCall = 0;
+
+/** Thrown in a command once the user pressed Cancel: it stops there and commits nothing. */
+export class CancelledError extends Error {
+  constructor() {
+    super('Cancelled.');
+    this.name = 'AbortError';
+  }
+}
+
+export function isCancelled(e: unknown): boolean {
+  return e instanceof CancelledError || (e as Error | null)?.name === 'AbortError';
+}
+
+/** The running command can be stopped (it checks for Cancel, see checkCancelled): the progress panel offers Cancel. */
+export function allowCancel(): void {
+  if (running.length) useStore.setState({ cancellable: true });
+}
+
+/** Throw CancelledError if the user cancelled the running command: call it between steps of long work. */
+export function checkCancelled(): void {
+  if (runAbort?.signal.aborted) throw new CancelledError();
+}
+
+/**
+ * Stop the running command (the progress panel's Cancel, or Escape): its signal aborts, its
+ * next progress report or commit throws, and work in the background worker is dropped.
+ */
+export function cancelRun(): void {
+  if (!runAbort || runAbort.signal.aborted || !useStore.getState().cancellable) return;
+  runAbort.abort(new CancelledError());
+  useStore.setState({ cancelling: true });
+  cancelWorkerJobs(runFirstCall);
+}
 
 export const useStore = create<Store>()((set, get) => {
   async function loadPdfJs(bytes: Uint8Array, knownPassword?: string, viewRotation = get().viewRotation) {
@@ -846,6 +895,9 @@ export const useStore = create<Store>()((set, get) => {
     opening: false,
     busy: null,
     progress: null,
+    cancellable: false,
+    cancelling: false,
+    ownProgress: false,
     toast: null,
     toasts: [],
     scale: 1,
@@ -972,7 +1024,13 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     async commitBytes(bytes, pageIds, annotations, formValues) {
+      // A cancelled command changes nothing, whatever step it was at.
+      checkCancelled();
       const { pdf, geoms } = await loadPdfJs(bytes);
+      if (runAbort?.signal.aborted) {
+        closePdf(pdf);
+        throw new CancelledError();
+      }
       // Read the state after loading, so changes made meanwhile are kept.
       const s = get();
       inheritOffscreen(s.pdf, pdf);
@@ -1115,21 +1173,36 @@ export const useStore = create<Store>()((set, get) => {
       set({ author });
     },
 
-    async run(label, fn) {
+    async run(label, fn, opts = {}) {
       // Labels and messages are English keys; translate them centrally. Runs can nest
       // (a command calling another), so keep a stack: the app is busy until all finish.
+      // Nested runs share the outer one's Cancel.
       const entry = { label: tr(label), key: label };
+      if (!running.length) {
+        runAbort = new AbortController();
+        runFirstCall = workerCallCount();
+      }
+      const signal = runAbort!.signal;
       running.push(entry);
-      set({ busy: entry.label });
+      set({ busy: entry.label, ...(opts.ownProgress ? { ownProgress: true } : {}) });
       try {
-        return await fn();
+        return await fn(signal);
       } catch (e) {
+        if (isCancelled(e) || signal.aborted) {
+          // Only the outermost run says so (an inner one's caller stops at its next check).
+          if (running.length === 1) get().notify(tr('Cancelled.'));
+          return undefined;
+        }
         console.error(e);
         get().notify(userMessage(e), 'error');
         return undefined;
       } finally {
         running.splice(running.indexOf(entry), 1);
-        set({ busy: running.length ? running[running.length - 1].label : null, ...(running.length ? {} : { progress: null }) });
+        if (!running.length) runAbort = null;
+        set({
+          busy: running.length ? running[running.length - 1].label : null,
+          ...(running.length ? {} : { progress: null, cancellable: false, cancelling: false, ownProgress: false }),
+        });
       }
     },
 
@@ -1196,9 +1269,14 @@ export function styleFor(tool: string): ToolStyle {
   return useStore.getState().styles[tool] ?? DEFAULT_STYLES.rect;
 }
 
-/** Report how far a running command is (e.g. page 3 of 10), shown in the status bar and busy bar. */
+/**
+ * Report how far a running command is (e.g. page 3 of 10), shown in the status bar and the
+ * progress panel. It is also where a command stops when the user cancelled: it throws
+ * CancelledError then, so every loop that reports progress can be cancelled.
+ */
 export function reportProgress(done: number, total: number): void {
-  if (total > 1) useStore.setState({ progress: { done, total } });
+  checkCancelled();
+  if (total > 1 && running.length) useStore.setState({ progress: { done, total }, cancellable: true });
 }
 
 /** A message at the bottom of the window; `undo` offers to undo the change it reports (while it is the latest one, on that tab). */

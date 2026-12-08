@@ -1,7 +1,7 @@
 /** Printing with options (page range, paper, scaling, pages per sheet), via the browser's print dialog. */
 import { ops } from '../lib/worker';
 import { buildPrintPdf, isPlain, planSheets, printFileName, type PrintOptions, type Sheet } from '../lib/printLayout';
-import { useStore } from './store';
+import { allowCancel, checkCancelled, useStore } from './store';
 import { buildOutput, currentBytes } from './commands';
 import { viewSize } from '../lib/geometry';
 import { downloadBlob } from '../lib/download';
@@ -80,11 +80,14 @@ function printBytes(out: Uint8Array) {
 
 export async function printWithOptions(o: PrintOptions) {
   await S().run('Preparing to print…', async () => {
+    allowCancel();
     if (isPlain(o, S().pageIds.length)) return printBytes(o.comments ? await buildOutput() : await currentBytes());
     const p = await prepared(o.comments);
     const sheets = planSheets(o, p.sizes);
     if (!sheets.length) throw new Error('There are no pages to print.');
-    printBytes(await buildPrintPdf(p.doc, sheets));
+    const out = await buildPrintPdf(p.doc, sheets);
+    checkCancelled();
+    printBytes(out);
   });
 }
 
@@ -92,10 +95,13 @@ export async function printWithOptions(o: PrintOptions) {
 export async function savePrintPdf(o: PrintOptions) {
   if (!o.pages.length) return S().notify(tr('There are no pages to print.'), 'error');
   await S().run('Preparing the file…', async () => {
+    allowCancel();
     const name = printFileName(o, S().fileName || tr('Document'));
     if (o.imposition === 'none' && isPlain(o, S().pageIds.length)) return downloadBlob(o.comments ? await buildOutput() : await currentBytes(), name);
     const p = await prepared(o.comments);
-    downloadBlob(await buildPrintPdf(p.doc, planSheets(o, p.sizes)), name);
+    const out = await buildPrintPdf(p.doc, planSheets(o, p.sizes));
+    checkCancelled();
+    downloadBlob(out, name);
   });
 }
 

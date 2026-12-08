@@ -1,5 +1,5 @@
 /** Optimize / compress the whole document (File › Compress). */
-import { useStore, reportProgress } from './store';
+import { allowCancel, useStore, reportProgress } from './store';
 import { requirePermission } from './permissions';
 import { compressPdf, formatSize, type ImageCodec, type ImageSource, type OptimizeOptions, type OptimizeReport } from '../lib/optimize';
 import { tr } from '../lib/i18n';
@@ -109,6 +109,7 @@ export { formatSize } from '../lib/optimize';
 export async function optimize(o: OptimizeOptions): Promise<OptimizeReport | undefined> {
   if (!requirePermission('modify')) return undefined;
   return S().run('Compressing document…', async () => {
+    allowCancel();
     const { bytes, report, smaller } = await compressPdf(S().bytes!, o, canvasCodec, reportProgress);
     if (!smaller) {
       S().notify(tr('The document is already as small as these settings make it.'));
