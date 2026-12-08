@@ -50,11 +50,39 @@ function readSetting(): boolean {
   }
 }
 
-export const useSession = create<{ enabled: boolean; recent: RecentFile[]; lastSaved: number | null }>(() => ({
+/** Why the last backup failed: the browser's storage for this site is full, or another error. */
+export type BackupProblem = 'full' | 'failed';
+
+export const useSession = create<{ enabled: boolean; recent: RecentFile[]; lastSaved: number | null; problem: BackupProblem | null }>(() => ({
   enabled: readSetting(),
   recent: [],
   lastSaved: null,
+  problem: null,
 }));
+
+/** The browser refused a write because this site's storage quota is used up. */
+export function isQuotaError(e: unknown): boolean {
+  const err = e as { name?: string; code?: number } | null;
+  return err?.name === 'QuotaExceededError' || err?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err?.code === 22 || err?.code === 1014;
+}
+
+let persistAsked = false;
+/**
+ * Ask the browser to keep this site's storage when space runs low (otherwise it may evict the
+ * backup without asking). Asked once, when there are unsaved changes worth keeping: Firefox
+ * shows a prompt for it, Chrome and Edge decide by themselves.
+ */
+async function askPersistentStorage() {
+  if (persistAsked) return;
+  persistAsked = true;
+  try {
+    const storage = typeof navigator !== 'undefined' ? navigator.storage : undefined;
+    if (!storage?.persist || (await storage.persisted?.())) return;
+    await storage.persist();
+  } catch {
+    /* not supported: the backup still works, it can only be evicted */
+  }
+}
 
 // ---------------------------------------------------------------- writing
 
@@ -85,6 +113,7 @@ export async function saveSession(): Promise<void> {
       const { tabs, active } = sessionTabs();
       const stored: StoredTab[] = [];
       const keep = new Set<string>();
+      const pending: [string, Uint8Array][] = [];
       for (const t of tabs) {
         if (!t.storable || !t.doc.bytes) continue;
         const { bytes, originalBytes, ...doc } = t.doc;
@@ -93,28 +122,53 @@ export async function saveSession(): Promise<void> {
         for (const [bid, b] of [[id, bytes], [orig, originalBytes]] as const) {
           if (!bid || !b) continue;
           keep.add(bid);
-          if (!written.has(bid)) {
-            await db.putBlob(bid, b);
-            written.add(bid);
-          }
+          if (!written.has(bid)) pending.push([bid, b]);
         }
         stored.push({ doc, bytes: id, original: orig, scroll: t.scroll });
       }
-      const activeIndex = Math.max(0, tabs.filter((t) => t.storable).findIndex((t) => t.id === active));
-      const session: StoredSession = { version: 1, tabs: stored, active: activeIndex, savedAt: Date.now() };
-      // File handles can be stored in Chrome and Edge; if one cannot, keep the rest without handles.
-      await setValue(SESSION_KEY, session).catch((e) => {
-        if ((e as Error)?.name !== 'DataCloneError') throw e;
-        return setValue(SESSION_KEY, { ...session, tabs: stored.map((t) => ({ ...t, doc: { ...t.doc, fileHandle: null } })) });
-      });
+      const write = async () => {
+        for (const [bid, b] of pending) {
+          if (written.has(bid)) continue;
+          await db.putBlob(bid, b);
+          written.add(bid);
+        }
+        const activeIndex = Math.max(0, tabs.filter((t) => t.storable).findIndex((t) => t.id === active));
+        const session: StoredSession = { version: 1, tabs: stored, active: activeIndex, savedAt: Date.now() };
+        // File handles can be stored in Chrome and Edge; if one cannot, keep the rest without handles.
+        await setValue(SESSION_KEY, session).catch((e) => {
+          if ((e as Error)?.name !== 'DataCloneError') throw e;
+          return setValue(SESSION_KEY, { ...session, tabs: stored.map((t) => ({ ...t, doc: { ...t.doc, fileHandle: null } })) });
+        });
+      };
+      try {
+        await write();
+      } catch (e) {
+        if (!isQuotaError(e)) throw e;
+        // Full: the versions of the last backup are normally deleted only after the new one is
+        // written. Delete them first and try once more (the previous backup is lost either way).
+        await pruneBlobs(keep).catch(() => {});
+        for (const id of [...written]) if (!keep.has(id)) written.delete(id);
+        await write();
+      }
       await pruneBlobs(keep);
       for (const id of [...written]) if (!keep.has(id)) written.delete(id);
-      useSession.setState({ lastSaved: Date.now() });
+      const wasFailing = useSession.getState().problem;
+      useSession.setState({ lastSaved: Date.now(), problem: null });
+      warned = false;
+      if (wasFailing) S().notify(tr('The session backup works again: your open documents are kept in this browser.'));
+      if (tabs.some((t) => t.storable && t.doc.dirty)) void askPersistentStorage();
     } catch (e) {
       console.warn('Session backup failed', e);
+      const problem: BackupProblem = isQuotaError(e) ? 'full' : 'failed';
+      useSession.setState({ problem });
       if (!warned) {
         warned = true;
-        S().notify(tr('The open documents could not be backed up in this browser (storage may be full or disabled).'), 'error');
+        S().notify(
+          problem === 'full'
+            ? tr('Browser storage is full: your open documents are no longer backed up. Save your changes, or close documents you no longer need.')
+            : tr('The open documents could not be backed up in this browser (storage may be full or disabled).'),
+          'error',
+        );
       }
     } finally {
       saving = null;
@@ -125,6 +179,20 @@ export async function saveSession(): Promise<void> {
     }
   })();
   return saving;
+}
+
+/**
+ * Write any pending backup now and wait for it (before a reload). Returns whether the open
+ * documents are backed up: false when the backup is off or the last write failed.
+ */
+export async function flushSession(): Promise<boolean> {
+  if (!useSession.getState().enabled) return false;
+  clearTimeout(timer);
+  timer = 0;
+  await saveSession();
+  // A change during that write queued another one: wait for it too.
+  while (saving) await saving;
+  return !useSession.getState().problem;
 }
 
 function schedule() {
@@ -208,7 +276,7 @@ export async function setSessionEnabled(enabled: boolean) {
   } catch {
     /* storage unavailable */
   }
-  useSession.setState({ enabled });
+  useSession.setState({ enabled, problem: null });
   if (enabled) return saveSession();
   clearTimeout(timer);
   written.clear();

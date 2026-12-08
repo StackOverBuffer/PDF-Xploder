@@ -593,7 +593,6 @@ const DE: Record<string, string> = {
   'The numbers continue from file to file in the order of the list.': 'Die Nummern laufen von Datei zu Datei in der Reihenfolge der Liste weiter.',
   'Files are processed one after the other, in your browser. Each result keeps the name of its file. Files that need a password to open are skipped.':
     'Die Dateien werden nacheinander in Ihrem Browser verarbeitet. Jedes Ergebnis behält den Namen seiner Datei. Dateien, die zum Öffnen ein Kennwort benötigen, werden übersprungen.',
-  'Part of the app could not be loaded. Reload the page to get the current version.': 'Ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.',
   'Not a PDF file': 'Keine PDF-Datei', 'Digitally signed: a change would make the signature invalid': 'Digital signiert: Eine Änderung würde die Signatur ungültig machen', 'Needs a password to open': 'Zum Öffnen ist ein Kennwort nötig',
   'The author does not allow changes to this file': 'Der Autor erlaubt keine Änderungen an dieser Datei',
   'Already as small as these settings make it; kept unchanged': 'Mit diesen Einstellungen schon so klein wie möglich; unverändert übernommen',
@@ -678,6 +677,32 @@ const DE: Record<string, string> = {
   'Accept all': 'Alle übernehmen', 'Reject all': 'Alle verwerfen', Accept: 'Übernehmen', Reject: 'Verwerfen',
   'Field name': 'Feldname', 'Field type': 'Feldtyp', 'Date field': 'Datumsfeld', 'Radio button': 'Optionsfeld',
   'Adding fields…': 'Felder werden hinzugefügt…', 'Added {n} form field(s).': '{n} Formularfeld(er) hinzugefügt.',
+  // crashes, new versions and the session backup's storage
+  'This part of the app could not be loaded. A new version was probably published: reload the page to use it (open documents are restored).':
+    'Dieser Teil der App konnte nicht geladen werden. Wahrscheinlich wurde eine neue Version veröffentlicht: Laden Sie die Seite neu, um sie zu verwenden (geöffnete Dokumente werden wiederhergestellt).',
+  'This part of the app could not be loaded': 'Dieser Teil der App konnte nicht geladen werden',
+  'PDF-Xploder stopped working': 'PDF-Xploder funktioniert nicht mehr', 'Something went wrong here': 'Hier ist etwas schiefgegangen',
+  'Your open documents are still in memory. Save copies of them, then reload the page: with the session backup on, they also come back by themselves.':
+    'Ihre geöffneten Dokumente sind noch im Speicher. Speichern Sie Kopien davon und laden Sie dann die Seite neu: Mit eingeschalteter Sitzungssicherung kommen sie auch von selbst zurück.',
+  'This part of the app stopped working, but your documents are still open and nothing was lost. To be safe, save a copy of the document.':
+    'Dieser Teil der App funktioniert nicht mehr, aber Ihre Dokumente sind noch geöffnet und nichts ist verloren. Speichern Sie zur Sicherheit eine Kopie des Dokuments.',
+  'Save a copy': 'Kopie speichern', 'Save copies of all documents': 'Kopien aller Dokumente speichern', Reload: 'Neu laden', 'Reload anyway': 'Trotzdem neu laden',
+  'Copy error report': 'Fehlerbericht kopieren', Copied: 'Kopiert', 'Error report': 'Fehlerbericht', Later: 'Später', 'Try again': 'Erneut versuchen',
+  'Downloaded. Check your downloads folder.': 'Heruntergeladen. Sehen Sie in Ihrem Download-Ordner nach.', 'No document could be saved.': 'Es konnte kein Dokument gespeichert werden.',
+  'It names the error, the part of the app and your browser; no document content. It is not sent anywhere: to report the problem, paste it into an issue on':
+    'Er nennt den Fehler, den Teil der App und Ihren Browser, aber keine Dokumentinhalte. Er wird nirgendwohin gesendet: Um das Problem zu melden, fügen Sie ihn in ein Issue ein auf',
+  'A new version of PDF-Xploder is ready.': 'Eine neue Version von PDF-Xploder ist bereit.',
+  'A new version of PDF-Xploder was published. Reload to keep using every feature.': 'Eine neue Version von PDF-Xploder wurde veröffentlicht. Laden Sie neu, um weiter alle Funktionen zu nutzen.',
+  'Loading the new version…': 'Die neue Version wird geladen…',
+  'Unsaved changes in {names} are not kept by the session backup and are lost when the page reloads. Save them first, or reload anyway?':
+    'Ungespeicherte Änderungen in {names} sind nicht in der Sitzungssicherung und gehen beim Neuladen verloren. Zuerst speichern oder trotzdem neu laden?',
+  'Browser storage is full: your open documents are no longer backed up. Save your changes, or close documents you no longer need.':
+    'Der Browserspeicher ist voll: Ihre geöffneten Dokumente werden nicht mehr gesichert. Speichern Sie Ihre Änderungen oder schließen Sie Dokumente, die Sie nicht mehr brauchen.',
+  'Browser storage is full: unsaved changes are not backed up. Save your documents, or close ones you no longer need.':
+    'Der Browserspeicher ist voll: Ungespeicherte Änderungen werden nicht gesichert. Speichern Sie Ihre Dokumente oder schließen Sie die, die Sie nicht mehr brauchen.',
+  'The session backup is not working: unsaved changes are not backed up. Save your documents.':
+    'Die Sitzungssicherung funktioniert nicht: Ungespeicherte Änderungen werden nicht gesichert. Speichern Sie Ihre Dokumente.',
+  'The session backup works again: your open documents are kept in this browser.': 'Die Sitzungssicherung funktioniert wieder: Ihre geöffneten Dokumente werden in diesem Browser aufbewahrt.',
 };
 
 export default DE;

@@ -31,6 +31,12 @@ self.addEventListener('install', (e) => {
   );
 });
 
+// A newer version waits until the user agrees to reload (the page asks it to take over then),
+// so open tabs never mix files of two versions.
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
+});
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
