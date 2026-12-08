@@ -169,6 +169,7 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .quick { display: flex; gap: 2px; }
 .quick button { background: transparent; border: none; color: #fff; padding: 4px 6px; }
 .quick button:hover:not(:disabled) { background: rgba(255,255,255,0.15); }
+.quick button.quick-more { padding: 4px 1px; margin-left: -2px; }
 .doc-title { flex: 1; text-align: center; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 120px; }
 .tabs-bar { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border-bottom: 1px solid var(--border); padding-right: 8px; }
 .tabs-row { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; max-width: calc(100% - 76px); align-self: stretch; }
@@ -664,6 +665,12 @@ button.primary.danger-fill:hover:not(:disabled) { filter: brightness(1.08); back
 @keyframes busy { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 .busy-bar.determinate { background: var(--accent-soft); animation: none; }
 .busy-bar.determinate > div { height: 100%; background: var(--accent); transition: width 0.2s ease-out; }
+/* The running command: its name, how far it is, and Cancel. Above dialogs (Repair runs in one). */
+.progress-panel { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 66; width: min(360px, calc(100vw - 32px)); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 10px 14px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-modal); animation: toast-in 0.18s ease-out; cursor: default; }
+.progress-panel-head { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+.progress-panel-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress-panel progress { width: 100%; }
+body:has(.progress-panel) .toasts { bottom: 130px; }
 
 @media (max-width: 900px) {
   .props { display: none; }

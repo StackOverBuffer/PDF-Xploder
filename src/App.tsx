@@ -49,7 +49,8 @@ import { useLang, useT } from './lib/i18n';
 import { setPrefs, usePrefs } from './lib/prefs';
 import { PaneResizer } from './components/PaneResizer';
 import { LICENSE_URL, SOURCE_URL } from './lib/project';
-import { dismissToast, type Toast as StoreToast } from './store/store';
+import { cancelRun, dismissToast, type Toast as StoreToast } from './store/store';
+import { BusyShield } from './components/ProgressPanel';
 
 const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
   { tab: 'pages', icon: LayoutGrid, label: 'Pages' },
@@ -82,6 +83,11 @@ function useShortcuts() {
       const typing = t.isContentEditable || textInput || ['TEXTAREA', 'SELECT'].includes(t.tagName);
       const s = useStore.getState();
       const mod = e.ctrlKey || e.metaKey;
+      // Escape stops a running command that can be cancelled (the progress panel's Cancel).
+      if (s.busy && e.key === 'Escape' && s.cancellable && !s.ownProgress && !useDialog.getState().open) {
+        e.preventDefault();
+        return cancelRun();
+      }
       if (useDialog.getState().open) return;
       // While a command runs, only harmless shortcuts work (it would act on a document that is about to change).
       if (s.busy) {
@@ -298,31 +304,6 @@ function useFormFields() {
       live = false;
     };
   }, [bytes, editable, pdf]);
-}
-
-/** While a command runs: a progress bar, and a transparent layer that keeps clicks and drops from starting another one. Dialogs stay usable (e.g. to cancel OCR). */
-function BusyShield() {
-  const busy = useStore((s) => !!s.busy);
-  const progress = useStore((s) => s.progress);
-  if (!busy) return null;
-  return (
-    <>
-      {progress ? (
-        <div className="busy-bar determinate" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-          <div style={{ width: `${(100 * progress.done) / progress.total}%` }} />
-        </div>
-      ) : (
-        <div className="busy-bar" />
-      )}
-      <div
-        className="busy-shield"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => e.preventDefault()}
-        onContextMenu={(e) => e.preventDefault()}
-        onWheel={(e) => e.ctrlKey && e.preventDefault()}
-      />
-    </>
-  );
 }
 
 function Toasts() {

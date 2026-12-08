@@ -4,7 +4,7 @@ import { userMessage } from '../lib/errors';
 import type * as OrgT from '../lib/organize';
 import { ops } from '../lib/worker';
 import { org } from '../lib/worker';
-import { annotationsByPage, reportProgress, uid, useStore } from './store';
+import { allowCancel, annotationsByPage, reportProgress, uid, useStore } from './store';
 import { requirePermission } from './permissions';
 import { currentBytes, deletePages, normaliseImage } from './commands';
 import { baseName, downloadBlob, fileBytes, readAsDataUrl } from '../lib/download';
@@ -191,6 +191,7 @@ export async function deletePageList(pages: number[]) {
 export async function deleteBlankPages() {
   if (!requirePermission('assemble')) return;
   await run('Looking for blank pages…', async () => {
+    allowCancel();
     const blank = await org.findBlankPages(S().bytes!);
     if (!blank.length) return S().notify(tr('There are no blank pages.'));
     if (blank.length >= S().pageIds.length) return S().notify(tr('A document must keep at least one page.'), 'error');
@@ -307,10 +308,12 @@ export async function rotatePageList(pages: number[], delta: number) {
 /** Groups of identical pages; `visual` compares small renderings instead of the page content. */
 export async function findDuplicates(visual: boolean): Promise<number[][] | undefined> {
   return run('Looking for duplicate pages…', async () => {
+    allowCancel();
     if (!visual) return org.findDuplicatePages(S().bytes!);
     const pdf = S().pdf!;
     const thumbs: number[][] = [];
     for (let i = 1; i <= pdf.numPages; i++) {
+      reportProgress(i - 1, pdf.numPages);
       const page = await pdf.getPage(i);
       const vp = page.getViewport({ scale: 1 });
       const canvas = await renderToCanvas(page, 96 / Math.max(vp.width, vp.height));

@@ -54,6 +54,7 @@ describe('every translated string has a German entry', () => {
     ['src/lib/repair.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/components/RepairDialog.tsx', /\b(?:t|tf)\('([^']+)'/g],
     ['src/store/repairCommands.ts', /run\('([^']+)'/g],
+    ['src/lib/undoSteps.ts', /\b(?:tr|tf)\('([^']+)'|'(\{\w+\} [^']+)'/g],
     ['src/store/store.ts', /\b(?:tr|tf)\('(This (?:file was|document is) damaged[^']+)'/g],
   ];
   for (const [file, re] of sources) {
