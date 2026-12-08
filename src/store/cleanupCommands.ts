@@ -1,5 +1,5 @@
 /** Whole-document clean-ups: greyscale, sanitize, extract all images. */
-import { useStore, reportProgress } from './store';
+import { allowCancel, checkCancelled, useStore, reportProgress } from './store';
 import { requirePermission } from './permissions';
 import { load } from '../lib/pdfOps';
 import { saveDoc } from '../lib/pdfSave';
@@ -32,6 +32,7 @@ function greyAnnotation(a: Annotation): Annotation {
 export async function greyscale() {
   if (!requirePermission('modify') || !(await okToRewrite())) return;
   await S().run('Converting to greyscale…', async () => {
+    allowCancel();
     const doc = await load(S().bytes!);
     const report = await convertToGreyscale(doc, canvasCodec, reportProgress);
     const annotations = Object.fromEntries(Object.entries(S().annotations).map(([page, list]) => [page, list.map(greyAnnotation)]));
@@ -100,6 +101,7 @@ async function pngOf(rgbOrPdf: Parameters<NonNullable<typeof canvasCodec.decodeR
 export async function extractAllImages() {
   if (!requirePermission('copy')) return;
   await S().run('Extracting images…', async () => {
+    allowCancel();
     const images = await findImages(await load(S().bytes!));
     if (!images.length) return S().notify(tr('The document contains no images.'));
     const entries: ZipEntry[] = [];
@@ -119,6 +121,7 @@ export async function extractAllImages() {
       entries.push({ name: `${stem}.${img.jpeg ? 'jpg' : 'png'}`, data });
     }
     const name = baseName(S().fileName || 'document');
+    checkCancelled();
     downloadBlob(zip(entries), `${name}-images.zip`, 'application/zip');
     S().notify(
       skipped

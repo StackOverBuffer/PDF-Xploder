@@ -27,7 +27,8 @@ export async function runOcr(o: OcrOptions, onProgress: ProgressHandler, signal:
     if (S().bytes !== startBytes) throw new Error(tr('The document changed during OCR; the result was discarded.'));
     await S().commitBytes(r.bytes);
     return r.summary;
-  });
+    // The OCR dialog shows each page's progress and has its own Cancel.
+  }, { ownProgress: true });
 
   if (cancelled) S().notify(tr('OCR cancelled.'));
   else if (result) {

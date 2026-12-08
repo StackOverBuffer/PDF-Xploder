@@ -34,7 +34,7 @@ const IN_WORKER: Record<WorkerModule, Set<string>> = {
 let worker: Worker | null = null;
 let failed = false;
 let seq = 0;
-const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+const pending = new Map<number, { mod: WorkerModule; resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 
 function getWorker(): Worker | null {
   if (worker || failed || typeof Worker === 'undefined' || typeof document === 'undefined') return worker;
@@ -91,7 +91,7 @@ function send(w: Worker, mod: WorkerModule, fn: string, args: unknown[], byRef: 
     return a;
   });
   return new Promise<unknown>((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { mod, resolve, reject });
     // Arguments are copied: the caller keeps its bytes (undo history, the open document).
     w.postMessage({ id, mod, fn, args: sent, keys, lang: useLang.getState().lang });
   });
@@ -168,6 +168,21 @@ export function copyFromWorker(bytes: Uint8Array): Promise<Uint8Array | null> {
       resolve(e.data);
     };
   });
+}
+
+/**
+ * The user cancelled the running command: stop the worker, which may be deep in a long
+ * operation (a repair, a big export). Its calls fail with an AbortError, except the session
+ * backup, which is finished here instead; the next call starts a fresh worker.
+ */
+export function cancelWorkerJobs(): void {
+  if (!worker || !pending.size) return;
+  worker.terminate();
+  worker = null;
+  workerHas = new Set();
+  const calls = [...pending.values()];
+  pending.clear();
+  for (const p of calls) p.reject(p.mod === 'db' ? new Error('retry-local') : Object.assign(new Error('Cancelled.'), { name: 'AbortError' }));
 }
 
 /** Start the worker ahead of time (when the browser is idle), so the first operation does not wait for it to load. */
