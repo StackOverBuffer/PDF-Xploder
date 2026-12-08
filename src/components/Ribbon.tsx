@@ -11,7 +11,7 @@ import {
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
 } from 'lucide-react';
-import { useStore } from '../store/store';
+import { undoStepNames, useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
 import { setSplit, usePanes } from '../store/panes';
 import { isFacing } from '../lib/viewLayout';
@@ -24,7 +24,7 @@ import { useDialog } from './Dialogs';
 import { STAMPS } from '../lib/fillSign';
 import { goToHit, openSearch } from './SearchPanel';
 import { customStamps, deleteCustomStamp, placeCustomStamp, usePendingStamp } from '../store/contentActions';
-import { tr, useLang, useT } from '../lib/i18n';
+import { tf, tr, useLang, useT } from '../lib/i18n';
 import { installApp, usePwa } from '../lib/pwa';
 import { CommandSearch } from './CommandSearch';
 import { exportMeasurementsCsv } from '../store/measureCommands';
@@ -136,6 +136,7 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
           <button title={`${t('Save')} (Ctrl+S)`} disabled={noDoc} onClick={cmd.save}><Save size={16} /></button>
           <button title={`${t('Print')} (Ctrl+P)`} disabled={!canPrint} onClick={cmd.print}><Printer size={16} /></button>
           <button title={t('Undo (Ctrl+Z)')} disabled={!canUndo} onClick={() => S().run('Undoing…', () => S().undo())}><Undo2 size={16} /></button>
+          <UndoHistory disabled={!canUndo} />
           <button title={t('Redo (Ctrl+Y)')} disabled={!canRedo} onClick={() => S().run('Redoing…', () => S().redo())}><Redo2 size={16} /></button>
         </div>
         <div className="doc-title">{fileName ? `${fileName}${dirty ? ' •' : ''}` : ''}{hasDoc && !editable ? ' (read-only)' : ''}</div>
@@ -653,3 +654,36 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
     </>
   );
 }
+
+/** The steps Undo would take back, newest first: picking one undoes it and every step after it. */
+function UndoHistory({ disabled }: { disabled: boolean }) {
+  const t = useT();
+  const [at, setAt] = useState<DOMRect | null>(null);
+  // Names are worked out when the list opens, from the history as it is then.
+  const items = at
+    ? undoStepNames(S(), MAX_LISTED).map((label, i) => ({
+        label,
+        hint: i ? tf('{n} steps', { n: i + 1 }) : undefined,
+        onClick: () => {
+          const depth = S().past.length - 1 - i;
+          void S().run('Undoing…', () => S().undoTo(depth));
+        },
+      }))
+    : [];
+  return (
+    <>
+      <button
+        className="quick-more"
+        title={t('Undo history')}
+        aria-label={t('Undo history')}
+        aria-haspopup="menu"
+        disabled={disabled}
+        onClick={(e) => setAt(at ? null : e.currentTarget.getBoundingClientRect())}
+      >
+        <ChevronDown size={12} />
+      </button>
+      {at && <Menu anchor={rectAnchor(at)} items={items} onClose={() => setAt(null)} />}
+    </>
+  );
+}
+const MAX_LISTED = 30;

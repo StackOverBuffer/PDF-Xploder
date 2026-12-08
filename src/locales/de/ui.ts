@@ -681,6 +681,12 @@ const DE: Record<string, string> = {
   'Accept all': 'Alle übernehmen', 'Reject all': 'Alle verwerfen', Accept: 'Übernehmen', Reject: 'Verwerfen',
   'Field name': 'Feldname', 'Field type': 'Feldtyp', 'Date field': 'Datumsfeld', 'Radio button': 'Optionsfeld',
   'Adding fields…': 'Felder werden hinzugefügt…', 'Added {n} form field(s).': '{n} Formularfeld(er) hinzugefügt.',
+  // undo history (list next to Undo)
+  'Undo history': 'Verlauf rückgängig machen', '{n} steps': '{n} Schritte', 'Pages changed': 'Seiten geändert',
+  'Document changed': 'Dokument geändert', 'Field “{name}” filled in': 'Feld „{name}“ ausgefüllt', '{n} fields filled in': '{n} Felder ausgefüllt',
+  'Other change': 'Sonstige Änderung', '{type} added': '{type} hinzugefügt', '{n} comments added': '{n} Kommentare hinzugefügt',
+  '{type} deleted': '{type} gelöscht', '{n} comments deleted': '{n} Kommentare gelöscht', '{type} changed': '{type} geändert',
+  '{n} comments changed': '{n} Kommentare geändert',
 };
 
 export default DE;

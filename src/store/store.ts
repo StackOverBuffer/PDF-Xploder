@@ -14,6 +14,7 @@ import type { RepairReport } from '../lib/repair';
 import { DEFAULT_SCALE, type MeasureScale } from '../lib/measure';
 import { ask, askText } from '../lib/ask';
 import { openingZoom } from '../lib/prefs';
+import { stepName, type StepState } from '../lib/undoSteps';
 import { EMPTY_HISTORY, recordJump, viewerPlace, type ViewHistory } from '../lib/viewHistory';
 
 let idCounter = 0;
@@ -25,6 +26,8 @@ interface Snapshot {
   pageIds: string[];
   annotations: Record<string, Annotation[]>;
   formValues: Record<string, FieldValue>;
+  /** The busy label of the command that made the step from this state (see stepName). */
+  label?: string;
 }
 
 export interface ToolStyle {
@@ -256,6 +259,8 @@ interface Actions {
   armCheckpoint(): void;
   undo(): Promise<void>;
   redo(): Promise<void>;
+  /** Undo the latest steps down to (and with) `past[depth]` at once: one reload, not one per step. */
+  undoTo(depth: number): Promise<void>;
   markSaved(): void;
 
   setTool(t: Tool): void;
@@ -443,7 +448,7 @@ export async function hasSignatures(s: Pick<State, 'signatures' | 'originalBytes
 }
 
 /** Commands in progress (see run). */
-const running: { label: string }[] = [];
+const running: { label: string; key: string }[] = [];
 /** Aborted by Cancel; shared by the running commands (null while none runs). */
 let runAbort: AbortController | null = null;
 /** Worker calls sent before the running command started (see workerCallCount): Cancel leaves them alone. */
@@ -514,7 +519,8 @@ export const useStore = create<Store>()((set, get) => {
     armed = false;
     const s = get();
     if (!s.bytes) return;
-    const past = [...s.past, snapshot()].slice(-MAX_HISTORY);
+    const key = running[running.length - 1]?.key;
+    const past = [...s.past, { ...snapshot(), ...(key ? { label: key } : {}) }].slice(-MAX_HISTORY);
     set({ past: capHistory(past, [], s.bytes), future: [], dirty: true });
   }
 
@@ -1103,16 +1109,27 @@ export const useStore = create<Store>()((set, get) => {
       const s = get();
       const prev = s.past[s.past.length - 1];
       if (!prev) return;
-      const cur = snapshot();
+      // A step's label stays with it: in `future` on the state it leads to, back in `past` on redo.
+      const cur = { ...snapshot(), label: prev.label };
       set({ past: s.past.slice(0, -1), future: [cur, ...s.future] });
       await restore(prev);
+    },
+
+    async undoTo(depth) {
+      const s = get();
+      const target = s.past[depth];
+      if (!target) return;
+      const states = [...s.past.slice(depth + 1), snapshot()];
+      const undone = states.map((st, i) => ({ ...st, label: s.past[depth + i].label }));
+      set({ past: s.past.slice(0, depth), future: [...undone, ...s.future] });
+      await restore(target);
     },
 
     async redo() {
       const s = get();
       const next = s.future[0];
       if (!next) return;
-      const cur = snapshot();
+      const cur = { ...snapshot(), label: next.label };
       set({ past: [...s.past, cur], future: s.future.slice(1) });
       await restore(next);
     },
@@ -1160,7 +1177,7 @@ export const useStore = create<Store>()((set, get) => {
       // Labels and messages are English keys; translate them centrally. Runs can nest
       // (a command calling another), so keep a stack: the app is busy until all finish.
       // Nested runs share the outer one's Cancel.
-      const entry = { label: tr(label) };
+      const entry = { label: tr(label), key: label };
       if (!running.length) {
         runAbort = new AbortController();
         runFirstCall = workerCallCount();
@@ -1199,6 +1216,16 @@ export const useStore = create<Store>()((set, get) => {
     },
   };
 });
+
+/** The undo history's steps, newest first: what Undo, then Undo again, and so on would take back. */
+export function undoStepNames(s: Pick<State, 'past' | 'bytes' | 'pageIds' | 'annotations' | 'formValues'>, max = Infinity): string[] {
+  const names: string[] = [];
+  for (let i = s.past.length - 1; i >= 0 && names.length < max; i--) {
+    const after = s.past[i + 1] ?? (s.bytes ? (s as StepState) : s.past[i]);
+    names.push(stepName(s.past[i], after));
+  }
+  return names;
+}
 
 /** Resolves once no command is running (e.g. before opening a file the system handed over). */
 export function whenIdle(): Promise<void> {
