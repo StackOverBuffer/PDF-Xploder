@@ -7,11 +7,9 @@ import { moveFieldWidget } from '../store/commands';
 import { resolveDest, type PDFDocumentProxy } from '../lib/pdfjs';
 import type { FieldInfo, FieldValue } from '../lib/pdfOps';
 import type { PageGeom, Rect } from '../lib/types';
-import { fieldValue } from './FormsPanel';
-import { fillBlockers } from '../lib/forms';
+import { fieldValue, fillBlockers, KIND_LABEL } from '../lib/forms';
 import { tf, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
-import { KIND_LABEL } from './FieldProperties';
 import { openLinkAfterAsking, safeLinkUrl } from '../lib/ask';
 import { endPeek, peekLink } from '../lib/linkPeek';
 

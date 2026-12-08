@@ -42,10 +42,17 @@ fixed randomness and dates, and signed with the stored test identity `signer.p12
 the corpus test's (`.corpus/pdfs/*.pdf`). Options: `--jobs n`, `--timeout ms` (default 60 s);
 `FUZZ_SEED`, `FUZZ_CASES` and `FUZZ_TIMEOUT` do the same.
 
-CI runs it as the `fuzz` job with seed 1 on every push and pull request: a failure there is a
-regression. The weekly `Fuzz` workflow (`.github/workflows/fuzz.yml`, also started by hand) runs
-fresh damage with a new seed; its failing files are uploaded as the `fuzz-failures` artifact.
-Fix what they show, and add the smallest file that shows it to `tests/damagedFiles.test.ts`.
+CI runs it as the `fuzz` job with seed 1 on pull requests and pushes to `dev` and `main` that
+touch the code it tests: the same files every time, so a failure there is a regression. The
+nightly CI run tries fresh damage, a new seed each night and 400 files per seed document, and
+reports failures in the **Nightly CI is failing** issue instead of failing (see CONTRIBUTING.md);
+**CI → Run workflow** in the Actions tab takes a seed and a number of files. Failing files are
+uploaded as the `fuzz-failures` artifact. Fix what they show, and add the smallest file that
+shows it to `tests/damagedFiles.test.ts`.
+
+Slow, not hung: a file that times out next to the others is checked once more, two at a time. If
+it passes then, it is listed under "Slow under load" and does not fail the run; only a second
+timeout counts.
 
 Hangs in pdf.js itself: a file that times out is read again by pdf.js alone, without the app
 (`pdfjs-only.ts`). If that hangs too, the hang is pdf.js's (for example an endless loop on an image

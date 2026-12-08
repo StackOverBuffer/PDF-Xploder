@@ -8,7 +8,7 @@ import type { Alias, UserConfig } from 'vite';
 import app from '../../vite.config';
 
 const config = app as UserConfig;
-const aliases = Object.entries((config.resolve?.alias ?? {}) as Record<string, string>).map(([find, replacement]): Alias => ({ find, replacement }));
+const aliases = (config.resolve?.alias ?? []) as Alias[];
 
 export default {
   ...config,

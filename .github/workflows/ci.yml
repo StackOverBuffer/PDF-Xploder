@@ -1,18 +1,46 @@
 name: CI
 
+# One run per change: a pull request is checked as a pull request, and a push only on dev and main
+# (where pull requests land). A branch without a pull request is not checked; start a run on it by
+# hand from the Actions tab if needed. Every night the whole suite runs on dev, with fresh fuzz
+# damage; its failures go to one issue instead of failing the run (job "nightly-report").
 on:
   push:
+    branches: [main, dev]
   pull_request:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+    inputs:
+      fuzz_seed:
+        description: Fuzz seed (empty for seed 1, as on pull requests)
+        required: false
+      fuzz_cases:
+        description: Fuzz damaged files per seed document (empty for 150, as on pull requests)
+        required: false
+
+# A new push to a pull request cancels the run still going for the older one.
+# Runs on dev and main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Read-only token for every job unless a job asks for more.
 permissions:
   contents: read
 
+env:
+  # The nightly run checks dev (scheduled runs start on the default branch, main).
+  CHECKOUT_REF: ${{ github.event_name == 'schedule' && 'dev' || '' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -28,8 +56,11 @@ jobs:
   perf:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -39,14 +70,41 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run perf:startup
 
+  # Which slow jobs below this change needs (scripts/ci/affected.mjs): each runs when the change
+  # touches the code its test script imports, its own scripts, or dependencies and build settings.
+  # The nightly run and runs started by hand run them all.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    outputs:
+      corpus: ${{ steps.affected.outputs.corpus }}
+      fuzz: ${{ steps.affected.outputs.fuzz }}
+      pdfa: ${{ steps.affected.outputs.pdfa }}
+      perf-large: ${{ steps.affected.outputs.perf-large }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          fetch-depth: 0 # to compare with the pull request's base or the previous push
+      - id: affected
+        run: node scripts/ci/affected.mjs "$BASE"
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'push' && github.event.before || '' }}
+
   # Large documents (scripts/perf/large.ts): a 2,000-page text file and a 300 MB scan, made by
   # scripts/perf/fixtures.ts, are opened, scrolled, searched and saved in the built app; the
   # times and the browser's peak memory must stay within scripts/perf/budget.json ("large").
   perf-large:
+    needs: changes
+    if: needs.changes.outputs.perf-large == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -58,10 +116,15 @@ jobs:
   # Opens, draws, saves and qpdf-checks pdf.js's test PDFs (scripts/corpus/run.ts).
   # Problems listed in scripts/corpus/known-issues.json are reported, new ones fail the job.
   corpus:
+    needs: changes
+    if: needs.changes.outputs.corpus == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -84,19 +147,30 @@ jobs:
   # Damaged files (scripts/fuzz/): the seed documents damaged on purpose (cut off, flipped bits,
   # broken cross-reference data, deep nesting, loops, huge streams) go through opening, editing
   # and saving in the app. Refusing a file is fine; a crash, a hang, a failed save or a saved file
-  # that no longer opens fails the job. Seed 1 here, so a failure is a regression; the weekly
-  # Fuzz workflow (fuzz.yml) tries fresh damage.
+  # that no longer opens fails the job. Pull requests and pushes use seed 1, the same files every
+  # time, so a failure is a regression; a file that times out is checked again once before it
+  # counts. The nightly run tries fresh damage (a new seed each night, more files).
   fuzz:
+    needs: changes
+    if: needs.changes.outputs.fuzz == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ github.event_name == 'schedule' && 60 || 20 }}
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Replay failing files from the fuzz-failures artifact with
+      #   node_modules/.bin/vite-node scripts/fuzz/run.ts --replay <files>
       - run: node_modules/.bin/vite-node scripts/fuzz/run.ts
+        env:
+          FUZZ_SEED: ${{ inputs.fuzz_seed || github.event_name == 'schedule' && github.run_number || 1 }}
+          FUZZ_CASES: ${{ inputs.fuzz_cases || github.event_name == 'schedule' && 400 || 150 }}
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -111,10 +185,15 @@ jobs:
   # Association's reference validator (fetched pinned from Maven Central, scripts/pdfa/verapdf).
   # The runner image ships Java and Maven.
   pdfa:
+    needs: changes
+    if: needs.changes.outputs.pdfa == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -137,9 +216,11 @@ jobs:
   supply-chain:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ env.CHECKOUT_REF }}
           fetch-depth: 0 # the new-dependency check compares against the PR's base branch
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -178,10 +259,55 @@ jobs:
   # in the lockfile. Ignored advisories, each with a reason and an expiry: osv-scanner.toml.
   osv-scanner:
     runs-on: ubuntu-latest
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
       - uses: google/osv-scanner-action/osv-scanner-action@6bc832ee85d316ab9aeccf71929026841bd0e1ee # v2.7.1
         with:
           scan-args: |-
             --config=osv-scanner.toml
             --lockfile=package-lock.json
+
+  # The nightly run does not fail (each job above has continue-on-error then), so it sends no
+  # failure email. Instead this job keeps one issue, "Nightly CI is failing", up to date: opened
+  # on the first failure, its text replaced (no new comments) while it keeps failing, and closed
+  # when a night passes again.
+  nightly-report:
+    if: always() && github.event_name == 'schedule'
+    needs: [check, perf, changes, perf-large, corpus, fuzz, pdfa, supply-chain, osv-scanner]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open, update or close the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Nightly CI is failing'
+          failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name] | join(", ")')
+          issue=$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .title == \"$title\") | .number][0] // empty")
+          day=$(date -u +%Y-%m-%d)
+          if [ -n "$failed" ]; then
+            body=$(printf 'The nightly run on `dev` failed on %s.\n\nFailed jobs: %s\n\nRun: %s\n\nThis text is replaced each night while it keeps failing, and the issue closes when a night passes.' "$day" "$failed" "$RUN_URL")
+            if [ -n "$issue" ]; then
+              gh api -X PATCH "repos/$REPO/issues/$issue" -f body="$body" > /dev/null
+              echo "Updated issue #$issue: $failed"
+            else
+              gh api "repos/$REPO/issues" -f title="$title" -f body="$body" --jq '"Opened issue #\(.number)"'
+            fi
+          elif [ -n "$issue" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$issue" -f state=closed -f state_reason=completed \
+              -f body="$(printf 'The nightly run on `dev` passed again on %s: %s' "$day" "$RUN_URL")" > /dev/null
+            echo "Closed issue #$issue"
+          else
+            echo "All nightly jobs passed."
+          fi

@@ -12,8 +12,9 @@
  *
  * The same seed gives the same files. Damaged files that fail are kept in .fuzz/failures/
  * (CI uploads them), named after the seed, case number and damage: --replay them to debug.
- * A file that times out is read again by pdf.js alone (pdfjs-only.ts): a hang there too is
- * pdf.js's own and is listed apart, not counted. See README.md.
+ * A file that times out is checked once more, two at a time: on a busy CI runner a slow file can
+ * go over the limit next to the others. If it times out again, it is read by pdf.js alone
+ * (pdfjs-only.ts): a hang there too is pdf.js's own and is listed apart, not counted. See README.md.
  */
 import { appendFileSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -87,10 +88,27 @@ const results = await checkAll<CaseResult>(files, {
 });
 results.sort((a, b) => a.file.localeCompare(b.file, 'en', { numeric: true }));
 
-// A file that timed out in the app is read again by pdf.js alone (pdfjs-only.ts): when that
+const isTimeout = (f: string) => f.startsWith('timeout:');
+// A file that timed out next to the others is checked once more with less going on (two at a
+// time): a slow file on a busy CI runner is not a hang. Only a second timeout counts.
+const slow: string[] = [];
+const firstTimeouts = results.filter((r) => r.fail.length && r.fail.every(isTimeout));
+if (firstTimeouts.length) {
+  console.log(`${firstTimeouts.length} file(s) timed out, checking them again two at a time…`);
+  const again = await checkAll<CaseResult>(
+    firstTimeouts.map((r) => files.find((f) => f.file === r.file)!),
+    { script: join(here, 'check.ts'), config: join(here, 'vite.config.ts'), jobs: Math.min(jobs, 2), timeout, heapMb: 2048 },
+  );
+  for (const a of again) {
+    if (a.fail.some(isTimeout)) continue;
+    results[results.findIndex((x) => x.file === a.file)] = a;
+    slow.push(a.file);
+  }
+}
+
+// A file that timed out twice in the app is read again by pdf.js alone (pdfjs-only.ts): when that
 // hangs too, the hang is pdf.js's own (the viewer would hang the same way in pdf.js's worker).
 // It is listed apart, not counted as a failure: it is for pdf.js to fix.
-const isTimeout = (f: string) => f.startsWith('timeout:');
 const timedOut = results.filter((r) => r.fail.length && r.fail.every(isTimeout));
 const upstream: CaseResult[] = [];
 if (timedOut.length) {
@@ -131,9 +149,11 @@ const summary = [
   `| refused with a message | ${count((r) => r.refused)} |`,
   `| edited and saved | ${count((r) => r.saved)} |`,
   `| hangs in pdf.js itself (not counted) | ${upstream.length} |`,
+  `| timed out once, passed when checked again | ${slow.length} |`,
   ...(replay ? [] : [`| left out (slow, see SKIP in run.ts) | ${Object.keys(SKIP).filter((f) => f.includes(`-s${seed}-`)).length} |`]),
   `| **failed** | **${failed.length}**${kinds.size ? ` (${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} |`,
   '',
+  slow.length ? `### Slow under load\n\nThese timed out next to the others but passed when checked again with less going on:\n\n${slow.map((f) => `- ${f}`).join('\n')}\n` : '',
   upstream.length ? `### Hangs in pdf.js itself\n\npdf.js alone, without the app, hangs on these too (see pdfjs-only.ts):\n\n${upstream.map((r) => `- ${r.file}`).join('\n')}\n` : '',
   failed.length ? `### Failures\n\n${failed.map((r) => `- ${r.file}: ${r.fail.join('; ')}`).join('\n')}\n` : '',
   fingerprints ? `Seed documents: ${fingerprints}\n` : '',

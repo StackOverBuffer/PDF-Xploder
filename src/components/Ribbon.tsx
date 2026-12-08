@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import {
   MonitorDown, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
@@ -21,10 +21,8 @@ import { newFromImages } from '../store/drop';
 import * as extra from '../store/extras';
 import { selectContent, type ContentFilter } from '../store/content';
 import { useDialog } from './Dialogs';
-import { STAMPS } from './PropertiesPanel';
+import { STAMPS } from '../lib/fillSign';
 import { goToHit, openSearch } from './SearchPanel';
-import { OrganizeTab } from './OrganizeTab';
-import { BookmarksTab } from './BookmarksTab';
 import { customStamps, deleteCustomStamp, placeCustomStamp, usePendingStamp } from '../store/contentActions';
 import { tr, useLang, useT } from '../lib/i18n';
 import { installApp, usePwa } from '../lib/pwa';
@@ -38,6 +36,10 @@ import { Btn, Group, I, L, Row, SidebarBtn, Stack, ToolBtn, ZoomBox, type MenuIt
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { toggleAutoscroll, toggleFullScreen, useReading } from '../store/reading';
 import { SOURCE_URL } from '../lib/project';
+
+// Ribbon tabs used now and then load when first opened, to keep the start-up code small.
+const OrganizeTab = lazy(() => import('./OrganizeTab').then((m) => ({ default: m.OrganizeTab })));
+const BookmarksTab = lazy(() => import('./BookmarksTab').then((m) => ({ default: m.BookmarksTab })));
 
 // Greyscale and image extraction (with the image codecs they share with Compress) load on first use.
 const cleanup = {
@@ -551,8 +553,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
       </>
     )}
-    {tab === 'Organize' && <OrganizeTab />}
-    {tab === 'Bookmarks' && <BookmarksTab />}
+    {tab === 'Organize' && <Suspense fallback={null}><OrganizeTab /></Suspense>}
+    {tab === 'Bookmarks' && <Suspense fallback={null}><BookmarksTab /></Suspense>}
     {tab === 'Help' && (
       <>
         <Group label="Help">
