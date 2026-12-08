@@ -41,6 +41,7 @@
     "preview": "vite preview",
     "icons": "node scripts/icons/build-icons.mjs",
     "typecheck": "tsc -p .",
+    "check": "npm run typecheck && npm test && npm run perf:bundle",
     "test": "vitest run",
     "corpus": "vite-node scripts/corpus/run.ts",
     "perf": "npm run perf:bundle && npm run perf:startup",
