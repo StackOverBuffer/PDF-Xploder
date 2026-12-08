@@ -15,8 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import * as pdfjs from 'pdfjs-dist';
-import { setFontSource } from '../../src/lib/fonts';
-import { setSubsetWasmLoader } from '../../src/lib/subset';
+import { useLocalAssets } from './assets';
 import { readOutline } from '../../src/lib/outline';
 import { listAttachments } from '../../src/lib/attachments';
 import { getFormFields } from '../../src/lib/forms';
@@ -42,13 +41,7 @@ const require = createRequire(import.meta.url);
 const canvas = require('@napi-rs/canvas') as typeof import('@napi-rs/canvas');
 pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href;
 
-const fontFiles: Record<string, string> = {
-  sans: 'public/fonts/NotoSans-Regular.ttf',
-  sansBold: 'public/fonts/NotoSans-Bold.ttf',
-  symbols: 'public/fonts/NotoSansSymbols2-Regular.ttf',
-};
-setFontSource(async (key) => (fontFiles[key] ? new Uint8Array(await readFile(fontFiles[key])) : null));
-setSubsetWasmLoader(() => readFile(require.resolve('harfbuzzjs/dist/harfbuzz-subset.wasm')));
+useLocalAssets();
 
 const S = () => useStore.getState();
 const short = (e: unknown) => String((e as Error)?.message ?? e).split('\n')[0].slice(0, 200);

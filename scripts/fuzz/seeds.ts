@@ -7,8 +7,8 @@
  * The same on every run and machine: the randomness and the clock that end up in the files
  * (file IDs, encryption keys and salts, dates) are fixed while they are made, and the signature
  * uses a stored test identity (signer.p12, password "pw") instead of a new key each time.
- * Otherwise seed 1 in CI would damage different bytes on each run, and a failure there could
- * not be replayed.
+ * Fonts come from disk, never the web (assets.ts). Otherwise seed 1 in CI would damage
+ * different bytes than elsewhere, and a failure there could not be replayed.
  */
 import { readFile } from 'node:fs/promises';
 import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
@@ -19,6 +19,7 @@ import { addAttachment } from '../../src/lib/attachments';
 import { encrypt, ALL_PERMISSIONS } from '../../src/lib/security';
 import { readP12, signPdf } from '../../src/lib/signature';
 import type { Annotation } from '../../src/lib/types';
+import { useLocalAssets } from './assets';
 
 const base = { author: 'Fuzz', createdAt: Date.UTC(2026, 0, 2), opacity: 1, color: '#e53935' };
 const comments = (i: number): Annotation[] =>
@@ -111,6 +112,7 @@ async function reproducibly<T>(make: () => Promise<T>): Promise<T> {
 }
 
 export function makeSeeds(): Promise<Seed[]> {
+  useLocalAssets();
   return reproducibly(seeds);
 }
 
