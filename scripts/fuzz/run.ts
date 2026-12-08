@@ -16,6 +16,7 @@
  * pdf.js's own and is listed apart, not counted. See README.md.
  */
 import { appendFileSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { checkAll } from '../corpus/pool';
@@ -40,6 +41,8 @@ const here = resolve('scripts/fuzz');
 if (only && !mutations.some((m) => m.name === only)) throw new Error(`No mutation named ${only}: ${mutations.map((m) => m.name).join(', ')}`);
 
 let files: { path: string; file: string }[];
+/** The seed documents' SHA-256 (first 12 hex digits): the same on every machine, or a run there cannot be replayed here. */
+let fingerprints = '';
 if (replay) {
   files = replay.map((p) => ({ path: resolve(p), file: basename(p) }));
 } else {
@@ -47,6 +50,7 @@ if (replay) {
   rmSync(join(out, 'failures'), { recursive: true, force: true });
   mkdirSync(join(out, 'cases'), { recursive: true });
   const seeds = await makeSeeds();
+  fingerprints = seeds.map((d) => `${d.name} ${createHash('sha256').update(d.bytes).digest('hex').slice(0, 12)}`).join(', ');
   files = [];
   for (const [s, doc] of seeds.entries()) {
     // The undamaged seed first: it must open and save cleanly, or the test itself is broken.
@@ -123,6 +127,7 @@ const summary = [
   '',
   upstream.length ? `### Hangs in pdf.js itself\n\npdf.js alone, without the app, hangs on these too (see pdfjs-only.ts):\n\n${upstream.map((r) => `- ${r.file}`).join('\n')}\n` : '',
   failed.length ? `### Failures\n\n${failed.map((r) => `- ${r.file}: ${r.fail.join('; ')}`).join('\n')}\n` : '',
+  fingerprints ? `Seed documents: ${fingerprints}\n` : '',
   `Slowest: ${slowest.map((r) => `${r.file} (${(r.ms / 1000).toFixed(1)} s)`).join(', ')}`,
 ].join('\n');
 console.log(`\n${summary}`);
