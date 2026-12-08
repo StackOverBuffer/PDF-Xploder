@@ -8,11 +8,11 @@
  * new ones do. --update rewrites that list from this run (after fixing, or to accept a
  * known pdf.js limitation). A file that hangs or kills its process counts as a problem too.
  */
-import { fork, type ChildProcess } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { FileResult } from './check';
+import { checkAll } from './pool';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -26,7 +26,6 @@ const dir = resolve(args[0] ?? '.corpus/pdfs');
 const TIMEOUT = Number(process.env.CORPUS_TIMEOUT ?? 120_000);
 const knownPath = resolve('scripts/corpus/known-issues.json');
 const here = resolve('scripts/corpus');
-const viteNode = resolve('node_modules/vite-node/vite-node.mjs');
 
 const files = readdirSync(dir)
   .filter((f) => f.toLowerCase().endsWith('.pdf') && statSync(join(dir, f)).isFile())
@@ -37,67 +36,16 @@ const known: Record<string, string[]> = JSON.parse(readFileSync(knownPath, 'utf8
 /** A problem without page numbers and details, so a known issue matches across small changes. */
 const kind = (p: string) => p.replace(/ page \d+/, '').replace(/^(\w[\w ]*?):.*$/, '$1');
 
-interface Worker {
-  proc: ChildProcess;
-  busy?: { file: string; timer: NodeJS.Timeout; resolve(r: FileResult): void };
-}
-
-function spawn(): Promise<Worker> {
-  return new Promise((ready) => {
-    const proc = fork(viteNode, [join(here, 'check.ts')], {
-      execArgv: ['--max-old-space-size=3072'],
-      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-      env: { ...process.env, NODE_NO_WARNINGS: '1' },
-    });
-    const w: Worker = { proc };
-    proc.stderr!.on('data', () => {}); // pdf.js warnings
-    proc.on('message', (m: FileResult | { ready: true }) => {
-      if ('ready' in m) return ready(w);
-      const b = w.busy;
-      if (!b) return;
-      clearTimeout(b.timer);
-      w.busy = undefined;
-      b.resolve(m);
-    });
-    proc.on('exit', (code, signal) => {
-      const b = w.busy;
-      if (!b) return;
-      clearTimeout(b.timer);
-      w.busy = undefined;
-      b.resolve({ file: b.file, fail: [`crash: process exited (${signal ?? code})`], ms: 0 });
-    });
-  });
-}
-
-async function runOne(w: Worker, file: string): Promise<{ result: FileResult; dead: boolean }> {
-  let dead = false;
-  const result = await new Promise<FileResult>((res) => {
-    const timer = setTimeout(() => {
-      dead = true;
-      w.busy = undefined;
-      w.proc.kill('SIGKILL');
-      res({ file, fail: [`timeout: over ${TIMEOUT / 1000} s`], ms: TIMEOUT });
-    }, TIMEOUT);
-    w.busy = { file, timer, resolve: res };
-    w.proc.send({ path: join(dir, file), file });
-  });
-  return { result, dead: dead || w.proc.exitCode !== null || w.proc.signalCode !== null };
-}
-
 const t0 = Date.now();
-const results: FileResult[] = [];
-const queue = [...files];
-await Promise.all(
-  Array.from({ length: Math.min(jobs, files.length) }, async () => {
-    let w = await spawn();
-    for (let file = queue.shift(); file; file = queue.shift()) {
-      const { result, dead } = await runOne(w, file);
-      results.push(result);
-      if (results.length % 50 === 0) console.log(`${results.length}/${files.length} files…`);
-      if (dead) w = await spawn();
-    }
-    w.proc.kill();
-  }),
+const results = await checkAll<FileResult>(
+  files.map((file) => ({ path: join(dir, file), file })),
+  {
+    script: join(here, 'check.ts'),
+    jobs,
+    timeout: TIMEOUT,
+    heapMb: 3072,
+    progress: (n) => n % 50 === 0 && console.log(`${n}/${files.length} files…`),
+  },
 );
 results.sort((a, b) => a.file.localeCompare(b.file));
 
@@ -125,7 +73,7 @@ const summary = [
   `| saved with damage the original already had (qpdf) | ${count((r) => r.qpdfInherited)} |`,
   `| refused by pdf.js (broken on purpose) | ${count((r) => r.openError)} |`,
   `| need a password | ${count((r) => r.password)} |`,
-  `| read-only (pdf-lib cannot parse them) | ${count((r) => r.readOnly)} |`,
+  `| read-only (pdf-lib cannot parse them, or reads other pages) | ${count((r) => r.readOnly)} |`,
   `| known issues | ${Object.keys(known).filter((f) => files.includes(f)).length} |`,
   `| **new problems** | **${newProblems.length}** |`,
   '',

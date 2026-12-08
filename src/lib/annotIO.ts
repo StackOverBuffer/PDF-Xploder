@@ -426,6 +426,50 @@ function standardPrint(dict: PDFDict): string {
 /** What another editor's reshaping changes in our model. */
 const SHAPE_KEYS = ['rect', 'rects', 'paths', 'p1', 'p2', 'vertices', 'at', 'width', 'opacity', 'fill'] as const;
 
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isPt = (p: unknown): p is Pt => !!p && typeof p === 'object' && num((p as Pt).x) && num((p as Pt).y);
+const isBox = (r: unknown): r is Rect => isPt(r) && num((r as Rect).w) && num((r as Rect).h);
+const listOf = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.length > 0 && v.every(ok);
+
+/**
+ * Whether a private model read from a file has what drawing and saving it need: a known type
+ * and its geometry. A damaged file (one flipped bit in "type") must not bring in a comment
+ * that fails at every save; such a comment is read from the standard keys instead.
+ */
+function wellFormed(a: unknown): a is Annotation {
+  if (!a || typeof a !== 'object') return false;
+  const m = a as Record<string, unknown>;
+  const lined = ['ink', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'rect', 'ellipse'].includes(m.type as string);
+  if ((lined || 'width' in m) && !num(m.width)) return false;
+  if (m.type === 'text' && !num(m.fontSize)) return false;
+  switch (m.type) {
+    case 'highlight':
+    case 'underline':
+    case 'strikeout':
+      return listOf(m.rects, isBox);
+    case 'ink':
+      return Array.isArray(m.paths) && m.paths.length > 0 && m.paths.every((p) => listOf(p, isPt));
+    case 'line':
+    case 'arrow':
+      return isPt(m.p1) && isPt(m.p2);
+    case 'polygon':
+    case 'polyline':
+    case 'cloud':
+      return listOf(m.vertices, isPt);
+    case 'note':
+      return isPt(m.at);
+    case 'rect':
+    case 'ellipse':
+    case 'text':
+    case 'stamp':
+    case 'image':
+    case 'redact':
+      return isBox(m.rect);
+    default:
+      return false;
+  }
+}
+
 async function fromPrivate(dict: PDFDict, env: ParseEnv): Promise<Annotation | null> {
   const raw = text(dict.lookup(PRIVATE));
   if (!raw) return null;
@@ -434,6 +478,14 @@ async function fromPrivate(dict: PDFDict, env: ParseEnv): Promise<Annotation | n
     a = JSON.parse(raw);
   } catch {
     return null;
+  }
+  if (!wellFormed(a)) return null;
+  // Who and when, should the model have lost them: from the standard keys.
+  if (typeof a.author !== 'string' || !num(a.createdAt) || typeof a.id !== 'string') {
+    const b = base(dict, env);
+    if (typeof a.author !== 'string') a.author = b.author;
+    if (!num(a.createdAt)) a.createdAt = b.createdAt;
+    if (typeof a.id !== 'string') a.id = b.id;
   }
   const now = rectOf(dict);
   const was = a.rect0;

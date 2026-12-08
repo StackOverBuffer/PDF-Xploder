@@ -80,10 +80,20 @@ export function closePdf(pdf: PDFDocumentProxy | null | undefined): void {
   void pdf.loadingTask.destroy();
 }
 
+/** Size of a page pdf.js cannot read (A4): the document still opens, the page shows empty. */
+const UNREADABLE_PAGE: PageGeom = { view: [0, 0, 595.28, 841.89], rotation: 0 };
+
 export async function pageGeoms(pdf: PDFDocumentProxy): Promise<PageGeom[]> {
   // All requests at once: the worker answers them in one go instead of one round trip per page.
-  const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-  return pages.map((p) => ({ view: p.view.slice(0, 4) as PageGeom['view'], rotation: normRot(p.rotate) }));
+  // A damaged page must not keep the others from showing, as in pdf.js's own viewer: it gets
+  // the size of the page before it.
+  const pages = await Promise.allSettled(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
+  const geoms: PageGeom[] = [];
+  for (const p of pages) {
+    geoms.push(p.status === 'fulfilled' ? { view: p.value.view.slice(0, 4) as PageGeom['view'], rotation: normRot(p.value.rotate) } : geoms[geoms.length - 1] ?? UNREADABLE_PAGE);
+  }
+  if (pages.length && pages.every((p) => p.status === 'rejected')) throw (pages[0] as PromiseRejectedResult).reason;
+  return geoms;
 }
 
 export interface TextRun {

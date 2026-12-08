@@ -81,6 +81,31 @@ jobs:
           path: .corpus/results.json
           if-no-files-found: ignore
 
+  # Damaged files (scripts/fuzz/): the seed documents damaged on purpose (cut off, flipped bits,
+  # broken cross-reference data, deep nesting, loops, huge streams) go through opening, editing
+  # and saving in the app. Refusing a file is fine; a crash, a hang, a failed save or a saved file
+  # that no longer opens fails the job. Seed 1 here, so a failure is a regression; the weekly
+  # Fuzz workflow (fuzz.yml) tries fresh damage.
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node_modules/.bin/vite-node scripts/fuzz/run.ts
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fuzz-failures
+          path: |
+            .fuzz/failures
+            .fuzz/results.json
+          if-no-files-found: ignore
+
   # PDF/A export (src/lib/pdfa/): documents with what PDF/A forbids or requires (scripts/pdfa/
   # fixtures.ts) are converted to PDF/A-2b and -3b, and every result must pass veraPDF, the PDF
   # Association's reference validator (fetched pinned from Maven Central, scripts/pdfa/verapdf).
