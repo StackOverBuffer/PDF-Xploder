@@ -15,6 +15,7 @@ import type { OrganizeDialogName } from './OrganizeDialogs';
 import type { BookmarkDialogName } from './BookmarkDialogs';
 import '../signatureFonts.css';
 import { placeCustomStamp } from '../store/contentActions';
+import { CrashGuard } from './CrashGuard';
 
 // The bigger dialogs load the first time they are opened, not with the app.
 const BarcodesDialog = lazy(() => import('./ContentDialogs').then((m) => ({ default: m.BarcodesDialog })));
@@ -401,7 +402,12 @@ function AccessibilityDialog({ close }: { close: () => void }) {
 
 export function Dialogs() {
   const { open, close } = useDialog();
-  return <Suspense fallback={null}>{dialogFor(open, close)}</Suspense>;
+  // A dialog that crashes is replaced by a notice; the next dialog starts afresh.
+  return (
+    <CrashGuard key={open ?? ''} kind="dialog" area={`dialog: ${open}`} onClose={close}>
+      <Suspense fallback={null}>{dialogFor(open, close)}</Suspense>
+    </CrashGuard>
+  );
 }
 
 function dialogFor(open: DialogName | null, close: () => void) {

@@ -4,6 +4,9 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
 import { anyUnsavedUnprotected, useStore, type SidebarTab } from './store/store';
 import { useSession } from './store/session';
+import { backupIsWorking, useUpdate } from './store/appUpdate';
+import { CrashGuard } from './components/CrashGuard';
+import { AppNotices } from './components/AppNotices';
 import * as cmd from './store/commands';
 import { newFromImages, routeDrop } from './store/drop';
 import { dragSummary } from './lib/dropFiles';
@@ -358,6 +361,7 @@ export function App() {
   // A document being opened or restored: no start screen in between.
   const opening = useStore((s) => s.opening || (!s.pdf && !!s.bytes));
   const sidebar = useStore((s) => s.sidebar);
+  const activeTab = useStore((s) => s.activeTab);
   const showTabs = useStore((s) => s.tabs.length > 1 || !!s.pdf);
   const showProps = usePrefs((p) => p.showProps);
   const sidebarWidth = usePrefs((p) => p.sidebarWidth);
@@ -381,7 +385,9 @@ export function App() {
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       // Changes kept by the session backup come back at the next start; only warn about the rest.
-      if (anyUnsavedUnprotected(useSession.getState().enabled)) e.preventDefault();
+      // A reload for a new version has already asked about those (store/appUpdate.ts).
+      if (useUpdate.getState().reloading) return;
+      if (anyUnsavedUnprotected(backupIsWorking())) e.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -404,6 +410,7 @@ export function App() {
         )}
         {hasDoc && sidebar && (
           <aside className="sidebar">
+            <CrashGuard key={sidebar} kind="pane" area={`pane: ${sidebar}`} onClose={() => useStore.getState().setSidebar(null)}>
             <Suspense fallback={null}>
               {sidebar === 'pages' && <Thumbnails />}
               {sidebar === 'outline' && <Outline />}
@@ -414,18 +421,29 @@ export function App() {
               {sidebar === 'spelling' && <SpellPanel />}
               {sidebar === 'signatures' && <SignaturesPanel />}
             </Suspense>
+            </CrashGuard>
           </aside>
         )}
         {hasDoc && sidebar && <PaneResizer pane="sidebar" />}
-        <main className="main">{hasDoc ? <><DocBanner /><XfaBanner /><ViewerPanes /></> : opening ? <div className="main-loading" /> : <Welcome />}</main>
+        <main className="main">
+          {/* The ribbon and tabs stay usable when the page view fails: Save, or switch to another tab. */}
+          <CrashGuard key={activeTab} kind="pane" area="page view" onClose={() => {}} closeLabel="Try again">
+            {hasDoc ? <><DocBanner /><XfaBanner /><ViewerPanes /></> : opening ? <div className="main-loading" /> : <Welcome />}
+          </CrashGuard>
+        </main>
         {hasDoc && showProps && <PaneResizer pane="props" />}
-        {hasDoc && showProps && <Suspense fallback={<aside className="props" />}><PropertiesPanel /></Suspense>}
+        {hasDoc && showProps && (
+          <CrashGuard kind="pane" area="pane: properties" frame="props" onClose={() => setShowProps(false)}>
+            <Suspense fallback={<aside className="props" />}><PropertiesPanel /></Suspense>
+          </CrashGuard>
+        )}
       </div>
       {hasDoc && <StatusBar />}
       {hasDoc && reading && <Suspense fallback={null}><ReadingControls /></Suspense>}
       <Dialogs />
       {hasPeek && <Suspense fallback={null}><LinkPreview /></Suspense>}
       <BusyShield />
+      <AppNotices />
       <Toasts />
       <AskHost />
       <TitleSync />

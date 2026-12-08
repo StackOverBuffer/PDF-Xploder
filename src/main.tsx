@@ -2,12 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
-import { loadLanguage, tr, useLang } from './lib/i18n';
+import { loadLanguage, useLang } from './lib/i18n';
 import { warmUpWorker } from './lib/worker';
 import { setupPwa } from './lib/pwa';
 import { openFiles } from './store/commands';
 import { useStore } from './store/store';
 import { loadRecent, restoreSession, startAutosave } from './store/session';
+import { markFilesMissing } from './store/appUpdate';
+import { CrashGuard } from './components/CrashGuard';
 
 // German strings come in their own chunk; render once the interface language is available.
 // Everything that shows a message at startup waits for it too: a toast or busy label is
@@ -16,16 +18,17 @@ const languageReady = loadLanguage(useLang.getState().lang).catch(() => undefine
 void languageReady.then(() =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <CrashGuard kind="app" area="app">
+        <App />
+      </CrashGuard>
     </StrictMode>,
   ),
 );
 
 // A part of the app that loads on first use could not be fetched (often: a newer version
-// was published while this tab was open). Say so instead of a button doing nothing.
-window.addEventListener('vite:preloadError', () => {
-  useStore.getState().notify(tr('Part of the app could not be loaded. Reload the page to get the current version.'), 'error');
-});
+// was published while this tab was open). Offer the reload instead of a button doing nothing;
+// the command or dialog that needed it says so itself (userMessage, CrashGuard).
+window.addEventListener('vite:preloadError', markFilesMissing);
 
 // The command search matches German names too: fetch them when the browser is idle,
 // so the first search does not wait for them.

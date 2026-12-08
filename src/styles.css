@@ -788,3 +788,19 @@ body:has(.progress-panel) .toasts { bottom: 130px; }
 .barcode-preview canvas { border: 1px solid var(--border); }
 /* Measurements */
 .measure-value { font-variant-numeric: tabular-nums; }
+
+/* A part of the app that crashed (CrashGuard), and notices that stay until acted on (AppNotices). */
+.crash-notice { padding: 14px 16px; max-width: 560px; }
+.crash-notice.pane { padding: 12px; overflow: auto; }
+.crash-notice.app { margin: 10vh auto; height: fit-content; align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.crash-head { display: flex; align-items: center; gap: 8px; color: var(--danger); }
+.crash-head h2 { flex: 1; margin: 0; font-size: 15px; color: var(--text); }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.crash-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.crash-details summary { cursor: pointer; margin-top: 8px; }
+.crash-report { width: 100%; box-sizing: border-box; font: 11px ui-monospace, monospace; resize: vertical; }
+.app-notices { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 61; display: flex; flex-direction: column; gap: 6px; max-width: min(720px, 94vw); }
+.app-notice { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-text); box-shadow: 0 6px 20px rgba(0,0,0,0.3); animation: toast-in 0.18s ease-out; }
+.app-notice.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--border); }
+.app-notice span { flex: 1; }
+.app-notice .icon-btn { color: inherit; }
