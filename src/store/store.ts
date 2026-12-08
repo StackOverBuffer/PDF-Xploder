@@ -6,7 +6,7 @@ import { inheritOffscreen } from '../lib/render/offscreen';
 import { activeViewer } from '../lib/activeViewer';
 import { closePdf, countFields, openPdf, pageGeoms, PasswordCancelled, type PDFDocumentProxy } from '../lib/pdfjs';
 import { load as loadPdfLib, type FieldInfo, type FieldValue } from '../lib/pdfOps';
-import { cancelWorkerJobs, copyFromWorker, ops as opsW, sec as secW } from '../lib/worker';
+import { cancelWorkerJobs, copyFromWorker, ops as opsW, sec as secW, workerCallCount } from '../lib/worker';
 import { ALL_PERMISSIONS, allPermissionsGranted, containsAscii, inspectEncryption, opensWith, type EncryptionInfo, type Permissions, type SecuritySettings } from '../lib/security';
 import type { SignatureInfo } from '../lib/signature';
 import { tf, tr } from '../lib/i18n';
@@ -446,6 +446,8 @@ export async function hasSignatures(s: Pick<State, 'signatures' | 'originalBytes
 const running: { label: string }[] = [];
 /** Aborted by Cancel; shared by the running commands (null while none runs). */
 let runAbort: AbortController | null = null;
+/** Worker calls sent before the running command started (see workerCallCount): Cancel leaves them alone. */
+let runFirstCall = 0;
 
 /** Thrown in a command once the user pressed Cancel: it stops there and commits nothing. */
 export class CancelledError extends Error {
@@ -477,7 +479,7 @@ export function cancelRun(): void {
   if (!runAbort || runAbort.signal.aborted || !useStore.getState().cancellable) return;
   runAbort.abort(new CancelledError());
   useStore.setState({ cancelling: true });
-  cancelWorkerJobs();
+  cancelWorkerJobs(runFirstCall);
 }
 
 export const useStore = create<Store>()((set, get) => {
@@ -1159,7 +1161,10 @@ export const useStore = create<Store>()((set, get) => {
       // (a command calling another), so keep a stack: the app is busy until all finish.
       // Nested runs share the outer one's Cancel.
       const entry = { label: tr(label) };
-      if (!running.length) runAbort = new AbortController();
+      if (!running.length) {
+        runAbort = new AbortController();
+        runFirstCall = workerCallCount();
+      }
       const signal = runAbort!.signal;
       running.push(entry);
       set({ busy: entry.label, ...(opts.ownProgress ? { ownProgress: true } : {}) });
