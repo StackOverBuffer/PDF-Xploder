@@ -301,7 +301,10 @@ export function Thumbnails() {
     if (top < list.scrollTop || top + h > list.scrollTop + list.clientHeight) list.scrollTop = top - (list.clientHeight - h) / 2;
   }, [currentPage, list]);
 
-  const { from, to } = range;
+  // The range is brought up to date after rendering (updateRange): when pages were just
+  // removed (an undo, a delete), it can still reach past the last one for this render.
+  const to = Math.min(range.to, count);
+  const from = Math.min(range.from, to);
   /** Empty space standing in for the thumbnails that are not mounted (a flex item: the list's gap follows it). */
   const spacer = (h: number) => (h > 0 ? <div className="thumbs-spacer" style={{ height: h }} /> : null);
   const last = count - 1;
