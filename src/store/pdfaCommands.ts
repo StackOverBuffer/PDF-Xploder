@@ -1,5 +1,5 @@
 /** Convert › PDF/A: save an archive copy of the document (loaded on demand). */
-import { useStore } from './store';
+import { allowCancel, checkCancelled, reportProgress, useStore } from './store';
 import { requirePermission } from './permissions';
 import { buildOutput } from './commands';
 import { canvasCodec, hasSignature } from './optimizeCommands';
@@ -38,12 +38,20 @@ export function describePdfA(r: PdfAReport): { text: string; ok: boolean } {
 export async function exportPdfA(level: PdfALevel) {
   if (!S().bytes || !requirePermission('copy')) return;
   await S().run('Converting to PDF/A…', async () => {
+    allowCancel();
+    // Steps, for the progress panel; each is where Cancel takes effect.
+    const STEPS = 4;
+    reportProgress(0, STEPS);
     let bytes = await buildOutput();
     // A rewritten file cannot keep its signatures: they become empty fields, not broken ones.
     if (hasSignature(bytes)) bytes = await ops.dropStaleSignatures(bytes);
+    reportProgress(1, STEPS);
     const doc = await load(bytes);
+    reportProgress(2, STEPS);
     const report = await convertToPdfA(doc, level, canvasCodec);
+    reportProgress(3, STEPS);
     const out = await savePdfA(doc);
+    checkCancelled();
     downloadBlob(out, `${baseName(S().fileName || 'document')}-PDFA.pdf`);
     const { text, ok } = describePdfA(report);
     S().notify(text, ok ? 'info' : 'error');

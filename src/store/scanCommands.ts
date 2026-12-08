@@ -3,7 +3,7 @@
  * (black and white, specks, dark borders, brightness and contrast). Loaded on
  * first use, together with the image code it needs.
  */
-import { useStore, reportProgress } from './store';
+import { allowCancel, useStore, reportProgress } from './store';
 import { requirePermission } from './permissions';
 import { ops } from '../lib/worker';
 import { load } from '../lib/pdfOps';
@@ -134,6 +134,7 @@ export async function autoRotate(pages: number[]) {
   if (!requirePermission('assemble') || !pages.length) return;
   const start = S().bytes!;
   const result = await S().run('Detecting page orientation…', async () => {
+    allowCancel();
     const t = await findTurns(pages);
     const turned = turnedCount(t);
     if (turned) {
@@ -196,6 +197,7 @@ export async function cleanScans(pages: number[], o: CleanupOptions): Promise<bo
   if (hasSignature(S().bytes!) && !(await ask({ message: tr('This document is digitally signed. Changing it this way invalidates the signatures.'), ok: 'Continue', danger: true }))) return false;
   const start = S().bytes!;
   const r = await S().run('Cleaning up scans…', async () => {
+    allowCancel();
     const keepAngle = new Set<number>();
     if (o.deskew) for (const i of pages) if (await hasText(i)) keepAngle.add(i);
     // Orientation is judged on the pages as they are, before their pictures change.

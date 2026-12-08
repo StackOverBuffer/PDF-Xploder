@@ -1,5 +1,5 @@
 /** File › Repair: rebuild a damaged document's index and structure (see lib/repair). */
-import { useStore } from './store';
+import { allowCancel, checkCancelled, useStore } from './store';
 import { buildOutput } from './commands';
 import { ops } from '../lib/worker';
 import type { RepairReport } from '../lib/repair';
@@ -14,6 +14,7 @@ export interface RepairOutcome {
 
 /** Open `bytes` in place of the current document, as an unsaved change to the same file. */
 async function reopen(bytes: Uint8Array) {
+  checkCancelled();
   const { fileName, fileHandle } = S();
   await S().openDocument(bytes, fileName, { handle: fileHandle });
   if (S().bytes === bytes || S().originalBytes === bytes) useStore.setState({ dirty: true });
@@ -27,6 +28,7 @@ async function reopen(bytes: Uint8Array) {
 export async function repairDocument(): Promise<RepairOutcome | undefined> {
   if (!S().bytes || !S().pdf) return undefined;
   return S().run('Repairing document…', async () => {
+    allowCancel();
     const { bytes, report } = await ops.repairPdf(S().bytes!);
     if (!report.damaged) return { report, applied: false };
     const s = S();
