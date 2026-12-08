@@ -34,7 +34,9 @@ node_modules/.bin/vite-node scripts/fuzz/run.ts --mutation deep-nesting  # one k
 node_modules/.bin/vite-node scripts/fuzz/run.ts --replay .fuzz/failures/*.pdf   # check files again
 ```
 
-The same seed gives the same files, named after the seed, case number and damage
+The same seed gives the same files on every run and machine (the seed documents are made with
+fixed randomness and dates, and signed with the stored test identity `signer.p12`, password
+`pw`), named after the seed, case number and damage
 (`rich-xref-table-s1-14-delete-bytes+key-value.pdf`). Files that fail are kept in
 `.fuzz/failures/`, results in `.fuzz/results.json`. `--replay` also takes any other PDFs, such as
 the corpus test's (`.corpus/pdfs/*.pdf`). Options: `--jobs n`, `--timeout ms` (default 60 s);
@@ -44,6 +46,12 @@ CI runs it as the `fuzz` job with seed 1 on every push and pull request: a failu
 regression. The weekly `Fuzz` workflow (`.github/workflows/fuzz.yml`, also started by hand) runs
 fresh damage with a new seed; its failing files are uploaded as the `fuzz-failures` artifact.
 Fix what they show, and add the smallest file that shows it to `tests/damagedFiles.test.ts`.
+
+Hangs in pdf.js itself: a file that times out is read again by pdf.js alone, without the app
+(`pdfjs-only.ts`). If that hangs too, the hang is pdf.js's (for example an endless loop on an image
+whose `/BitsPerComponent` is an absurd number), and the viewer's pdf.js worker would hang the same
+way. Such files are listed under "Hangs in pdf.js itself" and do not fail the run: report them to
+pdf.js. Only a hang that pdf.js alone does not have counts as the app's.
 
 Known limit: an image that claims to be huge (a 192 × 1,000,000 picture in a 100 KB file)
 takes pdf.js about 15 seconds per page to decode. It does not crash, so the test only draws

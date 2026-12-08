@@ -12,7 +12,8 @@
  *
  * The same seed gives the same files. Damaged files that fail are kept in .fuzz/failures/
  * (CI uploads them), named after the seed, case number and damage: --replay them to debug.
- * See README.md.
+ * A file that times out is read again by pdf.js alone (pdfjs-only.ts): a hang there too is
+ * pdf.js's own and is listed apart, not counted. See README.md.
  */
 import { appendFileSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -74,6 +75,26 @@ const results = await checkAll<CaseResult>(files, {
 });
 results.sort((a, b) => a.file.localeCompare(b.file, 'en', { numeric: true }));
 
+// A file that timed out in the app is read again by pdf.js alone (pdfjs-only.ts): when that
+// hangs too, the hang is pdf.js's own (the viewer would hang the same way in pdf.js's worker).
+// It is listed apart, not counted as a failure: it is for pdf.js to fix.
+const isTimeout = (f: string) => f.startsWith('timeout:');
+const timedOut = results.filter((r) => r.fail.length && r.fail.every(isTimeout));
+const upstream: CaseResult[] = [];
+if (timedOut.length) {
+  const again = await checkAll(
+    timedOut.map((r) => files.find((f) => f.file === r.file)!),
+    { script: join(here, 'pdfjs-only.ts'), config: join(here, 'vite.config.ts'), jobs, timeout, heapMb: 2048 },
+  );
+  for (const a of again) {
+    if (!a.fail.some(isTimeout)) continue;
+    const r = results.find((x) => x.file === a.file)!;
+    r.fail = [];
+    r.pdfjsHangs = true;
+    upstream.push(r);
+  }
+}
+
 // The undamaged seeds must open for editing and save, or the test itself is broken.
 const seedNames = new Set(replay ? [] : files.filter((f) => !/-s\d+-\d+-/.test(f.file)).map((f) => f.file));
 for (const r of results) if (seedNames.has(r.file) && !r.saved) r.fail.push('seed: the undamaged file did not open for editing and save');
@@ -97,8 +118,10 @@ const summary = [
   `| opened read-only | ${count((r) => r.opened === 'read-only')} |`,
   `| refused with a message | ${count((r) => r.refused)} |`,
   `| edited and saved | ${count((r) => r.saved)} |`,
+  `| hangs in pdf.js itself (not counted) | ${upstream.length} |`,
   `| **failed** | **${failed.length}**${kinds.size ? ` (${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} |`,
   '',
+  upstream.length ? `### Hangs in pdf.js itself\n\npdf.js alone, without the app, hangs on these too (see pdfjs-only.ts):\n\n${upstream.map((r) => `- ${r.file}`).join('\n')}\n` : '',
   failed.length ? `### Failures\n\n${failed.map((r) => `- ${r.file}: ${r.fail.join('; ')}`).join('\n')}\n` : '',
   `Slowest: ${slowest.map((r) => `${r.file} (${(r.ms / 1000).toFixed(1)} s)`).join(', ')}`,
 ].join('\n');

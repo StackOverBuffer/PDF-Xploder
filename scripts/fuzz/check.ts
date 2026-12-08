@@ -32,6 +32,8 @@ export interface CaseResult {
   /** Why the app refused it (fine for a damaged file). */
   refused?: string;
   saved?: boolean;
+  /** Timed out, and pdf.js alone hangs on it too (run.ts): pdf.js's issue, not counted as a failure. */
+  pdfjsHangs?: boolean;
   fail: string[];
   ms: number;
 }

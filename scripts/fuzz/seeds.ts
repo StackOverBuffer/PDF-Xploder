@@ -3,6 +3,12 @@
  * test needs nothing from outside. Between them they hold what opening and saving touch:
  * comments of each kind, a form, bookmarks, an attachment, images, fonts, both kinds of
  * cross-reference data (a table and a stream with object streams), encryption and a signature.
+ *
+ * The same on every run and machine: the randomness and the clock that end up in the files
+ * (file IDs, encryption keys and salts, dates) are fixed while they are made, and the signature
+ * uses a stored test identity (signer.p12, password "pw") instead of a new key each time.
+ * Otherwise seed 1 in CI would damage different bytes on each run, and a failure there could
+ * not be replayed.
  */
 import { readFile } from 'node:fs/promises';
 import { PDFDocument, StandardFonts, rgb } from '@cantoo/pdf-lib';
@@ -11,7 +17,7 @@ import { saveDoc } from '../../src/lib/pdfSave';
 import { writeOutline } from '../../src/lib/outline';
 import { addAttachment } from '../../src/lib/attachments';
 import { encrypt, ALL_PERMISSIONS } from '../../src/lib/security';
-import { createTestCertificate, readP12, signPdf } from '../../src/lib/signature';
+import { readP12, signPdf } from '../../src/lib/signature';
 import type { Annotation } from '../../src/lib/types';
 
 const base = { author: 'Fuzz', createdAt: Date.UTC(2026, 0, 2), opacity: 1, color: '#e53935' };
@@ -63,10 +69,55 @@ export interface Seed {
   bytes: Uint8Array;
 }
 
-export async function makeSeeds(): Promise<Seed[]> {
+/** 2026-01-02, the date written into the seed files. */
+const FIXED_TIME = Date.UTC(2026, 0, 2);
+
+/** Runs `make` with crypto.getRandomValues and the clock made reproducible, then restores them. */
+async function reproducibly<T>(make: () => Promise<T>): Promise<T> {
+  const c = globalThis.crypto;
+  const getRandomValues = c.getRandomValues;
+  const RealDate = Date;
+  // xorshift32: the same bytes on every run.
+  let x = 0x2545f491;
+  const byte = () => {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    return x & 0xff;
+  };
+  c.getRandomValues = (<A extends ArrayBufferView | null>(a: A): A => {
+    if (a) {
+      const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+      for (let i = 0; i < b.length; i++) b[i] = byte();
+    }
+    return a;
+  }) as Crypto['getRandomValues'];
+  class FixedDate extends RealDate {
+    constructor(...args: ConstructorParameters<typeof RealDate> | []) {
+      if (args.length) super(...(args as ConstructorParameters<typeof RealDate>));
+      else super(FIXED_TIME);
+    }
+    static now() {
+      return FIXED_TIME;
+    }
+  }
+  globalThis.Date = FixedDate as DateConstructor;
+  try {
+    return await make();
+  } finally {
+    c.getRandomValues = getRandomValues;
+    globalThis.Date = RealDate;
+  }
+}
+
+export function makeSeeds(): Promise<Seed[]> {
+  return reproducibly(seeds);
+}
+
+async function seeds(): Promise<Seed[]> {
   const doc = await rich();
   const table = await classic(doc);
-  const identity = await readP12(await createTestCertificate({ name: 'Fuzz Signer', password: 'pw' }), 'pw');
+  const identity = await readP12(new Uint8Array(await readFile(new URL('./signer.p12', import.meta.url))), 'pw');
   return [
     { name: 'rich-xref-stream', bytes: doc },
     { name: 'rich-xref-table', bytes: table },
@@ -74,6 +125,6 @@ export async function makeSeeds(): Promise<Seed[]> {
     { name: 'encrypted-aes256', bytes: await encrypt(table, { userPassword: '', ownerPassword: 'owner', permissions: { ...ALL_PERMISSIONS, modifying: false }, algorithm: 'AES-256' }) },
     { name: 'encrypted-aes128', bytes: await encrypt(doc, { userPassword: '', ownerPassword: 'owner', permissions: ALL_PERMISSIONS, algorithm: 'AES-128' }) },
     // An incremental update with a signature: two cross-reference sections and a CMS blob.
-    { name: 'signed', bytes: await signPdf(table, { identity }) },
+    { name: 'signed', bytes: await signPdf(table, { identity, date: new Date(FIXED_TIME) }) },
   ];
 }
