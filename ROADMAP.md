@@ -13,7 +13,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 3. **Compare documents**: side by side, with a word-level text diff from the text layer, a raster-difference overlay for changed areas, and a change list that jumps between edits.
 4. **Pattern-based redaction**: find and redact personal data by pattern — IBAN and credit-card numbers with checksum validation, phone numbers, email addresses, custom regex — review the matches on the page, then apply them like Find & Redact; plus redaction code sets and blurred/pixelated overlays.
 5. ✅ **Fill & Sign and dynamic stamps**: done (Comment › Fill & Sign: check, cross, date and initials tools for forms without fields; Stamp menu: dynamic variants of Approved, Reviewed and Received that fill in author and date when placed).
-6. 🟡 **Comment workflow**: review status (accepted, rejected…), comment summary, FDF/XFDF import and export (review status, comment summary and CSV export done; FDF/XFDF still open).
+6. ✅ **Comment workflow**: done (review status (accepted, rejected…), comment summary, CSV export, and Review › Import data / Export data: comments, replies, review states and form field values as FDF or XFDF, read and written the way Acrobat does).
 7. 🟡 **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP — done (File › Batch: files in any order, one at a time, a status per file, password-protected files skipped, Bates numbers continued across the files). Still open: a saved chain of several actions, and the same DOM-free editing code as a Node command-line tool and an opt-in MCP server over stdio (Stirling-PDF's pipelines, REST API and MCP server show the demand for exactly this).
 8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
 9. ✅ **Auto-detect form fields**: done (Form › Detect fields: text, date, check box, radio and signature fields proposed from underscores, box glyphs, labelled rules, empty boxes and table cells, combs, and the rulings of scans with a text layer; reviewed on the page and in a list, accepted in one undoable step).
@@ -71,7 +71,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create Customized Dynamic Stamps (and via JavaScript console) | 🟡 (dynamic variants of standard stamps; no appearance editor) |
 | Cross Section Support for 3D PDFs | ⬜ |
 | Customize/Localize the Fonts Used for Default Stamps | ⬜ |
-| Export Comments to Data File (FDF/XFDF) / Export Selected Comments | ⬜ |
+| Export Comments to Data File (FDF/XFDF) / Export Selected Comments | 🟡 Review › Export data / Import data, all comments as FDF or XFDF; not yet only the selected ones |
 | Export Measurements to CSV | ✅ |
 | Fit Box by Text Content | ⬜ |
 | Flatten Comments | ✅ |
@@ -149,7 +149,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Identify Forms Automatically | ✅ Form › Detect fields: proposals from text, lines, boxes and rulings, reviewed and accepted on the page |
 | Reset Forms | 🟡 discard unsaved form edits |
 | Rename Duplicated Form Fields | ⬜ |
-| Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | ⬜ |
+| Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | 🟡 FDF and XFDF (Review › Import data / Export data, together with the comments); not yet XML, CSV or filling forms from a CSV file |
 | Email Form Data | ⬜ |
 | Calculate / Validate Values (JavaScript) | ⬜ (run the form's scripts in a sandbox) |
 | Field Tab Order | ⬜ |

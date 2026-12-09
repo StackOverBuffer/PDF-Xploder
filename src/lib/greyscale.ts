@@ -369,8 +369,19 @@ export async function convertToGreyscale(doc: PDFDocument, codec: ImageCodec, pr
   const report: GreyscaleReport = { contentStreams: 0, images: 0, imagesKept: 0, shadings: 0 };
   await doc.flush();
 
+  // Images first, so the progress count (pages, then images) knows its total from the start
+  // and a file without images still shows one.
+  const masks = softMasks(ctx);
+  const images: [PDFRef, PDFRawStream][] = [];
+  for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
+    if (obj instanceof PDFRawStream && obj.dict.lookup(N('Subtype')) === N('Image') && !masks.has(ref.toString())) images.push([ref, obj]);
+  }
+  const pages = doc.getPages();
+  const total = pages.length + images.length;
+
   // Page content.
-  for (const page of doc.getPages()) {
+  for (const [k, page] of pages.entries()) {
+    progress?.(k, total);
     const bytes = pageContent(page, ctx);
     if (!bytes) continue;
     const res = page.node.Resources() ?? (page.node.getInheritableAttribute(N('Resources')) as PDFDict | undefined);
@@ -381,15 +392,10 @@ export async function convertToGreyscale(doc: PDFDocument, codec: ImageCodec, pr
   }
 
   // Form XObjects (also comment and field appearances) and tiling patterns; images collected.
-  const masks = softMasks(ctx);
-  const images: [PDFRef, PDFRawStream][] = [];
   for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFStream)) continue;
     const sub = obj.dict.lookup(N('Subtype'));
-    if (sub === N('Image')) {
-      if (obj instanceof PDFRawStream && !masks.has(ref.toString())) images.push([ref, obj]);
-      continue;
-    }
+    if (sub === N('Image')) continue;
     if (sub !== N('Form') && numOf(obj.dict.lookup(N('PatternType'))) !== 1) continue;
     const bytes = streamBytes(obj);
     if (!bytes) continue;
@@ -414,12 +420,11 @@ export async function convertToGreyscale(doc: PDFDocument, codec: ImageCodec, pr
   }
 
   for (let i = 0; i < images.length; i++) {
-    progress?.(i, images.length);
+    progress?.(pages.length + i, total);
     const [ref, stream] = images[i];
     const r = await greyImage(ctx, ref, stream, codec).catch(() => 'kept' as const);
     if (r === 'converted') report.images++;
     else if (r === 'kept') report.imagesKept++;
   }
-  progress?.(images.length, images.length);
   return report;
 }
