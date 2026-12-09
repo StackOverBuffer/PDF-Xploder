@@ -6,6 +6,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from 'react';
 import { Modal } from './Dialogs';
 import { sessionTabs, useStore } from '../store/store';
+import { ops } from '../lib/worker';
+import type { Annotation } from '../lib/types';
+import type { FieldValue } from '../lib/forms';
 import { closePdf, openPdf, PasswordCancelled, renderToCanvas, type PDFDocumentProxy } from '../lib/pdfjs';
 import { askText } from '../lib/ask';
 import { fileBytes, pickFile } from '../lib/download';
@@ -26,6 +29,9 @@ interface Candidate {
   bytes?: Uint8Array;
   password?: string;
   dirty?: boolean;
+  /** An open tab's comments and form values: the editor keeps them apart from its bytes. */
+  annotations?: Annotation[][];
+  formValues?: Record<string, FieldValue>;
 }
 
 interface Opened {
@@ -45,15 +51,31 @@ function openCandidates(): Candidate[] {
     bytes: t.doc.bytes ?? undefined,
     password: t.protection.keepEncryption?.password,
     dirty: t.doc.dirty,
+    annotations: t.doc.pageIds.map((id) => t.doc.annotations[id] ?? []),
+    formValues: t.doc.formValues,
   }));
+}
+
+/**
+ * An open tab as it would be saved: its comments and filled-in fields are in the editor's
+ * model, not in its bytes, and a file picked for the comparison draws them. Without this, a
+ * document compared with its own file on disk would show every comment as a change.
+ */
+async function savedForm(c: Candidate): Promise<Uint8Array | null> {
+  const comments = c.annotations?.some((l) => l.length) ?? false;
+  const fields = !!c.formValues && Object.keys(c.formValues).length > 0;
+  if (!c.bytes || (!comments && !fields)) return null;
+  const bytes = fields ? await ops.setFormValues(c.bytes, c.formValues!) : c.bytes;
+  return comments ? ops.exportWithAnnotations(bytes, c.annotations!, { author: useStore.getState().author }) : bytes;
 }
 
 async function openCandidate(c: Candidate): Promise<Opened> {
   const s = useStore.getState();
-  if (c.tab === 'active' && s.pdf) return { name: c.name, pdf: s.pdf, own: false, dirty: !!c.dirty };
+  const built = c.tab ? await savedForm(c) : null;
+  if (c.tab === 'active' && s.pdf && !built) return { name: c.name, pdf: s.pdf, own: false, dirty: !!c.dirty };
   let tries = 0;
   const { pdf } = await openPdf(
-    c.bytes!.slice(),
+    built ?? c.bytes!.slice(),
     (retry) => {
       if (c.password !== undefined && tries++ === 0) return c.password;
       return askText({ title: 'Password', message: `${c.name}: ${tr(retry ? 'Incorrect password. Try again:' : 'This document is password protected. Enter password:')}`, password: true, ok: 'Open' });
