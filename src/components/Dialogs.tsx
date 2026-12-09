@@ -16,6 +16,7 @@ import type { BookmarkDialogName } from './BookmarkDialogs';
 import '../signatureFonts.css';
 import { placeCustomStamp } from '../store/contentActions';
 import { CrashGuard } from './CrashGuard';
+import { fingerMayDraw } from '../lib/penInput';
 
 // The bigger dialogs load the first time they are opened, not with the app.
 const BarcodesDialog = lazy(() => import('./ContentDialogs').then((m) => ({ default: m.BarcodesDialog })));
@@ -311,7 +312,7 @@ function SignatureDialog({ close }: { close: () => void }) {
             className="sig-pad"
             width={900}
             height={260}
-            onPointerDown={(e) => { drawing.current = true; canvas.current!.setPointerCapture(e.pointerId); const c = ctx(); c.beginPath(); c.moveTo(...pos(e)); grow(...pos(e)); }}
+            onPointerDown={(e) => { if (!fingerMayDraw(e)) return; drawing.current = true; canvas.current!.setPointerCapture(e.pointerId); const c = ctx(); c.beginPath(); c.moveTo(...pos(e)); grow(...pos(e)); }}
             onPointerMove={(e) => { if (!drawing.current) return; const c = ctx(); c.lineTo(...pos(e)); c.stroke(); grow(...pos(e)); setHasInk(true); }}
             onPointerUp={() => (drawing.current = false)}
           />

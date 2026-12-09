@@ -423,6 +423,8 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 /* annotation overlay */
 .annot-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
 .annot-layer.drawing { pointer-events: all; cursor: crosshair; }
+/* Drawing takes the touch: a finger (until a pen is used) or the pen draws instead of scrolling (Viewer pans by hand then). */
+.annot-layer.drawing { touch-action: none; }
 .annot-layer.drawing.tool-text { cursor: text; }
 .annot-layer.drawing.tool-note { cursor: copy; }
 .annot-layer.drawing.tool-polygon, .annot-layer.drawing.tool-polyline, .annot-layer.drawing.tool-cloud { cursor: copy; }
