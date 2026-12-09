@@ -117,6 +117,9 @@
 .rmenu, .cmdsearch-pop { animation: pop-in 0.12s ease-out; }
 .modal-backdrop { animation: fade-in 0.14s ease-out; }
 .modal { animation: modal-in 0.16s ease-out; }
+/* A click beside a dialog with changes in it: a short shake and a ring (the ring alone when the system asks for less motion). */
+@keyframes modal-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.modal.nudge { animation: modal-nudge 0.18s ease-in-out 2; box-shadow: var(--shadow-modal), 0 0 0 2px var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .busy-bar:not(.determinate) { background: var(--accent); opacity: 0.6; }
