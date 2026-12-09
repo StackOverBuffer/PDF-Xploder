@@ -1,5 +1,6 @@
 /** Preferences: changes apply at once and are remembered in this browser. */
 import { CheckRow, Modal } from './Dialogs';
+import { OfflinePrefs } from './OfflinePrefs';
 import { useStore } from '../store/store';
 import { setSessionEnabled, useSession } from '../store/session';
 import { DEFAULT_PREFS, setPrefs, usePrefs, type DefaultZoom } from '../lib/prefs';
@@ -48,6 +49,8 @@ export function PrefsDialog({ close }: { close: () => void }) {
       <CheckRow title={t('Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth. Uses more memory.')} checked={background !== 'off'} onChange={(v) => setPrefs({ backgroundDrawing: v ? 'auto' : 'off' })}>
         {t('Draw complex pages in the background (experimental)')}
       </CheckRow>
+      <h3 className="prefs-heading">{t('Offline use')}</h3>
+      <OfflinePrefs />
       <h3 className="prefs-heading">{t('Window')}</h3>
       <div className="row">
         <span className="muted small" style={{ flex: 1 }}>{t('Pane widths, open panes and the ribbon tab are remembered.')}</span>

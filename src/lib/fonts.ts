@@ -13,6 +13,9 @@
 import { PDFDocument, PDFFont, StandardFonts } from '@cantoo/pdf-lib';
 import { singleFontEngine, type TextEngine } from './appearance';
 import { subsetFont } from './subset';
+import { CDN_FONT_URLS } from './offline/pinned';
+import { fetchPinned } from './offline/verify';
+import { fontUnavailable } from './offline/notice';
 
 export type FontKey =
   | 'sans'
@@ -35,16 +38,12 @@ export type FontKey =
 /** Returns font file bytes, or null when the font is unavailable (e.g. offline). */
 export type FontSource = (key: FontKey) => Promise<Uint8Array | null>;
 
-const CDN = 'https://cdn.jsdelivr.net/npm/@expo-google-fonts';
-
 const FILES: Partial<Record<FontKey, string>> = {
   sans: 'fonts/NotoSans-Regular.ttf',
   sansBold: 'fonts/NotoSans-Bold.ttf',
   symbols: 'fonts/NotoSansSymbols2-Regular.ttf',
-  cjk: `${CDN}/noto-sans-sc@0.4.3/400Regular/NotoSansSC_400Regular.ttf`,
-  cjkBold: `${CDN}/noto-sans-sc@0.4.3/700Bold/NotoSansSC_700Bold.ttf`,
-  kr: `${CDN}/noto-sans-kr@0.4.3/400Regular/NotoSansKR_400Regular.ttf`,
-  krBold: `${CDN}/noto-sans-kr@0.4.3/700Bold/NotoSansKR_700Bold.ttf`,
+  // Fetched from jsDelivr and checked against pinned hashes (lib/offline/pinned.ts).
+  ...CDN_FONT_URLS,
 };
 
 /** Where a donor font's bytes come from; the donor table loads on demand (fontDonors.ts). */
@@ -59,9 +58,11 @@ const fetchSource: FontSource = async (key) => {
   // Bundled paths under public/ need the base URL; ?url assets and CDN addresses do not.
   const url = /^(https?:|\/)/.test(file) ? file : `${import.meta.env.BASE_URL ?? '/'}${file}`;
   try {
-    const res = await fetch(url);
-    return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
-  } catch {
+    // Pinned files are checked; a mismatch counts as unavailable.
+    return new Uint8Array((await fetchPinned(url)).bytes);
+  } catch (e) {
+    if (e instanceof Error && e.name === 'IntegrityError') console.warn(e.message);
+    if (key in CDN_FONT_URLS) fontUnavailable(key.startsWith('kr') ? 'kr' : 'cjk');
     return null;
   }
 };

@@ -18,6 +18,8 @@ export interface Question {
   value?: string;
   /** The text is a password (hidden while typing). */
   password?: boolean;
+  /** Only a message: one button that closes it (no Cancel). */
+  info?: boolean;
 }
 
 interface Pending extends Question {
@@ -42,6 +44,9 @@ function enqueue(q: Question, text: boolean): Promise<string | boolean | null> {
 
 /** A yes/no question: true when confirmed. */
 export const ask = (q: Question | string) => enqueue(typeof q === 'string' ? { message: q } : q, false) as Promise<boolean>;
+
+/** A message with one button to close it. */
+export const tell = (q: Omit<Question, 'value' | 'password' | 'danger' | 'info'>) => enqueue({ ...q, info: true }, false).then(() => undefined);
 
 /** A line of text, or null when cancelled. */
 export const askText = (q: Question) => enqueue(q, true) as Promise<string | null>;

@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { Modal, useDialog } from './Dialogs';
 import { PageScopePicker, usePageScope } from './PageScope';
 import { useCan } from '../store/permissions';
+import { ocrOfflineProblem } from '../lib/offline';
+import { tell } from '../lib/ask';
 import { runOcr, type OcrOptions, type PageProgress, type PageStatus } from '../store/ocrCommands';
 import { DEFAULT_THREADS, OCR_LANGUAGES } from '../lib/ocr/config';
 import type { OutputMode } from '../lib/ocr/writer';
@@ -71,6 +73,9 @@ export function OcrDialog({ close }: { close: () => void }) {
   const maxThreads = Math.max(4, Math.min(16, (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4));
 
   const start = async () => {
+    // Offline without the engine or a language's data: say so now rather than fail after the first pages.
+    const offline = await ocrOfflineProblem(o.langs);
+    if (offline) return tell({ title: 'No internet connection', message: offline });
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...o, threads: undefined }));
     } catch {

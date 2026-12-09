@@ -7,7 +7,8 @@
 import { allRuns, measure } from '../components/SearchPanel';
 import { excerpt, guessLanguage, spellLangFor, words, type SpellLang } from '../lib/spell/text';
 import { pageWords } from '../lib/spell/pageWords';
-import { addWord, checkWords, suggestions, type WordAt } from '../lib/spell';
+import { addWord, checkWords, isLoaded, suggestions, type WordAt } from '../lib/spell';
+import { spellOfflineProblem } from '../lib/offline';
 import { useLang, tf, tr } from '../lib/i18n';
 import { documentLang } from '../lib/docLang';
 import type { Annotation } from '../lib/types';
@@ -58,6 +59,11 @@ export async function checkDocument(lang?: SpellLang): Promise<void> {
     const l = lang ?? useSpell.getState().lang ?? (await documentLanguage());
     if (id !== runId) return;
     useSpell.setState({ lang: l });
+    // Offline without this dictionary: say so instead of failing while it loads.
+    if (!isLoaded(l)) {
+      const offline = await spellOfflineProblem(l);
+      if (offline) throw new Error(offline);
+    }
     const found: (SpellIssue & { next: string })[] = [];
     const seen = new Map<string, number>();
     const keyFor = (where: string, word: string) => {

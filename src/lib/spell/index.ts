@@ -49,6 +49,7 @@ function call<T>(body: Body): Promise<T> {
       pending.clear();
       worker?.terminate();
       worker = null;
+      loaded.clear();
       sentPersonal = false;
     };
   }
@@ -61,8 +62,18 @@ function call<T>(body: Body): Promise<T> {
   });
 }
 
+/** Dictionaries the worker has read (they stay in memory while it runs). */
+const loaded = new Set<SpellLang>();
+
+/** Whether `lang`'s dictionary is loaded already (needs no download). */
+export const isLoaded = (lang: SpellLang) => !!worker && loaded.has(lang);
+
 /** For each word, whether it is spelt correctly. */
-export const checkWords = (lang: SpellLang, words: WordAt[]) => call<boolean[]>({ type: 'check', lang, words });
+export const checkWords = (lang: SpellLang, words: WordAt[]) =>
+  call<boolean[]>({ type: 'check', lang, words }).then((r) => {
+    loaded.add(lang);
+    return r;
+  });
 
 /** Corrections for a word, best first. */
 export const suggestions = (lang: SpellLang, word: string) => call<string[]>({ type: 'suggest', lang, word });

@@ -51,6 +51,10 @@ import { PaneResizer } from './components/PaneResizer';
 import { LICENSE_URL, SOURCE_URL } from './lib/project';
 import { cancelRun, dismissToast, type Toast as StoreToast } from './store/store';
 import { BusyShield } from './components/ProgressPanel';
+import { onOfflineNotice } from './lib/offline/notice';
+
+// Fonts that cannot be fetched offline (lib/offline: fontUnavailable) are reported once as a notice.
+onOfflineNotice((message) => useStore.getState().notify(message, 'error'));
 
 const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
   { tab: 'pages', icon: LayoutGrid, label: 'Pages' },
