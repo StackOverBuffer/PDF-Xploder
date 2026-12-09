@@ -26,6 +26,10 @@ Playwright's Chromium is installed once with `npx playwright install chromium`.
    The signed file must pass the app's own signature check (`verifySignatures`) in Node.js, keep the
    form data and comments, and the app must report the signature as intact after reopening it.
 
+`moveObject.e2e.ts`: a page object moved with Edit Objects, and a form field moved with Edit form,
+must stay where they are dropped, frame by frame, until the page shows them there (never jump back
+to where they came from meanwhile), and the saved file must hold them at their new place.
+
 Each test starts with a fresh browser context: no restored session, no service worker. The open and
 save dialogs of the File System Access API are switched off, so files go through the file input and
 downloads. A page error fails the test. When a test fails, a screenshot of the page is written to

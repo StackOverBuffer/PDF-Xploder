@@ -233,6 +233,11 @@ function DesignLayer({ index, geom, scale }: Props) {
   const selected = useStore((s) => s.selectedField);
   const canDesign = useCan('designForms');
   const [drag, setDrag] = useState<DragState | null>(null);
+  /**
+   * A field just let go: its box stays where it was dropped until the fields are read again
+   * from the changed document (a new `fields` list), instead of jumping back meanwhile.
+   */
+  const [dropped, setDropped] = useState<{ name: string; widget: number; rect: VRect; fields: typeof fields } | null>(null);
   const t = useT();
 
   const boxes = fields.flatMap((f) => f.widgets.map((w, i) => ({ f, i, w })).filter(({ w }) => w.page === index));
@@ -257,14 +262,24 @@ function DesignLayer({ index, geom, scale }: Props) {
     setDrag(null);
     if (!drag.moved) return;
     const v = rectAfter(drag);
-    moveFieldWidget(drag.name, drag.widget, viewRectToPdf(geom, v));
+    const version = useStore.getState().docVersion;
+    const shown = { name: drag.name, widget: drag.widget, rect: v, fields };
+    setDropped(shown);
+    const clear = () => setDropped((d) => (d === shown ? null : d));
+    void moveFieldWidget(drag.name, drag.widget, viewRectToPdf(geom, v)).finally(() => {
+      // Not moved (refused, failed): back at once. Moved: until the fields are read again, at most a few seconds.
+      if (useStore.getState().docVersion === version) clear();
+      else window.setTimeout(clear, 4000);
+    });
   };
 
   return (
     <div className="widget-layer design" onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}>
       {boxes.map(({ f, i, w }) => {
         const base = pdfRectToView(geom, w.rect);
-        const live = drag && drag.name === f.name && drag.widget === i ? rectAfter(drag) : base;
+        const live = drag && drag.name === f.name && drag.widget === i ? rectAfter(drag)
+          : dropped && dropped.fields === fields && dropped.name === f.name && dropped.widget === i ? dropped.rect
+          : base;
         const isSel = selected?.name === f.name;
         const locked = f.props.locked;
         return (
