@@ -20,16 +20,22 @@ export interface Question {
   password?: boolean;
 }
 
+/** A question with a third button (English key): choose() answers 'ok', 'alt' or null. */
+export interface Choice extends Omit<Question, 'value' | 'password'> {
+  alt: string;
+}
+
 interface Pending extends Question {
   id: number;
   text: boolean;
+  alt?: string;
   resolve(answer: string | boolean | null): void;
 }
 
 export const useAsk = create<{ queue: Pending[] }>()(() => ({ queue: [] }));
 let nextId = 1;
 
-function enqueue(q: Question, text: boolean): Promise<string | boolean | null> {
+function enqueue(q: Question & { alt?: string }, text: boolean): Promise<string | boolean | null> {
   return new Promise((resolve) => {
     const id = nextId++;
     const done = (answer: string | boolean | null) => {
@@ -42,6 +48,9 @@ function enqueue(q: Question, text: boolean): Promise<string | boolean | null> {
 
 /** A yes/no question: true when confirmed. */
 export const ask = (q: Question | string) => enqueue(typeof q === 'string' ? { message: q } : q, false) as Promise<boolean>;
+
+/** Two ways forward and Cancel: 'ok', 'alt' or null when cancelled. */
+export const choose = (q: Choice) => enqueue(q, false).then((a) => (a === 'alt' ? 'alt' : a ? 'ok' : null));
 
 /** A line of text, or null when cancelled. */
 export const askText = (q: Question) => enqueue(q, true) as Promise<string | null>;

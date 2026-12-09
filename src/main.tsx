@@ -10,6 +10,10 @@ import { useStore } from './store/store';
 import { loadRecent, restoreSession, startAutosave } from './store/session';
 import { markFilesMissing } from './store/appUpdate';
 import { CrashGuard } from './components/CrashGuard';
+import { installPenInput } from './lib/penInput';
+
+// Before anything else listens: palm rejection keeps resting hands away from every control.
+installPenInput();
 
 // German strings come in their own chunk; render once the interface language is available.
 // Everything that shows a message at startup waits for it too: a toast or busy label is

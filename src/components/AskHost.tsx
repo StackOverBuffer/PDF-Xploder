@@ -23,6 +23,7 @@ function AskDialog() {
       footer={
         <>
           <button onClick={cancel}>{t('Cancel')}</button>
+          {q.alt && <button onClick={() => q.resolve('alt')}>{t(q.alt)}</button>}
           <button className={q.danger ? 'primary danger-fill' : 'primary'} autoFocus={!q.text} onClick={ok}>{t(q.ok ?? 'OK')}</button>
         </>
       }
