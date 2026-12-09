@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, GAP, PAD, rowAtY, rowOfPage, rowsOf, stepPage } from '../src/lib/viewLayout';
+import { computeLayout, destinationScrollTop, GAP, PAD, rowAtY, rowOfPage, rowsOf, stepPage } from '../src/lib/viewLayout';
 import type { PageGeom } from '../src/lib/types';
 
 const page = (w = 600, h = 800, rotation = 0): PageGeom => ({ view: [0, 0, w, h], rotation });
@@ -49,5 +49,17 @@ describe('page layouts', () => {
     expect(stepPage(5, 1, 6, 'facing', true)).toBe(5);
     expect(stepPage(0, -1, 6, 'continuous', false)).toBe(0);
     expect(stepPage(2, 1, 6, 'continuous', false)).toBe(3);
+  });
+});
+
+describe('scrolling to a destination', () => {
+  it('puts the line a third down the view, without showing the page before', () => {
+    // Far down the page: a third down the view.
+    expect(destinationScrollTop(1000, 600, 900)).toBe(1000 + 600 - 300);
+    // The top of the page (a table of contents entry): the page starts at the top of the view.
+    expect(destinationScrollTop(1000, 0, 900)).toBe(1000 - GAP / 2);
+    // Close to the top: never more than half the gap of the page before.
+    expect(destinationScrollTop(1000, 100, 900)).toBe(1000 - GAP / 2);
+    expect(destinationScrollTop(0, 0, 900)).toBe(0);
   });
 });

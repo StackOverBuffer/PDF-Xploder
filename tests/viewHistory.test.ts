@@ -9,6 +9,7 @@ import { EMPTY_HISTORY, HISTORY_LIMIT, recordJump, registerPlaceProbe, stepHisto
 import { stepView, turnPage } from '../src/store/viewActions';
 import { deletePages } from '../src/store/commands';
 import { peekPosition, PEEK_H, PEEK_W } from '../src/components/LinkPreview';
+import { endPeek, peekAnchorGone, peekLink, usePeek } from '../src/lib/linkPeek';
 import { makeDoc, nodePdfjs, openFresh, S } from './storeHarness';
 
 const at = (pageId: string, frac = 0) => ({ pageId, frac });
@@ -103,5 +104,28 @@ describe('link preview position', () => {
     const p = peekPosition(low, 1200, 800);
     expect(p.top + PEEK_H).toBeLessThan(700);
     expect(p.left + PEEK_W).toBeLessThanOrEqual(1200 - 8);
+  });
+});
+
+describe('link preview state', () => {
+  it('knows when the link it shows went away without the pointer leaving it', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', globalThis);
+    try {
+      const link = { isConnected: true, getBoundingClientRect: () => ({ left: 10, top: 20, bottom: 30, width: 40 }) };
+      peekLink(link as unknown as HTMLElement, async () => ({ page: 2 }));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(usePeek.getState().peek?.page).toBe(2);
+      expect(peekAnchorGone()).toBe(false);
+      // Its page view was replaced (a crash, another tab): no mouseleave comes.
+      link.isConnected = false;
+      expect(peekAnchorGone()).toBe(true);
+      endPeek();
+      expect(usePeek.getState().peek).toBeNull();
+      expect(peekAnchorGone()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 });
