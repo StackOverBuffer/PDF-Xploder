@@ -663,6 +663,11 @@ select.widget { padding: 0; }
 .reply-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .prefs-heading { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 14px 0 4px; font-weight: 600; }
 .prefs-heading:first-child { margin-top: 0; }
+.offline-group { margin: 6px 0; }
+.offline-group-label { font-weight: 600; margin-bottom: 2px; }
+.offline-row { min-height: 26px; }
+.offline-row progress { width: 90px; }
+.offline-ready { display: inline-flex; align-items: center; gap: 4px; }
 .ask-field { display: flex; flex-direction: column; gap: 8px; }
 .ask-field input { width: 100%; }
 button.primary.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
