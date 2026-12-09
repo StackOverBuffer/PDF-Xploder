@@ -81,4 +81,13 @@ describe('greyscale', () => {
     // The result still saves and loads.
     await PDFDocument.load(await doc.save());
   });
+
+  it('counts progress by page when there are no images', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]).drawRectangle({ x: 10, y: 10, width: 50, height: 50 });
+    doc.addPage([200, 200]);
+    const seen: [number, number][] = [];
+    await convertToGreyscale(doc, codec, (d, t) => seen.push([d, t]));
+    expect(seen).toEqual([[0, 2], [1, 2]]);
+  });
 });
