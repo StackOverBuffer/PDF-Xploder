@@ -9,8 +9,8 @@ import { ops, org, sec } from '../lib/worker';
 import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../lib/textImport';
 import { requirePermission } from './permissions';
 import { tf, tr } from '../lib/i18n';
-import { ask, askText } from '../lib/ask';
-import { droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, writeToHandle } from '../lib/fileAccess';
+import { ask, askText, choose } from '../lib/ask';
+import { currentStamp, diskState, droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, stampOf, writeToHandle } from '../lib/fileAccess';
 import type { SignOptions } from '../lib/signature';
 import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
 import { encodeTiff } from '../lib/tiff';
@@ -45,7 +45,7 @@ export async function openFiles(files: File[], handles: (FileSystemFileHandle | 
       await S().run('Converting…', async () => S().openInNewTab(await textFileToPdf(f), pdfNameFor(f.name)));
       continue;
     }
-    await S().run('Opening…', async () => S().openInNewTab(await fileBytes(f), f.name, { handle }));
+    await S().run('Opening…', async () => S().openInNewTab(await fileBytes(f), f.name, { handle, stamp: handle ? stampOf(f) : null }));
     if (S().fileName === f.name && S().pdf) rememberRecent(f.name, handle);
   }
 }
@@ -155,7 +155,8 @@ async function writeOut(handle: FileSystemFileHandle | null, name: string) {
     if (handle) {
       try {
         await writeToHandle(handle, out);
-        useStore.setState({ fileHandle: handle, fileName: handle.name });
+        // What the file looks like now: a later Save compares with this to notice changes made elsewhere.
+        useStore.setState({ fileHandle: handle, fileName: handle.name, fileStamp: await currentStamp(handle) });
         rememberRecent(handle.name, handle);
         S().markSaved();
         S().notify(tf('Saved to {name}', { name: handle.name }));
@@ -177,7 +178,38 @@ export async function save() {
   if (!s.bytes || !(await confirmBreakingSignatures())) return;
   // Ask for write access first, while the key press or click still counts as a user gesture.
   const handle = s.fileHandle && (await ensureWritable(s.fileHandle)) ? s.fileHandle : null;
+  if (handle && !(await confirmOverwrite(handle))) return;
   await writeOut(handle, S().fileName || 'document.pdf');
+}
+
+/**
+ * Before Save writes back to the opened file: when it was changed (by another program, or this
+ * document open in another window) or moved since it was opened or last saved here, ask instead
+ * of silently replacing it. Returns true to go on writing; false when the user cancelled or
+ * chose Save As instead (which then runs).
+ */
+async function confirmOverwrite(handle: FileSystemFileHandle): Promise<boolean> {
+  const state = await diskState(handle, S().fileStamp);
+  if (state === 'same') return true;
+  const name = handle.name;
+  const answer = await choose(
+    state === 'changed'
+      ? {
+          title: 'File changed on disk',
+          message: tf('“{name}” was changed outside this window since you opened it (by another program, or in another PDF-Xploder window). Saving replaces those changes with your version. Use Save As to keep both.', { name }),
+          ok: 'Overwrite',
+          alt: 'Save as',
+          danger: true,
+        }
+      : {
+          title: 'File not found',
+          message: tf('“{name}” was moved, renamed or deleted since you opened it. Save it under a name of your choice, or write it to its old place again.', { name }),
+          ok: 'Save in old place',
+          alt: 'Save as',
+        },
+  );
+  if (answer === 'alt') await saveAs();
+  return answer === 'ok';
 }
 
 /** Save a copy with all comments burnt into the pages (keeps the editing session as is). */

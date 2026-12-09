@@ -59,6 +59,12 @@ describe('every translated string has a German entry', () => {
     ['src/lib/offline/notice.ts', /\b(?:tr|tf)\('([^']+)'|\? '([^']+)' : '([^']+)'/g],
     ['src/components/OfflinePrefs.tsx', /\b(?:t|tf)\('([^']+)'|label: '([^']+)'/g],
     ['src/store/store.ts', /\b(?:tr|tf)\('(This (?:file was|document is) damaged[^']+)'/g],
+    // Why a button is greyed out: the second line of its tooltip.
+    ['src/store/permissions.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/Ribbon.tsx', /\bwhy=(?:"([^"]+)"|\{[^}']*'([^']+)'\})|unavailable: [^,']*'([^']+)'|t\(noDoc \? '([^']+)' : '([^']+)'\)/g],
+    ['src/components/contextMenus.tsx', /unavailable: [^,]*?'([A-Z][^']+)'/g],
+    ['src/components/SearchPanel.tsx', /\bt\('([^']+)'/g],
+    ['src/components/CommentsPanel.tsx', /\bt\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

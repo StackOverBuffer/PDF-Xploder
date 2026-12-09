@@ -6,8 +6,8 @@
  *
  * A job runs when the change touches a file its test script imports (followed through every
  * relative import, static or dynamic), its own folder under scripts/, or anything that affects
- * every job (dependencies, build and CI settings). The large-documents job drives the whole
- * built app, so any change under src/ counts for it. Without a base, or when the base cannot
+ * every job (dependencies, build and CI settings). The large-documents and end-to-end jobs
+ * drive the whole built app, so any change under src/ counts for them. Without a base, or when the base cannot
  * be compared (a new branch, a force push), every job runs.
  *
  * Writes `<job>=true|false` lines to $GITHUB_OUTPUT and a table to the job summary. Plain
@@ -19,6 +19,8 @@ import { dirname, join, normalize, relative } from 'node:path';
 
 /** Each slow job: the scripts it runs (entries) and paths that count as a whole (prefixes). */
 const JOBS = {
+  // The end-to-end tests drive the whole built app, like perf-large.
+  e2e: { entries: ['scripts/e2e/workflow.e2e.ts'], prefixes: ['scripts/e2e/', 'src/', 'public/', 'index.html', 'scripts/fuzz/signer.p12'] },
   corpus: { entries: ['scripts/corpus/run.ts', 'scripts/corpus/check.ts'], prefixes: ['scripts/corpus/'] },
   fuzz: { entries: ['scripts/fuzz/run.ts', 'scripts/fuzz/check.ts', 'scripts/fuzz/pdfjs-only.ts'], prefixes: ['scripts/fuzz/'] },
   pdfa: { entries: ['scripts/pdfa/run.ts'], prefixes: ['scripts/pdfa/'] },

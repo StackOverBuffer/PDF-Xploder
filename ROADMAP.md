@@ -171,7 +171,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Customize Layout of Panes, Custom Toolbars/Ribbons, Quick Tools | 🟡 resizable side panes; pane widths, open panes and the ribbon tab are remembered; the ribbon folds groups into drop-downs in narrow windows; ⬜ custom toolbars |
 | Export/Import/Reset Settings, Preferences | 🟡 Preferences dialog (theme, language, zoom when opening, author, session restore, layout reset); ⬜ export/import |
 | Specify the Default Ribbon Tab | ⬜ |
-| Touch-Optimized Layout | ⬜ |
+| Touch-Optimized Layout | 🟡 pinch-zoom and two-finger panning; pen palm rejection (touches ignored while a pen draws or hovers; fingers scroll instead of drawing once a pen is used); ⬜ larger touch targets |
 | Custom Fonts for Signatures/Initials | 🟡 typed signatures |
 | Launch Third-Party Applications, Browser Plugins, Per-Monitor DPI, Stroke Adjust, Vertical Toolbars | 🚫 desktop-only |
 

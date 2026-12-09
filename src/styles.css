@@ -355,6 +355,9 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 
 /* ---------------------------------------------------------- viewer */
 .viewer { flex: 1; overflow: auto; background: var(--viewer); position: relative; }
+/* One finger scrolls natively; pinching is the viewer's own zoom (Viewer.tsx). Without this, a second
+   finger that joins a scroll already under way (touch events no longer cancelable) zooms the whole app. */
+.viewer { touch-action: pan-x pan-y; }
 .split { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .split-stacked { flex-direction: column; }
 .split > .viewer { min-width: 0; min-height: 0; flex-basis: 0; }
@@ -423,6 +426,8 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 /* annotation overlay */
 .annot-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
 .annot-layer.drawing { pointer-events: all; cursor: crosshair; }
+/* Drawing takes the touch: a finger (until a pen is used) or the pen draws instead of scrolling (Viewer pans by hand then). */
+.annot-layer.drawing { touch-action: none; }
 .annot-layer.drawing.tool-text { cursor: text; }
 .annot-layer.drawing.tool-note { cursor: copy; }
 .annot-layer.drawing.tool-polygon, .annot-layer.drawing.tool-polyline, .annot-layer.drawing.tool-cloud { cursor: copy; }
@@ -605,6 +610,7 @@ select.widget { padding: 0; }
 /* ---------------------------------------------------------- dialogs */
 .modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .modal { background: var(--panel); border-radius: 10px; width: 440px; max-width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: var(--shadow-modal); }
+.modal:focus { outline: none; }
 .modal.wide { width: 640px; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { margin: 0; font-size: 15px; }

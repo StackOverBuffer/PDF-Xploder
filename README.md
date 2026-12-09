@@ -157,7 +157,8 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
 - Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
-- Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
+- Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom; on touch screens pinch to zoom and pan with two fingers
+- Pens on tablets and touch screens: the hand resting on the screen while the pen draws or hovers is ignored, and once a pen is used, fingers scroll and zoom instead of drawing
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy
 - Snapshot tool: drag a box to copy that part of the page (with comments) to the clipboard as an image; copy/save a whole page as an image
 - Attachments pane: list, save, add and remove embedded files

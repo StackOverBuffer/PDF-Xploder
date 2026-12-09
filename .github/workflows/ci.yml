@@ -79,6 +79,7 @@ jobs:
     continue-on-error: ${{ github.event_name == 'schedule' }}
     outputs:
       corpus: ${{ steps.affected.outputs.corpus }}
+      e2e: ${{ steps.affected.outputs.e2e }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
       pdfa: ${{ steps.affected.outputs.pdfa }}
       perf-large: ${{ steps.affected.outputs.perf-large }}
@@ -112,6 +113,34 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run perf:large
+
+  # End-to-end (scripts/e2e/): Chromium drives the production build the way a user does: open a
+  # form, add a note and a rectangle, fill in the fields, save, reopen the saved file, and sign it
+  # with a certificate. Each saved file is also checked in Node.js (pdf-lib and the app's own
+  # signature check). A failing test leaves a screenshot in the "e2e-failures" artifact.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-failures
+          path: .e2e/failures
+          if-no-files-found: ignore
 
   # Opens, draws, saves and qpdf-checks pdf.js's test PDFs (scripts/corpus/run.ts).
   # Problems listed in scripts/corpus/known-issues.json are reported, new ones fail the job.
@@ -276,7 +305,7 @@ jobs:
   # when a night passes again.
   nightly-report:
     if: always() && github.event_name == 'schedule'
-    needs: [check, perf, changes, perf-large, corpus, fuzz, pdfa, supply-chain, osv-scanner]
+    needs: [check, perf, changes, perf-large, e2e, corpus, fuzz, pdfa, supply-chain, osv-scanner]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

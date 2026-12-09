@@ -4,7 +4,7 @@
  * without its owner password; with it, everything is allowed.
  */
 import { useStore, type Store } from './store';
-import { tf, tr } from '../lib/i18n';
+import { tf, tr, useLang } from '../lib/i18n';
 
 export type Action =
   /** Add, change or delete comments (annotations). */
@@ -93,4 +93,35 @@ export function requirePermission(a: Action): boolean {
     'error',
   );
   return false;
+}
+
+/**
+ * Why an action is unavailable right now, translated, for the tooltip of a greyed-out
+ * button; null while it is allowed.
+ */
+export function deniedReason(s: PermState, a: Action): string | null {
+  if (!s.pdf) return tr('Open a document first');
+  if (allowed(s, a)) return null;
+  if (a === 'print' || a === 'copy') return tf('{action} is not allowed by this document’s security settings.', { action: tr(ACTION_LABELS[a]) });
+  if (!s.editable) return tr('This document is read-only.');
+  if (a === 'security') return tr('Open the document with its permissions password to change its security.');
+  return tf('{action} is not allowed by this document’s security settings.', { action: tr(ACTION_LABELS[a]) });
+}
+
+/** Reactive deniedReason for components; follows the interface language. */
+export function useDeniedReason(a: Action): string | null {
+  useLang((l) => l.lang);
+  return useStore((s) => deniedReason(s, a));
+}
+
+/**
+ * The likely reason a button is greyed out when it does not give its own: no document,
+ * a read-only document, or one whose security settings restrict editing. Null when none
+ * of these applies (the button then explains itself or needs no explanation).
+ */
+export function disabledReason(s: PermState): string | null {
+  if (!s.pdf) return tr('Open a document first');
+  if (!s.editable) return tr('This document is read-only.');
+  if (Object.values(s.permissions).some((v) => v === false)) return tr('Not allowed by this document’s security settings.');
+  return null;
 }
