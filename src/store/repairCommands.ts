@@ -15,8 +15,8 @@ export interface RepairOutcome {
 /** Open `bytes` in place of the current document, as an unsaved change to the same file. */
 async function reopen(bytes: Uint8Array) {
   checkCancelled();
-  const { fileName, fileHandle } = S();
-  await S().openDocument(bytes, fileName, { handle: fileHandle });
+  const { fileName, fileHandle, fileStamp } = S();
+  await S().openDocument(bytes, fileName, { handle: fileHandle, stamp: fileStamp });
   if (S().bytes === bytes || S().originalBytes === bytes) useStore.setState({ dirty: true });
 }
 

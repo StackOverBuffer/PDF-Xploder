@@ -27,9 +27,11 @@ vi.mock('../src/lib/sessionDb', () => ({
     }
     fake.blobs.set(id, b);
   },
-  pruneBlobs: async (keep: Set<string>) => {
+  valueKeys: async () => [...fake.kv.keys()],
+  blobKeys: async () => [...fake.blobs.keys()],
+  deleteBlobs: async (ids: Iterable<string>) => {
     fake.pruned++;
-    for (const k of [...fake.blobs.keys()]) if (!keep.has(k)) fake.blobs.delete(k);
+    for (const k of ids) fake.blobs.delete(k);
   },
   clearAll: async () => {
     fake.kv.clear();
