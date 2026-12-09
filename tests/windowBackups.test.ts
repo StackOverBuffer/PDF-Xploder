@@ -170,4 +170,25 @@ describe('session backups of several windows', () => {
     expect(fake.blobs.has('wdead~x-0')).toBe(false);
     expect(fake.blobs.has(`${aSlot}~y-0`)).toBe(true);
   });
+  it('gives a window started with the backup off a slot of its own for when it is turned on', async () => {
+    vi.resetModules();
+    const storage = new Map<string, string>();
+    tabStorage.set('A', storage);
+    vi.stubGlobal('navigator', { locks: locksFor('A') });
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) });
+    const { useStore } = await import('../src/store/store');
+    const session = await import('../src/store/session');
+    session.useSession.setState({ enabled: false, problem: null });
+    await session.restoreSession();
+    const a: Win = { id: 'A', useStore, session, restored: [] };
+    // Turned on later (here or in another window): its backup goes to its own slot.
+    session.useSession.setState({ enabled: true });
+    show(a, 'a.pdf');
+    await session.saveSession();
+    expect(backupKeys()).toEqual([expect.stringMatching(/^session:/)]);
+    // A second window does not take it over while A is open.
+    const b = await openWindow('B');
+    expect(b.restored).toEqual([]);
+    expect(backupKeys().map(docsIn)).toContainEqual(['a.pdf']);
+  });
 });

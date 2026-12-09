@@ -408,10 +408,12 @@ async function loadBackup(session: StoredSession) {
  * Returns how many documents were restored.
  */
 export async function restoreSession(): Promise<number> {
+  // Take a slot even with the backup off: turned on later, this window must not write to the
+  // shared legacy slot, which the next window would take over while this one is still open.
+  await claimOwnSlot().catch(() => {});
   if (!useSession.getState().enabled) return 0;
   const backups: { key: string; session: StoredSession }[] = [];
   try {
-    await claimOwnSlot();
     const own = ownKey();
     const keys = (await valueKeys()).filter((k) => k === LEGACY_KEY || k.startsWith(SLOT_PREFIX));
     for (const key of keys) {
