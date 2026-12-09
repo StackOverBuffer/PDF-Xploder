@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { userMessage } from '../lib/errors';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
@@ -76,6 +76,9 @@ const ENTER_SUBMITS = new Set(['text', 'number', 'password', 'search', 'email', 
  * Enter in a single-line field presses the footer's primary button, as in desktop dialogs.
  * Opening it focuses its first field (unless a field asks for autoFocus), Tab and
  * Shift+Tab stay inside it, and closing it gives focus back to what opened it.
+ * A click beside it closes it only until the user has changed something in it (typed,
+ * picked an option or drawn): from then on the click only flashes the dialog, so the
+ * work is not lost by accident; Cancel, Esc and the close button still close it.
  */
 export function Modal({ title, children, onClose, footer, wide, className = '' }: { title: string; children: ReactNode; onClose: () => void; footer?: ReactNode; wide?: boolean; className?: string }) {
   const t = useT();
@@ -126,6 +129,25 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // Whether the user has changed anything in the dialog. Events from portals opened from
+  // it (such as a menu) reach it through React too.
+  const edited = useRef(false);
+  const markEdited = () => { edited.current = true; };
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(nudgeTimer.current), []);
+  const onBackdrop = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (!edited.current) return onClose();
+    // Keep the dialog and show that it is still waiting for an answer.
+    const dialog = self.current;
+    if (!dialog) return;
+    e.preventDefault();
+    dialog.classList.remove('nudge');
+    void dialog.offsetWidth; // restart the animation
+    dialog.classList.add('nudge');
+    clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = setTimeout(() => dialog.classList.remove('nudge'), 400);
+  };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
     const el = e.target;
@@ -136,8 +158,20 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
     primary.click();
   };
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={self} className={`modal ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className="modal-backdrop" onMouseDown={onBackdrop}>
+      <div
+        ref={self}
+        className={`modal ${wide ? 'wide' : ''} ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onInput={markEdited}
+        onChange={markEdited}
+        // Drawing (a signature, for example) counts as a change too.
+        onPointerDown={(e) => { if (e.target instanceof Element && e.target.closest('canvas')) markEdited(); }}
+      >
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('Close')} title={t('Close')}><X size={18} /></button>
@@ -392,11 +426,12 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl + / Ctrl −', 'Zoom in / out'], ['Ctrl+0', 'Fit width'], ['Delete', 'Delete selected annotation'], ['Esc', 'Select tool / deselect'],
   ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['R', 'Rectangle'], ['O', 'Ellipse'],
   ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Sticky note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'], ['Alt+← / Alt+→', 'Back / forward'],
+  ['← / →, Home / End', 'Ribbon tabs (when a tab has focus)'],
   ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
 ];
 
 /** German keyboards label the keys differently. */
-const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓'], [/^Space$/, 'Leertaste']];
+const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓'], [/^Space$/, 'Leertaste'], [/Home \/ End/, 'Pos1 / Ende']];
 
 function ShortcutsDialog({ close }: { close: () => void }) {
   const t = useT();
