@@ -20,6 +20,13 @@ export interface Question {
   password?: boolean;
   /** Only a message: one button that closes it (no Cancel). */
   info?: boolean;
+  /** Label of the button that closes the dialog without confirming (English key; default Cancel). */
+  cancel?: string;
+  /**
+   * A button that does something without closing the dialog (such as copying an error report).
+   * `run` answers whether it worked; the button then shows `done` (English keys).
+   */
+  extra?: { label: string; done: string; run(): Promise<boolean> };
 }
 
 /** A question with a third button (English key): choose() answers 'ok', 'alt' or null. */

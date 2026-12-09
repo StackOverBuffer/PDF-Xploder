@@ -31,6 +31,38 @@ interface Snapshot {
   label?: string;
 }
 
+/**
+ * What the document looked like when it was last saved (or opened): undo and redo compare
+ * with it, so stepping back to that state clears the unsaved mark. Security and the private
+ * annotation model are not in the undo history: changing them keeps the document unsaved.
+ */
+interface CleanMark {
+  bytes: Uint8Array;
+  pageIds: string[];
+  annotations: Record<string, Annotation[]>;
+  formValues: Record<string, FieldValue>;
+  security: SecuritySettings | null;
+  privateData: boolean;
+}
+
+/** The current document as a clean mark, or null without one. */
+export function cleanMarkOf(s: Pick<State, 'bytes' | 'pageIds' | 'annotations' | 'formValues' | 'security' | 'privateData'>): CleanMark | null {
+  return s.bytes ? { bytes: s.bytes, pageIds: s.pageIds, annotations: s.annotations, formValues: s.formValues, security: s.security, privateData: s.privateData } : null;
+}
+
+/** Whether a history state (with the document's current security) is the saved one. */
+function isCleanState(snap: Snapshot, mark: CleanMark | null, s: Pick<State, 'security' | 'privateData'>): boolean {
+  return (
+    !!mark &&
+    snap.bytes === mark.bytes &&
+    snap.pageIds === mark.pageIds &&
+    snap.annotations === mark.annotations &&
+    snap.formValues === mark.formValues &&
+    s.security === mark.security &&
+    s.privateData === mark.privateData
+  );
+}
+
 export interface ToolStyle {
   color: string;
   fill: string | null;
@@ -172,6 +204,11 @@ interface State {
   fileStamp: FileStamp | null;
   /** Saved at least once: the opened bytes no longer match what the user has on disk. */
   savedOnce: boolean;
+  /**
+   * The state last saved or opened (see CleanMark): undo back to it clears `dirty`. null when no
+   * history state matches what is on disk (a repaired or new document, a restored session).
+   */
+  cleanMark: CleanMark | null;
   signatures: SignatureInfo[];
   past: Snapshot[];
   future: Snapshot[];
@@ -363,6 +400,7 @@ const initialDoc = {
   fileHandle: null as FileSystemFileHandle | null,
   fileStamp: null as FileStamp | null,
   savedOnce: false,
+  cleanMark: null as CleanMark | null,
   fileName: '',
   bytes: null,
   pdf: null,
@@ -558,6 +596,7 @@ export const useStore = create<Store>()((set, get) => {
     }
     const cur = get();
     const n = snap.pageIds.length;
+    const clean = isCleanState(snap, cur.cleanMark, cur);
     // One update, so views never see geometry and page ids of different lengths.
     set({
       ...doc,
@@ -572,11 +611,14 @@ export const useStore = create<Store>()((set, get) => {
       contentEditing: null,
       selectedPages: cur.selectedPages.filter((i) => i < n),
       currentPage: Math.min(cur.currentPage, n - 1),
-      dirty: true,
+      // Back at the saved state: nothing left to save.
+      dirty: !clean,
       // Hits are positions in the page text: only a change of the bytes moves them (the search
       // pane then searches again). Undoing comments, e.g. redaction marks, keeps them.
       ...(doc.bytes ? { search: { ...cur.search, hits: [], index: -1 } } : {}),
     });
+    // Open popups make a new comment list: it is the saved state all the same.
+    if (clean) set({ cleanMark: cleanMarkOf(get()) });
   }
 
   /** Whether the document has XFA form data, and whether it is all the form there is. */
@@ -761,6 +803,8 @@ export const useStore = create<Store>()((set, get) => {
       // Measuring goes on at the scale of the measurements already in the file.
       measureScale: Object.values(annotations).flat().map((a) => ('measure' in a ? a.measure?.scale : undefined)).find(Boolean) ?? DEFAULT_SCALE,
     });
+    // Undo coming back to this state means nothing is left to save; not so after a repair.
+    set({ cleanMark: repaired ? null : cleanMarkOf(get()) });
     if (repaired) {
       set({ dirty: true });
       get().notify(tf('This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.', { n: loaded.geoms.length }));
@@ -1016,7 +1060,9 @@ export const useStore = create<Store>()((set, get) => {
       if (keepCurrent) park();
       const restored = docs.map(({ doc, scroll }) => {
         const id = newTabId();
-        parked.set(id, { ...initialDoc, ...doc, scroll });
+        const d = { ...initialDoc, ...doc };
+        // A document restored without unsaved changes is as on disk: undo may come back to it.
+        parked.set(id, { ...d, cleanMark: doc.dirty ? null : cleanMarkOf(d), scroll });
         return { id, fileName: doc.fileName, dirty: doc.dirty };
       });
       const others = keepCurrent ? get().tabs : get().tabs.filter((t) => t.id !== s.activeTab);
@@ -1093,6 +1139,8 @@ export const useStore = create<Store>()((set, get) => {
         },
         ...(opts.quiet ? {} : { dirty: true }),
       });
+      // Opening a popup is not a change: when there is nothing to save, its state is the saved one.
+      if (opts.quiet && !get().dirty && get().cleanMark) set({ cleanMark: cleanMarkOf(get()) });
     },
 
     deleteAnnotation(pageId, id) {
@@ -1144,7 +1192,7 @@ export const useStore = create<Store>()((set, get) => {
       await restore(next);
     },
 
-    markSaved: () => set({ dirty: false, savedOnce: true }),
+    markSaved: () => set({ dirty: false, savedOnce: true, cleanMark: cleanMarkOf(get()) }),
 
     setTool: (tool) =>
       set({

@@ -10,6 +10,8 @@ import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../li
 import { requirePermission } from './permissions';
 import { tf, tr } from '../lib/i18n';
 import { ask, askText, choose } from '../lib/ask';
+import { checkSavedFile, describeProblemForReport, fieldNames, type SaveExpectation, type SaveProblem } from '../lib/saveCheck';
+import { crashReport } from '../lib/crashReport';
 import { currentStamp, diskState, droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, stampOf, writeToHandle } from '../lib/fileAccess';
 import type { SignOptions } from '../lib/signature';
 import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
@@ -147,10 +149,74 @@ function warnPdfA1Transparency() {
   s.notify(tr('This file claims PDF/A-1, which does not allow transparency: its highlights and see-through comments make it fail PDF/A-1 validation.'), 'error');
 }
 
+/** What the saved file must hold: the editor's pages, comments and form fields. */
+async function saveExpectation(): Promise<SaveExpectation> {
+  const s = S();
+  const fields = s.pdf ? await fieldNames(s.pdf).catch(() => []) : [];
+  const passwords = [s.security?.userPassword, s.keepEncryption?.password, s.lock?.userPassword].filter((p): p is string => typeof p === 'string');
+  return { pages: s.pageIds.length, commentsPerPage: annotationsByPage(s).map((l) => l.length), fields, passwords };
+}
+
+/** The problem in the user's language. */
+function problemMessage(p: SaveProblem): string {
+  switch (p.kind) {
+    case 'unreadable':
+      return tr('The new file could not be read back.');
+    case 'password':
+      return tr('The new file does not open with its password.');
+    case 'pages':
+      return tf('The new file has {found} pages instead of {expected}.', { found: p.found, expected: p.expected });
+    case 'comments':
+      return tf('Comments are missing on page {page} of the new file.', { page: p.page });
+    case 'fields': {
+      const names = p.missing.slice(0, 5).join(', ') + (p.missing.length > 5 ? ', …' : '');
+      return tf('Form fields are missing from the new file: {names}.', { names });
+    }
+  }
+}
+
+/**
+ * The new file failed its check: nothing was written or downloaded. Say so, offer the new
+ * file as a separate download (to look at, or to keep anyway) and an error report to copy.
+ */
+async function saveCheckFailed(out: Uint8Array, problem: SaveProblem, handle: FileSystemFileHandle | null, name: string) {
+  console.warn('The saved file failed its check', problem);
+  const report = crashReport({
+    area: `save check (${handle ? 'write to file' : 'download'})`,
+    error: { name: 'SaveCheckError', message: describeProblemForReport(problem) },
+  });
+  const kept = handle
+    ? tf('“{name}” was left unchanged.', { name: handle.name })
+    : tr('The file was not downloaded.');
+  const download = await ask({
+    title: 'Save check failed',
+    message: `${tr('PDF-Xploder reads every file back before saving it, and this one did not pass:')} ${problemMessage(problem)}\n\n${kept} ${tr('Your changes are still open here. You can download the new file separately to look at it.')}`,
+    ok: 'Download new file',
+    cancel: 'Close',
+    extra: {
+      label: 'Copy error report',
+      done: 'Copied',
+      run: () => navigator.clipboard.writeText(report).then(() => true, () => false),
+    },
+  });
+  if (download) downloadBlob(out, `${baseName(name)}-${tr('unchecked')}.pdf`);
+}
+
 /** Build the file and write it to `handle`, or download it as `name` when there is none or writing fails. */
 async function writeOut(handle: FileSystemFileHandle | null, name: string) {
+  let failed: { out: Uint8Array; problem: SaveProblem } | null = null;
   await S().run('Saving…', async () => {
+    // The file as opened goes back byte for byte: there is nothing new to check.
+    const verbatim = unchangedSinceOpen();
+    const expect = verbatim ? null : await saveExpectation();
     const out = await buildFileForSave();
+    if (expect) {
+      const problem = await checkSavedFile(out, expect).catch((e): SaveProblem => ({ kind: 'unreadable', error: String(e) }));
+      if (problem) {
+        failed = { out, problem };
+        return;
+      }
+    }
     warnPdfA1Transparency();
     if (handle) {
       try {
@@ -170,6 +236,8 @@ async function writeOut(handle: FileSystemFileHandle | null, name: string) {
     downloadBlob(out, name);
     S().markSaved();
   });
+  const f = failed as { out: Uint8Array; problem: SaveProblem } | null;
+  if (f) await saveCheckFailed(f.out, f.problem, handle, name);
 }
 
 /** Save: write back to the opened file where the browser allows it (Chrome, Edge), else download. */

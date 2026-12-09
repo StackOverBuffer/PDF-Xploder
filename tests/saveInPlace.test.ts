@@ -6,6 +6,13 @@ vi.mock('../src/lib/download', async (orig) => ({
   downloadBlob: (_data: Uint8Array, name: string) => void downloads.push(name),
 }));
 
+// The bytes here are a stand-in, not a readable PDF: the check of saved files (saveCheck.test.ts)
+// would stop every rebuilt save.
+vi.mock('../src/lib/saveCheck', async (orig) => ({
+  ...(await orig<typeof import('../src/lib/saveCheck')>()),
+  checkSavedFile: async () => null,
+}));
+
 const { useStore } = await import('../src/store/store');
 const { save } = await import('../src/store/commands');
 const { useAsk } = await import('../src/lib/ask');
