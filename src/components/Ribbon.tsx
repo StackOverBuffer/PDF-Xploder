@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
-  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput,
+  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -637,6 +637,9 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             { label: 'XFDF (XML)', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('xfdf')) },
             { label: 'FDF', onClick: () => void import('../store/dataExchange').then((m) => m.exportCommentData('fdf')) },
           ]} />
+        </Group>
+        <Group label="Compare">
+          <Btn icon={<GitCompareArrows size={L} />} label="Compare documents" title="Show what changed between two versions of a document, side by side" onClick={() => show('compare')} />
         </Group>
         <Group label="Signatures">
           <SidebarBtn tab="signatures" icon={<ShieldCheck size={L} />} label="Validate" />

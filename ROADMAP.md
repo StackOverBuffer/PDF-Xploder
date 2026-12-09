@@ -10,7 +10,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 
 1. ✅ **Interleave duplex scans and booklet printing**: done (Organize › Interleave Pages… combines a front-sides and a back-sides scan, in reverse order too, for stacks that were re-fed; Print › Imposition: Booklet orders the pages so two-sided printing folds them into a saddle-stitched booklet; Poster tiles a page over several sheets with an overlap for gluing; Save as PDF stores every print layout — N-up, booklet, poster — as a file).
 2. ✅ **Optimize / compress documents**: done (File › Compress, Share › Compress): presets plus custom quality and resolution, images downsampled by their resolution on the page, CMYK/JPEG 2000 images converted through pdf.js (except for the print preset), duplicate fonts and images merged, unused objects, thumbnails and metadata removed, object streams; size before and after with Undo. Still open: subsetting fully embedded fonts.
-3. **Compare documents**: side by side, with a word-level text diff from the text layer, a raster-difference overlay for changed areas, and a change list that jumps between edits.
+3. ✅ **Compare documents**: done (Review › Compare documents: side by side or overlaid, a word-level text diff from the text layer with pages paired by their text, changed pictures and layout found by comparing the rendered pages, differing pixels tinted, and a change list that jumps between edits). Still open: a comparison report as a PDF, and ignoring case or punctuation.
 4. **Pattern-based redaction**: find and redact personal data by pattern — IBAN and credit-card numbers with checksum validation, phone numbers, email addresses, custom regex — review the matches on the page, then apply them like Find & Redact; plus redaction code sets and blurred/pixelated overlays.
 5. ✅ **Fill & Sign and dynamic stamps**: done (Comment › Fill & Sign: check, cross, date and initials tools for forms without fields; Stamp menu: dynamic variants of Approved, Reviewed and Received that fill in author and date when placed).
 6. 🟡 **Comment workflow**: review status (accepted, rejected…), comment summary, FDF/XFDF import and export (review status, comment summary and CSV export done; FDF/XFDF still open).
@@ -214,7 +214,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Redact Documents | ✅ |
 | Find and Redact, Redaction Code Sets, Blurred/Pixelated Overlays | 🟡 find and redact (exact boxes around every match); ⬜ pattern-based redaction (IBAN, credit card with checksum validation, email, phone, custom regex) with a review list; ⬜ code sets; ⬜ blurred/pixelated overlays |
 | Sanitize Documents | ✅ scripts (JavaScript, launch actions, XFA), form submission and remote actions, attachments, metadata, thumbnails and private data, each optional |
-| Compare Documents | ⬜ side by side, word-level text diff plus a raster-difference overlay; change list jumps between edits |
+| Compare Documents | ✅ side by side or overlaid, word-level text diff plus a raster-difference overlay; change list jumps between edits; ⬜ comparison report |
 | Layers Pane, Add/Edit/Merge/Remove/Reorder Layers, Links to Layers, Flatten Layers | 🟡 objects can be moved to existing or new layers; ⬜ layers pane |
 | Attachments, Comments, Signatures, Thumbnails, Properties Panes | ✅ |
 | Content, Destinations, Links, History, 3D Model Tree Panes | ⬜ |
@@ -336,6 +336,6 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Enhanced OCR Engine | ✅ |
 | Create and Edit Fillable Forms | ✅ |
 | Create Customized Dynamic Stamps | 🟡 (dynamic variants of standard stamps; no appearance editor) |
-| Compare Documents | ⬜ |
+| Compare Documents | ✅ |
 | Identify Forms Automatically | ✅ |
 | Add Placeholder Tool | ⬜ |
