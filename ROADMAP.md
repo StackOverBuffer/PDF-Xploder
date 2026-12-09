@@ -302,6 +302,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Word Count / Document Statistics | ⬜ |
 | Automation for scripts and AI agents (MCP server) | ⬜ the editing code in `src/lib/` is DOM-free (`bytes → bytes`), so a Node command-line tool and an opt-in MCP server over stdio can reuse it: open, inspect, extract text, organize pages, comment, fill forms, protect, save. Later, tools in the open app through WebMCP where browsers support it |
 | Corpus test in CI (open, render and save the pdf.js test files; check saved files with qpdf) | ✅ all ~1,100 files in the pdf.js repository: every page drawn, comments imported, saved, reopened and checked with qpdf, in about 2 minutes; new problems fail CI (`scripts/corpus/`) |
+| Render check in CI (pages drawn before and after saving, compared pixel by pixel) | ✅ the sample, drawings and pictures, comments and fields from another editor and a form, saved after a property change and after a new comment; every page drawn with pdf.js before and after and compared, in the end-to-end job (`scripts/e2e/renderSave.e2e.ts`) |
 | Continuous Zoom | ✅ Ctrl+wheel |
 | Shell extensions, Terminal Server, command line, ARM64, Windows 11 corners, WebDAV, DocuSign, Azure Purview, tab-title and close-button options, recycle bin, WebP/MRC/PRC import… | 🚫 desktop/Windows-specific or third-party services |
 
