@@ -127,9 +127,10 @@ export const PageView = memo(function PageView({ index, visible }: Props) {
     let building: TextLayer | null = null;
     (async () => {
       try {
-        // Re-rendering an already drawn page (zoom, edits): wait until the zoom settles;
-        // the old canvas is stretched meanwhile.
-        if (renderedCanvas.current && drawCanvas) {
+        // Re-rendering an already drawn page at another zoom: wait until the zoom settles;
+        // the old canvas is stretched meanwhile. An edit at the same zoom is drawn at once.
+        const sameZoom = renderedCanvas.current.slice(renderedCanvas.current.indexOf(':')) === canvasKey.slice(canvasKey.indexOf(':'));
+        if (renderedCanvas.current && drawCanvas && !sameZoom) {
           await new Promise((r) => setTimeout(r, 120));
           if (cancelled) return;
         }
