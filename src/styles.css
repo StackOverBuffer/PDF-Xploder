@@ -668,6 +668,8 @@ select.widget { padding: 0; }
 .offline-row { min-height: 26px; }
 .offline-row progress { width: 90px; }
 .offline-ready { display: inline-flex; align-items: center; gap: 4px; }
+/* A side action (Copy error report): on the left, apart from the buttons that close the dialog. */
+.modal-foot .ask-extra { margin-right: auto; }
 .ask-field { display: flex; flex-direction: column; gap: 8px; }
 .ask-field input { width: 100%; }
 button.primary.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
