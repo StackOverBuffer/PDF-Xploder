@@ -8,7 +8,7 @@ import { drawPage } from '../lib/render/draw';
 import { PRIORITY } from '../lib/renderQueue';
 import { pdfToView, viewSize } from '../lib/geometry';
 import { tf } from '../lib/i18n';
-import { endPeek, usePeek, type Peek } from '../lib/linkPeek';
+import { endPeek, peekAnchorGone, usePeek, type Peek } from '../lib/linkPeek';
 
 /** Width and height of the window (CSS pixels) and how long the pointer rests first. */
 export const PEEK_W = 520;
@@ -43,14 +43,24 @@ export function LinkPreview() {
     window.addEventListener('pointerdown', end, true);
     window.addEventListener('keydown', end, true);
     window.addEventListener('blur', end);
+    // The link can go without the pointer leaving it (its page view was replaced or crashed,
+    // the tab changed): no mouseleave comes then, so look for it.
+    const watch = window.setInterval(() => peekAnchorGone() && endPeek(), 250);
     return () => {
+      window.clearInterval(watch);
       window.removeEventListener('scroll', end, true);
       window.removeEventListener('pointerdown', end, true);
       window.removeEventListener('keydown', end, true);
       window.removeEventListener('blur', end);
     };
   }, [peek]);
-  useEffect(() => endPeek, [docVersion]);
+  // Only on a change of document: ending on unmount too would cancel the next link's preview,
+  // which is already waiting when the pointer moves straight from one link to another.
+  const shownVersion = useRef(docVersion);
+  useEffect(() => {
+    if (shownVersion.current !== docVersion) endPeek();
+    shownVersion.current = docVersion;
+  }, [docVersion]);
 
   useEffect(() => {
     setShown(null);
