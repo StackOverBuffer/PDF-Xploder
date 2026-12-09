@@ -65,6 +65,8 @@ describe('every translated string has a German entry', () => {
     ['src/components/contextMenus.tsx', /unavailable: [^,]*?'([A-Z][^']+)'/g],
     ['src/components/SearchPanel.tsx', /\bt\('([^']+)'/g],
     ['src/components/CommentsPanel.tsx', /\bt\('([^']+)'/g],
+    ['src/components/CompareDialog.tsx', /\b(?:t|tf|tr)\('([^']+)'|\], '([^']+)', 'cmp-/g],
+    ['src/lib/compareDocs.ts', /\bt\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

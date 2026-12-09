@@ -28,6 +28,7 @@ feels familiar if you know desktop PDF editors like PDF-XChange or Adobe Acrobat
 - **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition; or drag a box over part of a scan with Select Text to copy its text
 - **Measure** distances, perimeters and areas on plans and drawings; add **QR codes and barcodes**
 - **Markdown and text to PDF**: open or drop a .md or .txt file and get a formatted PDF with bookmarks and working links
+- **Compare documents**: two versions side by side with every changed word highlighted, changed pictures and layout found by comparing the pages as they look, an overlay view, and a list that jumps from change to change
 - **Compress PDFs**: recompress and downsample images, merge duplicate fonts and images, remove unused objects and metadata; see the size before and after
 - **Batch processing**: OCR, compress, watermark or Bates-number many PDFs at once and download the results as a ZIP
 - **Comfortable**: tabs for several documents, command search (Ctrl+K), print dialog with N-up, booklets and posters, dark theme, English and German, session restore, installable as an app that opens PDFs from your desktop
@@ -204,6 +205,12 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Resize pages to a paper size (scale the content or only change the page box, with an anchor), add margins, normalise pages (media box = crop box, bake the page rotation into the content, one common size); comments move with the content
 - Watermarks (in front of or behind the content), backgrounds (colour and/or image), headers and footers at six positions, Bates numbering: all written as `/Artifact <</Type /Pagination /Subtype …>>` marked content, so *Remove* finds exactly these marks (and Acrobat's or PDF-XChange's)
 - Page labels (*Seiten nummerieren*): ranges with decimal, roman or letter numbering, prefix and start number; shown in the status bar like PDF-XChange ("iv (4 / 20)")
+
+### Compare documents
+- Review → Compare documents: pick the old and the new version from the open tabs or from a file; both are shown side by side, or laid over each other (only in the old version red, only in the new one blue)
+- The text is compared word by word: replaced, inserted and deleted words are highlighted on both pages. Pages are paired by their text, so an inserted or removed page does not throw off the rest, and words hyphenated at a line end or split over several text pieces still match
+- The pages are also compared as pictures: changed images, lines, colours and layout are listed as changes of their own, and differing pixels can be tinted on the pages. Scans without text are compared this way only
+- The change list jumps to each change (arrow keys or Previous/Next change), and each kind of change can be shown or hidden
 
 ### Compress
 - File › Compress (also under Share): presets *Smallest file* (100 ppi, JPEG 60 %), *Balanced* (150 ppi, 75 %), *High quality* (300 ppi, 85 %, CMYK kept), *Lossless only*, or custom quality and resolution

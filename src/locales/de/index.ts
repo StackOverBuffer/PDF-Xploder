@@ -9,6 +9,7 @@ import DE_SPELLING from './spelling';
 import DE_HIDDEN from './hidden';
 import DE_OFFLINE from './offline';
 import DE_SAVING from './saving';
+import DE_COMPARE from './compare';
 
 const DE_MAIN: Record<string, string> = {
   // tabs
@@ -69,5 +70,5 @@ const DE_MAIN: Record<string, string> = {
   'Stop reading': 'Vorlesen beenden', Display: 'Anzeige', 'Invert colours': 'Farben umkehren',
 };
 
-const DE: Record<string, string> = { ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
+const DE: Record<string, string> = { ...DE_COMPARE, ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
 export default DE;
