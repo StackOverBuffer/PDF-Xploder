@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
-import { Modal, parseRange, useDialog } from './Dialogs';
-import { useStore } from '../store/store';
+import { Modal, useDialog } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 import { useCan } from '../store/permissions';
+import { ocrOfflineProblem } from '../lib/offline';
+import { tell } from '../lib/ask';
 import { runOcr, type OcrOptions, type PageProgress, type PageStatus } from '../store/ocrCommands';
 import { DEFAULT_THREADS, OCR_LANGUAGES } from '../lib/ocr/config';
 import type { OutputMode } from '../lib/ocr/writer';
@@ -57,27 +59,23 @@ const STATUS: Record<PageStatus, string> = {
 /** Page OCR, modelled on PDF-XChange Editor's OCR dialog. */
 export function OcrDialog({ close }: { close: () => void }) {
   const t = useT();
-  const count = useStore((s) => s.pageIds.length);
   const canModify = useCan('modify');
   const [o, setO] = useState(initialSettings);
-  const [scope, setScope] = useState<'all' | 'current' | 'range'>(() => {
-    const p = (useDialog.getState().payload as { pages?: number[] } | undefined)?.pages;
-    return p?.length || useStore.getState().selectedPages.length > 1 ? 'range' : 'all';
-  });
-  const [range, setRange] = useState(() => {
-    const p = (useDialog.getState().payload as { pages?: number[] } | undefined)?.pages ?? (useStore.getState().selectedPages.length > 1 ? useStore.getState().selectedPages : []);
-    return p.length ? [...p].sort((a, b) => a - b).map((i) => i + 1).join(', ') : `1-${useStore.getState().pageIds.length}`;
-  });
+  // Pages handed over by the caller (a context menu), else the usual start.
+  const ps = usePageScope((useDialog.getState().payload as { pages?: number[] } | undefined)?.pages ?? 'document');
   const [progress, setProgress] = useState<PageProgress[] | null>(null);
   const [engine, setEngine] = useState<{ status: string; progress: number } | undefined>();
   const abort = useRef<AbortController | null>(null);
   const set = (patch: Partial<Settings>) => setO((v) => ({ ...v, ...patch }));
 
-  const pages = scope === 'all' ? Array.from({ length: count }, (_, i) => i) : scope === 'current' ? [useStore.getState().currentPage] : parseRange(range, count);
+  const pages = ps.pages;
   const running = progress !== null;
   const maxThreads = Math.max(4, Math.min(16, (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4));
 
   const start = async () => {
+    // Offline without the engine or a language's data: say so now rather than fail after the first pages.
+    const offline = await ocrOfflineProblem(o.langs);
+    if (offline) return tell({ title: 'No internet connection', message: offline });
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...o, threads: undefined }));
     } catch {
@@ -93,14 +91,19 @@ export function OcrDialog({ close }: { close: () => void }) {
   };
   const cancel = () => (running ? abort.current?.abort() : close());
 
-  const check = (key: keyof Settings, label: string, disabled = false) => (
-    <label className="inline" style={INLINE}><input type="checkbox" style={NOFLEX} checked={o[key] as boolean} disabled={disabled || running} onChange={(e) => set({ [key]: e.target.checked })} /> {t(label)}</label>
+  /** A check box; `forced` shows it ticked and fixed, with the reason as its tooltip. */
+  const check = (key: keyof Settings, label: string, disabled = false, forced?: string) => (
+    <label className="inline" style={INLINE} title={forced ? t(forced) : undefined}>
+      <input type="checkbox" style={NOFLEX} checked={forced ? true : (o[key] as boolean)} disabled={disabled || !!forced || running} onChange={(e) => set({ [key]: e.target.checked })} /> {t(label)}
+    </label>
   );
+  // Editable text and fine page content are built on the straightened picture, so skew correction is part of them.
+  const skewForced = o.detectSkew && o.mode !== 'searchable' ? 'Skew is always corrected for this output type.' : undefined;
   const total = progress?.length ? progress.reduce((s, p) => s + p.progress, 0) / progress.length : 0;
 
   return (
     <Modal
-      title={t('OCR Pages')}
+      title={t('Recognise text (OCR)')}
       wide
       onClose={cancel}
       footer={
@@ -112,13 +115,7 @@ export function OcrDialog({ close }: { close: () => void }) {
     >
       {!running ? (
         <>
-          <div className="row">
-            <span>{t('Pages')}</span>
-            <label className="inline" style={INLINE}><input type="radio" style={NOFLEX} checked={scope === 'all'} onChange={() => setScope('all')} /> {t('All')}</label>
-            <label className="inline" style={INLINE}><input type="radio" style={NOFLEX} checked={scope === 'current'} onChange={() => setScope('current')} /> {t('Current page')}</label>
-            <label className="inline" style={INLINE}><input type="radio" style={NOFLEX} checked={scope === 'range'} onChange={() => setScope('range')} /> {t('Range')}</label>
-            <input value={range} disabled={scope !== 'range'} onChange={(e) => setRange(e.target.value)} placeholder={t('e.g. 1-3, 5')} style={{ flex: 1, minWidth: 0 }} />
-          </div>
+          <PageScopePicker state={ps} />
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <span>{t('Languages')}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
@@ -150,7 +147,10 @@ export function OcrDialog({ close }: { close: () => void }) {
             <span>{t('Options')}</span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {check('detectSkew', 'Auto-detect image skew')}
-              <div style={{ paddingLeft: 20 }}>{check('correctSkew', 'Correct auto-detected image skew', !o.detectSkew || o.mode !== 'searchable')}</div>
+              <div style={{ paddingLeft: 20 }}>
+                {check('correctSkew', 'Correct auto-detected image skew', !o.detectSkew, skewForced)}
+                {skewForced && <div className="muted small" data-skew-forced>{t(skewForced)}</div>}
+              </div>
               {check('detectRotation', 'Auto-detect incorrect page rotation')}
               <div style={{ paddingLeft: 20 }}>{check('correctRotation', 'Correct auto-detected page rotation', !o.detectRotation)}</div>
               {check('styles', 'Recognise text styles (colour, bold, italic, underline, font)')}
@@ -158,11 +158,10 @@ export function OcrDialog({ close }: { close: () => void }) {
               {check('includeTextPages', 'Also process pages that already contain text')}
             </div>
           </div>
-          <label className="row">
-            <span>{t('Threads')}</span>
+          <label className="row" title={t('How many pages are recognised in parallel. More is faster but needs more memory.')}>
+            <span>{t('Pages at once')}</span>
             <input type="number" min={1} max={maxThreads} value={o.threads} onChange={(e) => set({ threads: Math.max(1, Math.min(maxThreads, Number(e.target.value) || 1)) })} />
           </label>
-          {o.mode !== 'searchable' && <p className="muted small">{t('Skew is always corrected for this output type.')}</p>}
           {!canModify && <p className="error-text">{t('This document cannot be changed.')}</p>}
         </>
       ) : (

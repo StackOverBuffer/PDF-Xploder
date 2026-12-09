@@ -54,10 +54,15 @@ export async function getBlob(id: string): Promise<Uint8Array | undefined> {
 }
 export const putBlob = (id: string, bytes: Uint8Array) => run('blobs', 'readwrite', (s) => void s.put(new Blob([bytes]), id));
 
-/** Delete every stored document that is not in `keep`. */
-export async function pruneBlobs(keep: Set<string>): Promise<void> {
-  const keys = (await run<IDBValidKey[]>('blobs', 'readonly', (s) => s.getAllKeys())) ?? [];
-  const drop = keys.filter((k) => !keep.has(String(k)));
+/** The keys of all stored values (the backups of every window, the recent list…). */
+export const valueKeys = async () => ((await run<IDBValidKey[]>('kv', 'readonly', (s) => s.getAllKeys())) ?? []).map(String);
+
+/** The ids of all stored documents. */
+export const blobKeys = async () => ((await run<IDBValidKey[]>('blobs', 'readonly', (s) => s.getAllKeys())) ?? []).map(String);
+
+/** Delete these stored documents (and only these: other windows keep theirs in the same store). */
+export async function deleteBlobs(ids: Iterable<string>): Promise<void> {
+  const drop = [...ids];
   if (drop.length) await run('blobs', 'readwrite', (s) => drop.forEach((k) => s.delete(k)));
 }
 

@@ -1,10 +1,10 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useStore } from '../store/store';
-import { useCan } from '../store/permissions';
+import { useCan, useDeniedReason } from '../store/permissions';
 import { ANNOT_LABELS, annotSummary } from '../lib/annotGeom';
 import { flattenAnnotations } from '../store/commands';
-import { tf, useT } from '../lib/i18n';
+import { tf, tooltip, useT } from '../lib/i18n';
 import { hasPopup } from '../lib/popups';
 import { setPopupOpen } from '../store/popups';
 import type { ReviewStatus } from '../lib/types';
@@ -20,6 +20,7 @@ export function CommentsPanel() {
   const selected = useStore((s) => s.selected);
   const editable = useCan('annotate');
   const canFlatten = useCan('modify');
+  const whyFlatten = useDeniedReason('modify');
   const total = pageIds.reduce((n, id) => n + (annotations[id]?.length ?? 0), 0);
   // '' = every comment, 'none' = the ones without a review status.
   const [filter, setFilter] = useState<'' | ReviewStatus | 'none'>('');
@@ -39,7 +40,7 @@ export function CommentsPanel() {
           <option value="none">{t('Not reviewed')}</option>
           {STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
         </select>
-        <button className="small-btn" disabled={!canFlatten || !total} onClick={flattenAnnotations} title={t('Burn all annotations into the page content')}>{t('Flatten all')}</button>
+        <button className="small-btn" disabled={!canFlatten || !total} onClick={flattenAnnotations} title={tooltip(t('Burn all annotations into the page content'), undefined, whyFlatten ?? (!total && t('There are no comments yet')))}>{t('Flatten all')}</button>
       </div>
       {total === 0 && <p className="muted pad">{t('No comments yet. Use the Comment tab to highlight, draw, or add notes.')}</p>}
       {total > 0 && filter !== '' && !pageIds.some((id) => (annotations[id] ?? []).some(matches)) && <p className="muted pad">{t('No comments with this review status.')}</p>}

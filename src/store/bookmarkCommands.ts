@@ -4,7 +4,8 @@ import { requirePermission } from './permissions';
 import { tf, tr } from '../lib/i18n';
 import { readOutline, writeOutline, flatten, findNode, type OutlineNode } from '../lib/outline';
 import * as bt from '../lib/bookmarkTools';
-import { insertTocPages, type TocOptions } from '../lib/tocPages';
+// Table of contents pages (lib/tocPages) load on first use: they are not needed to start the app.
+import type { TocOptions } from '../lib/tocPages';
 import { arrange, commitInserted, deletePageList } from './organizeCommands';
 import { baseName, downloadBlob } from '../lib/download';
 import { currentViewTarget } from './viewActions';
@@ -153,6 +154,7 @@ export async function buildToc(o: TocOptions) {
   if (!requirePermission('assemble')) return;
   await S().run(tr('Building the table of contents…'), async () => {
     const tree = await currentOutline();
+    const { insertTocPages } = await import('../lib/tocPages');
     const { bytes, count } = await insertTocPages(S().bytes!, tree, o);
     await commitInserted(bytes, 0, count);
   });

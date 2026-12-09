@@ -1,14 +1,15 @@
 /**
- * Convert › Clean up scans (black and white, specks, dark borders, brightness and
- * contrast, with a before/after preview) and Convert › Auto-rotate, which share
+ * Convert › Clean up scans (turn upright, straighten, black and white, specks,
+ * dark borders, brightness and contrast, with a before/after preview) and Convert › Auto-rotate, which share
  * one on-demand chunk: the dialog opens as Auto-rotate with the payload 'rotate'.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Modal, useDialog } from './Dialogs';
+import { PageScopePicker, usePageScope } from './PageScope';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import { autoRotate, cleanScans, previewCleanup, scannedPages, DEFAULT_CLEANUP, cleanupDoesSomething, type CleanupOptions } from '../store/scanCommands';
-import type { Raster } from '../lib/ocr/raster';
+import { rotateQuarter, type Raster } from '../lib/ocr/raster';
 import { tf, useT } from '../lib/i18n';
 
 const STORAGE_KEY = 'pdf-xploder.scan-cleanup';
@@ -46,38 +47,11 @@ function Picture({ image, label }: { image: Raster | null; label: string }) {
   );
 }
 
-type Scope = 'current' | 'selected' | 'all';
-
-function PageScope({ scope, setScope }: { scope: Scope; setScope: (s: Scope) => void }) {
-  const t = useT();
-  const current = useStore((s) => s.currentPage);
-  const selected = useStore((s) => s.selectedPages);
-  return (
-    <>
-      <h3 className="section">{t('Pages')}</h3>
-      <label className="row choice"><input type="radio" name="scan-scope" checked={scope === 'current'} onChange={() => setScope('current')} /> <span>{tf('Current page ({n})', { n: current + 1 })}</span></label>
-      <label className="row choice" title={selected.length ? undefined : t('No pages are selected in the thumbnail panel.')}>
-        <input type="radio" name="scan-scope" disabled={!selected.length} checked={scope === 'selected'} onChange={() => setScope('selected')} /> <span>{tf('Selected pages ({n})', { n: selected.length })}</span>
-      </label>
-      <label className="row choice"><input type="radio" name="scan-scope" checked={scope === 'all'} onChange={() => setScope('all')} /> <span>{t('All pages')}</span></label>
-    </>
-  );
-}
-
-const initialScope = (): Scope => (useStore.getState().selectedPages.length > 1 ? 'selected' : 'all');
-
-function usePages(scope: Scope): number[] {
-  const count = useStore((s) => s.pageIds.length);
-  const current = useStore((s) => s.currentPage);
-  const selected = useStore((s) => s.selectedPages);
-  return scope === 'current' ? [current] : scope === 'selected' ? [...selected].sort((a, b) => a - b) : Array.from({ length: count }, (_, i) => i);
-}
-
 /** Convert › Auto-rotate: turn pages upright by the direction of their text. */
 function AutoRotateDialog({ close }: { close: () => void }) {
   const t = useT();
-  const [scope, setScope] = useState<Scope>(initialScope);
-  const pages = usePages(scope);
+  const ps = usePageScope('document');
+  const pages = ps.pages;
   const canAssemble = useCan('assemble');
   const ok = () => {
     close();
@@ -85,7 +59,7 @@ function AutoRotateDialog({ close }: { close: () => void }) {
   };
   return (
     <Modal title={t('Auto-rotate pages')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!pages.length || !canAssemble} onClick={ok}>{t('Rotate')}</button></>}>
-      <PageScope scope={scope} setScope={setScope} />
+      <><h3 className="section">{t('Pages')}</h3><PageScopePicker label={null} state={ps} /></>
       <p className="muted small">{t('Pages with text are turned by the direction of their text, scanned pages by the text lines in their picture. Pages without recognisable text (photos, blank pages) keep their rotation. This sets the page rotation only and can be undone.')}</p>
     </Modal>
   );
@@ -99,22 +73,22 @@ function CleanupDialog({ close }: { close: () => void }) {
   const t = useT();
   const current = useStore((s) => s.currentPage);
   const canModify = useCan('modify');
-  const [scope, setScope] = useState<Scope>(initialScope);
+  const ps = usePageScope('document');
   const [o, setO] = useState(initialOptions);
   const [before, setBefore] = useState<Raster | null>(null);
-  const [after, setAfter] = useState<Raster | null>(null);
+  const [after, setAfter] = useState<{ image: Raster; skew: number; turns: number; cropped: boolean } | null>(null);
   const [scanned, setScanned] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<CleanupOptions>) => setO((v) => ({ ...v, ...patch }));
 
-  const pages = usePages(scope);
+  const pages = ps.pages;
 
   // The page as it is, rendered once per page.
   useEffect(() => {
     let live = true;
     setBefore(null);
     setAfter(null);
-    previewCleanup(current, o, PREVIEW_DPI).then((p) => live && setBefore(p.before)).catch(console.error);
+    previewCleanup(current, { ...o, deskew: false, rotate: false, cropToPaper: false }, PREVIEW_DPI).then((p) => live && setBefore(p.before)).catch(console.error);
     scannedPages([current]).then((s) => live && setScanned(s.length > 0)).catch(() => live && setScanned(null));
     return () => {
       live = false;
@@ -127,7 +101,7 @@ function CleanupDialog({ close }: { close: () => void }) {
     if (!before) return;
     let live = true;
     const timer = setTimeout(() => {
-      previewCleanup(current, o, PREVIEW_DPI, before).then((p) => live && setAfter(p.after)).catch(console.error);
+      previewCleanup(current, o, PREVIEW_DPI, before).then((p) => live && setAfter({ image: p.after, skew: p.skew, turns: p.turns, cropped: p.cropped })).catch(console.error);
     }, 150);
     return () => {
       live = false;
@@ -171,9 +145,19 @@ function CleanupDialog({ close }: { close: () => void }) {
     >
       <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <PageScope scope={scope} setScope={setScope} />
+          <><h3 className="section">{t('Pages')}</h3><PageScopePicker label={null} state={ps} /></>
         </div>
         <div style={{ flex: 1.4, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <h3 className="section">{t('Alignment')}</h3>
+          <label className="row choice" title={t('Find pages that lie sideways or upside down and turn them upright, by their text or the text lines in their picture')}>
+            <input type="checkbox" checked={o.rotate} onChange={(e) => set({ rotate: e.target.checked })} /> <span>{t('Turn pages upright (automatic)')}</span>
+          </label>
+          <label className="row choice" title={t('Find text lines that run at a slight angle (up to 15°) and straighten the picture')}>
+            <input type="checkbox" checked={o.deskew} onChange={(e) => set({ deskew: e.target.checked })} /> <span>{t('Straighten skewed scans (automatic)')}</span>
+          </label>
+          <label className="row choice" title={t('Find the edges of the paper where the scanner background around it is darker or a different colour, and cut the page to them')}>
+            <input type="checkbox" checked={o.cropToPaper} onChange={(e) => set({ cropToPaper: e.target.checked })} /> <span>{t('Cut to the paper edges (automatic)')}</span>
+          </label>
           <h3 className="section">{t('Clean-up')}</h3>
           <label className="row choice" title={t('Turn the page into pure black and white with a threshold that adapts to shadows and uneven paper')}>
             <input type="checkbox" checked={o.binarize} onChange={(e) => set({ binarize: e.target.checked })} /> <span>{t('Black and white (adaptive threshold)')}</span>
@@ -194,10 +178,16 @@ function CleanupDialog({ close }: { close: () => void }) {
       <h3 className="section">{tf('Preview of page {n}', { n: current + 1 })}</h3>
       <div style={{ display: 'flex', gap: 12 }}>
         <Picture image={before} label={t('Before')} />
-        <Picture image={after} label={t('After')} />
+        {/* A page without a scan is left as it is, apart from turning it upright. */}
+        <Picture image={scanned === false ? (before && after?.turns ? rotateQuarter(before, after.turns) : before) : (after?.image ?? null)} label={t('After')} />
       </div>
+      {after && (after.turns || after.skew || after.cropped) ? (
+        <p className="muted small" style={{ margin: 0 }} data-scan-detected>
+          {[after.turns ? tf('Turned {deg}° clockwise.', { deg: after.turns * 90 }) : '', after.skew ? tf('Straightened by {deg}°.', { deg: Math.abs(after.skew).toLocaleString(undefined, { maximumFractionDigits: 1 }) }) : '', after.cropped ? t('Cut to the paper edges.') : ''].filter(Boolean).join(' ')}
+        </p>
+      ) : null}
       {scanned === false && <p className="muted small" style={{ margin: 0 }}>{t('This page has no scanned image: clean-up leaves it as it is.')}</p>}
-      <p className="muted small" style={{ margin: 0 }}>{t('Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.')}</p>
+      <p className="muted small" style={{ margin: 0 }}>{t('Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.')}</p>
       {!canModify && <p className="error-text">{t('This document cannot be changed.')}</p>}
     </Modal>
   );

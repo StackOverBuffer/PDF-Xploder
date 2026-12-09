@@ -164,9 +164,12 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .ribbon { background: var(--panel); border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .titlebar { display: flex; align-items: center; gap: 12px; padding: 4px 10px; background: var(--titlebar); color: #fff; }
 .brand { font-weight: 700; letter-spacing: 0.3px; }
+/* The dev build (APP_CHANNEL=dev, served under /dev/): tells it apart from the released app. */
+.channel-badge { margin-left: -6px; padding: 1px 6px; border-radius: 4px; background: #f6d32d; color: #1d1d1d; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; cursor: default; }
 .quick { display: flex; gap: 2px; }
 .quick button { background: transparent; border: none; color: #fff; padding: 4px 6px; }
 .quick button:hover:not(:disabled) { background: rgba(255,255,255,0.15); }
+.quick button.quick-more { padding: 4px 1px; margin-left: -2px; }
 .doc-title { flex: 1; text-align: center; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 120px; }
 .tabs-bar { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border-bottom: 1px solid var(--border); padding-right: 8px; }
 .tabs-row { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; max-width: calc(100% - 76px); align-self: stretch; }
@@ -274,7 +277,9 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .thumb-frame { position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.25); background: #fff; }
 .thumb-canvas canvas { width: 100%; height: 100%; display: block; }
 .thumb-badge { position: absolute; top: 4px; right: 4px; background: #f9a825; color: #000; font-size: 10px; border-radius: 8px; padding: 0 5px; }
-.thumb-label { font-size: 12px; color: var(--muted); }
+.thumb-label { font-size: 12px; line-height: 16px; color: var(--muted); }
+/* Stands in for thumbnails far from view (not mounted); drops there count as on the list. */
+.thumbs-spacer { flex: none; width: 1px; pointer-events: none; }
 
 /* outline */
 .outline-search { display: flex; align-items: center; gap: 4px; margin: 6px 6px 0; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--muted); }
@@ -350,6 +355,9 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 
 /* ---------------------------------------------------------- viewer */
 .viewer { flex: 1; overflow: auto; background: var(--viewer); position: relative; }
+/* One finger scrolls natively; pinching is the viewer's own zoom (Viewer.tsx). Without this, a second
+   finger that joins a scroll already under way (touch events no longer cancelable) zooms the whole app. */
+.viewer { touch-action: pan-x pan-y; }
 .split { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .split-stacked { flex-direction: column; }
 .split > .viewer { min-width: 0; min-height: 0; flex-basis: 0; }
@@ -357,7 +365,12 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .split-stacked > .viewer + .viewer { border-top: 4px solid var(--border); }
 /* The pane commands act on. */
 .viewer.active { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; }
-.viewer.drag-over { outline: 3px dashed var(--accent); outline-offset: -6px; }
+/* Files dragged over the viewer: the page that gets the images, or a line where pages go in, and a label at the pointer. */
+.drop-page-outline, .drop-gap-line { position: absolute; left: 50%; pointer-events: none; z-index: 5; }
+.drop-page-outline { outline: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.drop-gap-line { height: 4px; background: var(--accent); border-radius: 2px; }
+.drop-label { position: fixed; z-index: 1000; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.25); white-space: nowrap; }
+.drop-label.refused { background: #b3261e; }
 .pages { position: relative; margin: 0 auto; }
 .page-slot { position: absolute; left: 50%; }
 .page { position: relative; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.3); overflow: hidden; }
@@ -390,9 +403,18 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 /* pdf.js text layer (subset of pdf_viewer.css) */
 .textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; }
 .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
-.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; }
+/* Each span is sized and stretched to cover its words on the page: without these rules
+   the spans keep the default font size and width, and boxes, selection and hit tests drift. */
+.textLayer { --total-scale-factor: calc(var(--scale-factor, 1) * var(--user-unit, 1)); --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv));
+}
 .textLayer span.markedContent { top: 0; height: 0; }
 .textLayer ::selection { background: rgba(0, 90, 255, 0.28); }
+/* Convert › Show text: what can be selected and searched (also the invisible text OCR puts over a scan). */
+.show-text-layer .textLayer :is(span:not(.markedContent)) { background: rgba(255, 190, 0, 0.32); box-shadow: inset 0 -1px 0 rgba(200, 120, 0, 0.7); }
 .textLayer br::selection { background: transparent; }
 .textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
 .textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
@@ -404,6 +426,8 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 /* annotation overlay */
 .annot-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
 .annot-layer.drawing { pointer-events: all; cursor: crosshair; }
+/* Drawing takes the touch: a finger (until a pen is used) or the pen draws instead of scrolling (Viewer pans by hand then). */
+.annot-layer.drawing { touch-action: none; }
 .annot-layer.drawing.tool-text { cursor: text; }
 .annot-layer.drawing.tool-note { cursor: copy; }
 .annot-layer.drawing.tool-polygon, .annot-layer.drawing.tool-polyline, .annot-layer.drawing.tool-cloud { cursor: copy; }
@@ -445,6 +469,13 @@ select.widget { padding: 0; }
 .media-placeholder.badge .media-note { flex-direction: row; padding: 2px 6px; font-size: 11px; margin: 4px; }
 .pdf-link { position: absolute; cursor: pointer; }
 .pdf-link:hover { background: rgba(26, 95, 180, 0.12); outline: 1px solid rgba(26, 95, 180, 0.4); }
+/* Link preview: the target of an internal link, shown while the pointer rests on it. */
+.link-peek { position: fixed; z-index: 900; pointer-events: none; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); overflow: hidden; }
+.link-peek-head { padding: 4px 10px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
+.link-peek-view { position: relative; overflow: hidden; background: #fff; }
+.link-peek-page { position: absolute; }
+.link-peek-page canvas { display: block; }
+.link-peek-mark { position: absolute; left: 0; width: 4px; height: 18px; margin-top: -2px; background: var(--accent); border-radius: 0 2px 2px 0; }
 
 /* security & signatures */
 .main { flex-direction: column; }
@@ -462,6 +493,11 @@ select.widget { padding: 0; }
 .sig-details dd { margin: 0; word-break: break-word; }
 .error-text { color: var(--danger); }
 .warn-text { color: var(--warn); }
+.ok-text { color: var(--ok); }
+.hidden-samples { list-style: none; margin: 4px 0 0; padding: 0; }
+.a11y-results .hidden-samples li { display: block; padding: 0; border: none; border-radius: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidden-samples button.link { display: inline; padding: 0 4px 0 0; color: var(--accent); }
+.a11y-results li > .hidden-actions { flex: none; display: flex; flex-direction: column; gap: 4px; }
 .perm-list { display: flex; flex-direction: column; gap: 4px; padding-left: 120px; }
 .identity { padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .subpanel { border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -546,6 +582,7 @@ select.widget { padding: 0; }
 .statusbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 10px; background: var(--panel); border-top: 1px solid var(--border); flex-shrink: 0; }
 .statusbar button { border: none; background: none; padding: 3px; }
 .statusbar .nav, .statusbar .zoom { display: flex; align-items: center; gap: 4px; }
+.statusbar .nav-sep { width: 1px; height: 16px; margin: 0 2px; background: var(--border); }
 .statusbar .nav input { width: 48px; text-align: center; padding: 2px 4px; }
 .statusbar select { padding: 2px 4px; }
 /* View › Full Screen: the page alone on a dark screen; View › Autoscroll controls. */
@@ -573,6 +610,7 @@ select.widget { padding: 0; }
 /* ---------------------------------------------------------- dialogs */
 .modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .modal { background: var(--panel); border-radius: 10px; width: 440px; max-width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: var(--shadow-modal); }
+.modal:focus { outline: none; }
 .modal.wide { width: 640px; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .modal-head h2 { margin: 0; font-size: 15px; }
@@ -580,9 +618,18 @@ select.widget { padding: 0; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); }
 .modal .row { display: flex; align-items: center; gap: 10px; }
 .modal .row > span:first-child { width: 110px; flex-shrink: 0; color: var(--muted); }
-.modal .row input:not([type=color]):not([type=range]), .modal .row select { flex: 1; }
+.modal .row input:not([type=color]):not([type=range]):not([type=checkbox]):not([type=radio]), .modal .row select { flex: 1; }
 .modal .row.choice { align-items: flex-start; margin: 6px 0; }
 .modal .row.choice > input[type] { flex: none; width: auto; height: auto; padding: 0; border: none; background: none; margin: 3px 0 0; }
+.modal .row.page-scope { align-items: flex-start; }
+.modal .row.page-scope > span:first-child { padding-top: 2px; }
+.page-scope-options { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.page-scope-options .choice, .page-scope-range { display: flex; align-items: center; gap: 6px; }
+.page-scope-options input[type=radio] { flex: none; margin: 0; }
+.page-scope-range input:not([type=radio]) { flex: 1; min-width: 0; }
+.modal .row.check { align-items: flex-start; }
+.modal .row.check > input[type=checkbox] { flex: none; margin: 2px 0 0; }
+.modal .row.check > span:last-child { flex: 1; min-width: 0; }
 .modal .optimize-extras { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 6px; }
 .modal p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -616,6 +663,11 @@ select.widget { padding: 0; }
 .reply-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .prefs-heading { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 14px 0 4px; font-weight: 600; }
 .prefs-heading:first-child { margin-top: 0; }
+.offline-group { margin: 6px 0; }
+.offline-group-label { font-weight: 600; margin-bottom: 2px; }
+.offline-row { min-height: 26px; }
+.offline-row progress { width: 90px; }
+.offline-ready { display: inline-flex; align-items: center; gap: 4px; }
 .ask-field { display: flex; flex-direction: column; gap: 8px; }
 .ask-field input { width: 100%; }
 button.primary.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
@@ -624,6 +676,12 @@ button.primary.danger-fill:hover:not(:disabled) { filter: brightness(1.08); back
 @keyframes busy { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 .busy-bar.determinate { background: var(--accent-soft); animation: none; }
 .busy-bar.determinate > div { height: 100%; background: var(--accent); transition: width 0.2s ease-out; }
+/* The running command: its name, how far it is, and Cancel. Above dialogs (Repair runs in one). */
+.progress-panel { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 66; width: min(360px, calc(100vw - 32px)); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 10px 14px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-modal); animation: toast-in 0.18s ease-out; cursor: default; }
+.progress-panel-head { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+.progress-panel-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress-panel progress { width: 100%; }
+body:has(.progress-panel) .toasts { bottom: 130px; }
 
 @media (max-width: 900px) {
   .props { display: none; }
@@ -741,3 +799,19 @@ button.primary.danger-fill:hover:not(:disabled) { filter: brightness(1.08); back
 .barcode-preview canvas { border: 1px solid var(--border); }
 /* Measurements */
 .measure-value { font-variant-numeric: tabular-nums; }
+
+/* A part of the app that crashed (CrashGuard), and notices that stay until acted on (AppNotices). */
+.crash-notice { padding: 14px 16px; max-width: 560px; }
+.crash-notice.pane { padding: 12px; overflow: auto; }
+.crash-notice.app { margin: 10vh auto; height: fit-content; align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.crash-head { display: flex; align-items: center; gap: 8px; color: var(--danger); }
+.crash-head h2 { flex: 1; margin: 0; font-size: 15px; color: var(--text); }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.crash-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.crash-details summary { cursor: pointer; margin-top: 8px; }
+.crash-report { width: 100%; box-sizing: border-box; font: 11px ui-monospace, monospace; resize: vertical; }
+.app-notices { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 61; display: flex; flex-direction: column; gap: 6px; max-width: min(720px, 94vw); }
+.app-notice { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-text); box-shadow: 0 6px 20px rgba(0,0,0,0.3); animation: toast-in 0.18s ease-out; }
+.app-notice.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--border); }
+.app-notice span { flex: 1; }
+.app-notice .icon-btn { color: inherit; }

@@ -56,6 +56,7 @@ Day-to-day work goes into the `dev` branch ([try it](https://stackoverbuffer.git
 npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests (geometry, PDF operations, …)
+npm run check      # before pushing: type check, unit tests and the bundle budget, as CI runs them
 npm run build      # production build in dist/
 ```
 
@@ -69,15 +70,17 @@ limits in `scripts/perf/budget.json`) fails a pull request when:
 - the JavaScript needed before the start page shows (the entry chunk and its static imports) grows
   past its gzipped budget, or the stylesheet does;
 - a feature that should load on demand ends up in that startup code: OCR, signatures, fonts, the
-  Markdown importer, the sample, Compress, Greyscale, the dialogs, the German texts, spell-check
+  Markdown importer, the sample, Compress, Greyscale, PDF/A, the dialogs, the German texts, spell-check
   dictionaries and the like (`lazyOnly`), or such a chunk is fetched while the app sits idle;
 - with the CPU slowed down 4×, the start page takes longer than its budget to show, or the sample's
   first page to draw (median of five fresh loads).
 
 The job summary lists every startup file and the biggest modules in them. A new feature belongs in
 a dynamic `import()` (dialogs: `lazy()` in `src/components/Dialogs.tsx`; libraries: like
-`loadFontkit` in `src/lib/fonts.ts`; ribbon commands: like `cleanup` in `src/components/Ribbon.tsx`).
-If growth is intended, raise the budget in the same pull request and say why.
+`loadFontkit` in `src/lib/fonts.ts`; ribbon commands: like `cleanup` in `src/components/Ribbon.tsx`;
+side panes and ribbon tabs: `lazy()` in `src/App.tsx` and `src/components/Ribbon.tsx`).
+If growth is intended, raise the budget in the same pull request and say why. Within 1% of the
+budget the job passes with a warning, so there is time to move something out first.
 
 ```bash
 npm run perf:bundle    # build into .perf/dist, check the startup code
@@ -93,6 +96,12 @@ jsDelivr once they are used. The spell checker and its dictionaries (`assets/spe
 are left out of that first download and cached when spelling is first checked, so they work offline from then on. A new version installs in the background and takes over once every
 PDF-Xploder window has been closed. `public/manifest.webmanifest` makes the app installable and
 registers it as a handler for PDF files. The service worker is not used by `npm run dev`.
+
+Preferences › Offline use lists these on-demand parts (OCR engine and languages, the Chinese/Japanese
+and Korean fonts, the spelling dictionaries) and can download them ahead of time ("Make all available
+offline"). Every such file is checked against a pinned SHA-256 before it is used or cached: the jsDelivr
+files in `src/lib/offline/pinned.ts`, the spelling files in the build's `offline.json`. When the device is
+offline and a feature's files are missing, OCR and spelling say so before they start.
 
 ### Publishing to GitHub Pages
 
@@ -148,7 +157,8 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
 - Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
-- Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
+- Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom; on touch screens pinch to zoom and pan with two fingers
+- Pens on tablets and touch screens: the hand resting on the screen while the pen draws or hovers is ignored, and once a pen is used, fingers scroll and zoom instead of drawing
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy
 - Snapshot tool: drag a box to copy that part of the page (with comments) to the clipboard as an image; copy/save a whole page as an image
 - Attachments pane: list, save, add and remove embedded files
@@ -258,6 +268,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Export pages as PNG, JPEG, WebP or TIFF (Convert › To image): the current page, the thumbnail selection or all pages, as one file or a ZIP of several; WebP appears only where the browser can encode it. Rasterize (Convert › Rasterize) replaces the selected pages with pictures of themselves, comments burnt in first — their text is no longer selectable or searchable, and form fields on them are removed
 - Extract every image of the document into a ZIP file (JPEGs as stored, others as PNG)
 - Convert to greyscale (Convert › Greyscale): page content, form XObjects, comment appearances, gradients and images; spot colours are left as they are
+- Save a PDF/A copy for archiving (Convert › PDF/A): PDF/A-2b, or PDF/A-3b to keep attached files. Fonts the file only names are embedded (glyphs from Noto Sans with the original widths, so the layout stays), an sRGB output intent and PDF/A metadata are added, scripts, forbidden actions and hidden or media comments are removed, comments get a printable appearance, device CMYK becomes RGB. What cannot be fixed (for example fonts in CJK files that are not embedded) is named in the message. CI checks the results with veraPDF (scripts/pdfa/)
 - OCR for scanned documents (see below)
 - Share the PDF via the system share sheet (where the browser supports it)
 - Accessibility: quick check (tags, language, title, text, field tooltips, permissions) with one-click fixes; read aloud; inverted page colours
@@ -278,7 +289,7 @@ How it works: tesseract.js 7 (LSTM engine, WebAssembly) is loaded on demand; its
 
 ## Notes
 
-- **Fonts.** Noto Sans, Noto Sans Symbols 2 (bundled in `public/fonts`) and Noto Sans SC/KR (fetched from jsDelivr only when text needs them) are licensed under the SIL Open Font License; see `public/fonts/OFL.txt`. Once loaded they are cached for offline use; offline before the first use, CJK characters fall back to `?`.
+- **Fonts.** Noto Sans, Noto Sans Symbols 2 (bundled in `public/fonts`) and Noto Sans SC/KR (fetched from jsDelivr only when text needs them) are licensed under the SIL Open Font License; see `public/fonts/OFL.txt`. Once loaded they are cached for offline use (or downloaded ahead in Preferences › Offline use); offline before the first use, CJK characters fall back to `?` and the app says why.
 - **node-forge.** `npm audit` flags node-forge for GHSA-86w9-cpqp-85rv, a flaw in its RSA signature *verification*. The app uses forge only to read .p12 files and create signatures; all verification goes through Web Crypto.
 - **Permissions.** PDF permissions are honoured by well-behaved software, not enforced cryptographically, and PDF has no permission that prevents saving a copy. To re-encrypt a restricted file without its owner password, the app derives the file key through an internal module of `@cantoo/pdf-lib` (aliased as `pdf-lib-internal/crypto` in `vite.config.ts`). For documents you are entitled to edit, *Protect → Unlock → Lift restrictions without the password…* lifts them for the session after you confirm that; saving keeps the original encryption and restrictions unless you change the security.
 - **Saving signed documents.** Edits to a signed document are saved by rewriting the file, which invalidates existing signatures (the app asks first). Sign again after editing.
@@ -287,7 +298,7 @@ How it works: tesseract.js 7 (LSTM engine, WebAssembly) is loaded on demand; its
 
 `Ctrl+K` search commands · `Ctrl+O` open · `Ctrl+Alt+PgDn`/`Ctrl+Alt+PgUp` next/previous tab · `Ctrl+S` save · `Ctrl+P` print · `Ctrl+Z`/`Ctrl+Y` undo/redo · `Ctrl+F` find · `F7` spelling ·
 `Ctrl+G` go to page · `Ctrl +/-/0` zoom · `Del` delete selection · `Esc` select tool ·
-`Alt+PgDn`/`Alt+PgUp` next/previous bookmark · `V` edit comments · `X` select text · `G` snapshot · `H` hand · `Shift+H` highlight · `U` underline · `K` strikeout · `P` pencil ·
+`Alt+←`/`Alt+→` back/forward (also `Cmd+[`/`Cmd+]` and the mouse's side buttons) · `Alt+PgDn`/`Alt+PgUp` next/previous bookmark · `V` edit comments · `X` select text · `G` snapshot · `H` hand · `Shift+H` highlight · `U` underline · `K` strikeout · `P` pencil ·
 `R` rectangle · `O` ellipse · `L` line · `A` arrow · `T` text box · `N` note · `S` stamp
 
 Edit objects tool: arrow keys nudge (Shift ×10) · `Del` delete · `Ctrl+D` duplicate · `Ctrl+A` select all on the page · double-click text to edit · `Esc` deselect

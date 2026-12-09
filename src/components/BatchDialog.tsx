@@ -9,6 +9,7 @@ import { PRESETS, formatSize, type OptimizeOptions } from '../lib/optimize';
 import { batesLabel, POSITIONS } from '../lib/organize';
 import type { Position } from '../lib/pdfOps';
 import { OCR_LANGUAGES } from '../lib/ocr/config';
+import { ocrOfflineProblem } from '../lib/offline';
 import { downloadZip, runBatchFiles, type BatchAction, type BatchSettings } from '../store/batchCommands';
 import type { ZipEntry } from '../lib/zip';
 import { tr, useT } from '../lib/i18n';
@@ -170,6 +171,9 @@ export function BatchDialog({ close }: { close: () => void }) {
   const ready = items.length > 0 && (saved.action !== 'watermark' || !!saved.watermark.text.trim()) && (saved.action !== 'ocr' || ocr.langs.length > 0);
 
   const run = async () => {
+    // OCR offline without its files would fail on every file: say so before starting.
+    const offline = saved.action === 'ocr' ? await ocrOfflineProblem(ocr.langs) : null;
+    if (offline) return setError(offline);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
@@ -391,7 +395,7 @@ export function BatchDialog({ close }: { close: () => void }) {
               </label>
               <label className="row"><span>{t('Font size')}</span><input type="number" min={4} max={72} value={b.fontSize} onChange={(e) => setB({ fontSize: Number(e.target.value) })} /></label>
               <label className="row"><span>{t('Colour')}</span><input type="color" value={b.color} onChange={(e) => setB({ color: e.target.value })} /></label>
-              <label className="row"><span>{t('Margin (pt)')}</span><input type="number" min={0} value={b.margin} onChange={(e) => setB({ margin: Number(e.target.value) })} /></label>
+              <label className="row"><span>{t('Margin (mm)')}</span><input type="number" min={0} step={0.5} value={Math.round((b.margin * 25.4 / 72) * 10) / 10} onChange={(e) => setB({ margin: Math.max(0, Number(e.target.value)) * 72 / 25.4 })} /></label>
             </>
           );
         })()}

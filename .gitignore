@@ -5,3 +5,6 @@ dist
 test-results
 .corpus
 .perf
+.pdfa
+.fuzz
+.e2e

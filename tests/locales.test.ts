@@ -33,6 +33,7 @@ describe('every translated string has a German entry', () => {
   // the German tables, or the UI shows English.
   const sources: [file: string, re: RegExp][] = [
     ['src/components/Ribbon.tsx', /\btitle="([^"]+)"/g],
+    ['src/components/OrganizeTab.tsx', /\btitle="([^"]+)"/g],
     ['src/components/Ribbon.tsx', /\bt\('([^']+)'/g],
     ['src/lib/pageTree.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/lib/signature.ts', /\b(?:tr|tf)\('([^']+)'/g],
@@ -41,11 +42,33 @@ describe('every translated string has a German entry', () => {
     ['src/store/batchCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/components/BatchDialog.tsx', /\bt\('([^']+)'/g],
     ['src/components/FieldDetect.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/components/ScanCleanupDialog.tsx', /\b(?:t|tf)\('([^']+)'|slider\('\w+', '([^']+)'\)/g],
+    ['src/components/PdfADialog.tsx', /\bt\('([^']+)'/g],
+    ['src/components/PageScope.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/store/pdfaCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/store/fieldDetect.ts', /(?:\btf\(|notify\(|run\(|: )'([^']+)'/g],
+    ['src/store/dropCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
+    ['src/components/FileDrop.tsx', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/HiddenContentDialog.tsx', /\b(?:t|tf)\('([^']+)'|^\s+\w+: \['([^']+)', '([^']+)'\]/gm],
+    ['src/store/hiddenContentCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
+    ['src/lib/repair.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/RepairDialog.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/store/repairCommands.ts', /run\('([^']+)'/g],
+    ['src/lib/undoSteps.ts', /\b(?:tr|tf)\('([^']+)'|'(\{\w+\} [^']+)'/g],
+    ['src/lib/offline/index.ts', /\b(?:tr|tf)\('([^']+)'|label: '([^']+)'|'(English \([^']+\)|German)'/g],
+    ['src/lib/offline/notice.ts', /\b(?:tr|tf)\('([^']+)'|\? '([^']+)' : '([^']+)'/g],
+    ['src/components/OfflinePrefs.tsx', /\b(?:t|tf)\('([^']+)'|label: '([^']+)'/g],
+    ['src/store/store.ts', /\b(?:tr|tf)\('(This (?:file was|document is) damaged[^']+)'/g],
+    // Why a button is greyed out: the second line of its tooltip.
+    ['src/store/permissions.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/components/Ribbon.tsx', /\bwhy=(?:"([^"]+)"|\{[^}']*'([^']+)'\})|unavailable: [^,']*'([^']+)'|t\(noDoc \? '([^']+)' : '([^']+)'\)/g],
+    ['src/components/contextMenus.tsx', /unavailable: [^,]*?'([A-Z][^']+)'/g],
+    ['src/components/SearchPanel.tsx', /\bt\('([^']+)'/g],
+    ['src/components/CommentsPanel.tsx', /\bt\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {
-      const keys = [...readFileSync(file, 'utf8').matchAll(re)].map((m) => m[1]);
+      const keys = [...readFileSync(file, 'utf8').matchAll(re)].flatMap((m) => m.slice(1).filter((k): k is string => !!k));
       expect(keys.length, `scan found nothing in ${file}`).toBeGreaterThan(0);
       for (const key of keys) {
         expect(key, key).toBe(key.trim());

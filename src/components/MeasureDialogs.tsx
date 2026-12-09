@@ -1,6 +1,6 @@
 /** Dialogs of the Measure tools: the drawing scale, and calibration from a measured line. */
 import { useState } from 'react';
-import { Modal } from './Dialogs';
+import { CheckRow, Modal } from './Dialogs';
 import { useStore } from '../store/store';
 import { calibrateFrom, measurements, setMeasureScale } from '../store/measureCommands';
 import { SCALE_PRESETS, UNITS, formatNumber, paperScale, type MeasureUnit } from '../lib/measure';
@@ -26,7 +26,7 @@ export function ScaleDialog({ close }: { close: () => void }) {
     close();
   };
   return (
-    <Modal title={t('Measurement scale')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!valid} onClick={ok}>{t('OK')}</button></>}>
+    <Modal title={t('Measurement scale')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!valid} onClick={ok}>{t('Apply')}</button></>}>
       <p className="muted small">{t('The scale the drawing was made at. To match a known length instead, measure it and choose “Set scale from this line” in its properties.')}</p>
       <label className="row">
         <span>{t('Scale')}</span>
@@ -46,7 +46,7 @@ export function ScaleDialog({ close }: { close: () => void }) {
         <p className="muted small">{tf('1 cm on paper is {v} {u} in reality.', { v: formatNumber(preview.perPoint * (72 / 2.54), lang, 3), u: unit })}</p>
       )}
       {count > 0 && (
-        <label className="row"><input type="checkbox" style={NOFLEX} checked={apply} onChange={(e) => setApply(e.target.checked)} /> {tf('Also apply to the {n} existing measurement(s)', { n: count })}</label>
+        <CheckRow checked={apply} onChange={setApply}>{tf('Also apply to the {n} existing measurement(s)', { n: count })}</CheckRow>
       )}
     </Modal>
   );
@@ -63,11 +63,11 @@ export function CalibrateDialog({ close, annotation }: { close: () => void; anno
     close();
   };
   return (
-    <Modal title={t('Set scale from this line')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!(value > 0)} onClick={ok}>{t('OK')}</button></>}>
+    <Modal title={t('Set scale from this line')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!(value > 0)} onClick={ok}>{t('Apply')}</button></>}>
       <p className="muted small">{t('Enter the real length of the measured line (for example a dimension printed on the drawing). All measurements in the document use the new scale.')}</p>
       <label className="row">
         <span>{t('Real length')}</span>
-        <input autoFocus inputMode="decimal" value={real} aria-label={t('Real length')} onChange={(e) => setReal(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && value > 0 && ok()} />
+        <input autoFocus inputMode="decimal" value={real} aria-label={t('Real length')} onChange={(e) => setReal(e.target.value)} />
         <select aria-label={t('Unit')} style={NOFLEX} value={unit} onChange={(e) => setUnit(e.target.value as MeasureUnit)}>
           {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
         </select>

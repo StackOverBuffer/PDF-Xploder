@@ -23,6 +23,7 @@ import { inActivePane } from '../lib/activeViewer';
 import { setPopupOpen } from '../store/popups';
 import { useSpell } from '../store/spellState';
 import { useDocLang } from '../lib/docLang';
+import { fingerMayDraw } from '../lib/penInput';
 
 interface Props {
   index: number;
@@ -88,7 +89,8 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   const inkFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(inkFrame.current), []);
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
-    if (!drawing || e.button !== 0) return;
+    // Once a pen has been used, fingers scroll and zoom instead (see penInput).
+    if (!drawing || e.button !== 0 || !fingerMayDraw(e)) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const p = viewPt(e);

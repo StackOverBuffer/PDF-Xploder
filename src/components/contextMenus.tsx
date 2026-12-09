@@ -10,7 +10,7 @@ import {
 import type { MenuItem } from './Menu';
 import { tr } from '../lib/i18n';
 import { useStore } from '../store/store';
-import { can } from '../store/permissions';
+import { deniedReason, type Action } from '../store/permissions';
 import { applyContentEdits, editParagraph, exportRegionAsImage, ungroupForms } from '../store/content';
 import * as ca from '../store/contentActions';
 import { copyPageImage } from '../store/extras';
@@ -31,6 +31,8 @@ import { ANNOT_LABELS, annotSummary, viewBounds } from '../lib/annotGeom';
 import { askText } from '../lib/ask';
 
 const S = () => useStore.getState();
+/** Why a permission-bound command is greyed out (its menu tooltip), or undefined while allowed. */
+const why = (a: Action) => deniedReason(S(), a) ?? undefined;
 const i = (C: typeof Hand) => <C size={14} />;
 
 export const showProperties = () => window.dispatchEvent(new Event('awesome-pdf:show-properties'));
@@ -42,8 +44,8 @@ function toolItems(): MenuItem[] {
     { label: 'Hand', icon: i(Hand), checked: tool === 'hand' || undefined, onClick: () => S().setTool('hand') },
     {
       label: 'Snapshot', icon: i(Camera), submenu: [
-        { label: 'Snapshot tool', icon: i(Camera), hint: 'G', disabled: !can('copy'), onClick: () => S().setTool('snapshot') },
-        { label: 'Copy page as image', icon: i(Copy), disabled: !can('copy'), onClick: () => copyPageImage() },
+        { label: 'Snapshot tool', icon: i(Camera), hint: 'G', unavailable: deniedReason(S(), 'copy') ?? undefined, onClick: () => S().setTool('snapshot') },
+        { label: 'Copy page as image', icon: i(Copy), unavailable: deniedReason(S(), 'copy') ?? undefined, onClick: () => copyPageImage() },
       ],
     },
     { label: 'Select Text', icon: i(TextSelect), hint: 'X', onClick: () => S().setTool('selectText') },
@@ -54,10 +56,9 @@ function toolItems(): MenuItem[] {
 const pageBox = (g: PageGeom): Rect => ({ x: g.view[0], y: g.view[1], w: g.view[2] - g.view[0], h: g.view[3] - g.view[1] });
 
 function linkSubmenu(page: number, rect: Rect): MenuItem[] {
-  const ok = can('annotate');
   return [
-    { label: 'To a page in this document…', disabled: !ok, onClick: () => ca.addLinkAt(page, rect, 'page') },
-    { label: 'To a web address…', disabled: !ok, onClick: () => ca.addLinkAt(page, rect, 'url') },
+    { label: 'To a page in this document…', unavailable: why('annotate'), onClick: () => ca.addLinkAt(page, rect, 'page') },
+    { label: 'To a web address…', unavailable: why('annotate'), onClick: () => ca.addLinkAt(page, rect, 'url') },
   ];
 }
 
@@ -70,8 +71,6 @@ async function replaceImage(page: number, id: number) {
 
 /** Menu for page objects; `chosen` is the selection, `layers` the document's layers. */
 export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], layers: LayerInfo[], at: Pt): MenuItem[] {
-  const modify = can('modify');
-  const copy = can('copy');
   const ids = chosen.map((o) => o.id);
   const one = chosen.length === 1 ? chosen[0] : undefined;
   const image = one?.kind === 'image' ? one : undefined;
@@ -93,12 +92,12 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
 
   if (!chosen.length) {
     return [
-      { label: 'Paste', icon: i(ClipboardPaste), hint: 'Ctrl+V', disabled: !modify || !ca.hasObjectClipboard(), onClick: () => ca.pasteObjects(page, { at: userAt }) },
-      { label: 'Paste in place', hint: 'Ctrl+Shift+V', disabled: !modify || !ca.hasObjectClipboard(), onClick: () => ca.pasteObjects(page, { inPlace: true }) },
+      { label: 'Paste', icon: i(ClipboardPaste), hint: 'Ctrl+V', unavailable: why('modify') ?? (ca.hasObjectClipboard() ? undefined : 'Copy or cut objects first'), onClick: () => ca.pasteObjects(page, { at: userAt }) },
+      { label: 'Paste in place', hint: 'Ctrl+Shift+V', unavailable: why('modify') ?? (ca.hasObjectClipboard() ? undefined : 'Copy or cut objects first'), onClick: () => ca.pasteObjects(page, { inPlace: true }) },
       null,
       ...selectItems(page),
       null,
-      { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', disabled: !modify, onClick: () => ca.addBookmarkAt(page, userAt.y, '') },
+      { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', unavailable: why('modify'), onClick: () => ca.addBookmarkAt(page, userAt.y, '') },
       null,
       ...toolItems(),
       null,
@@ -110,7 +109,7 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
   if (image) {
     items.push(
       {
-        label: 'Edit Image', icon: i(Pencil), disabled: !modify, submenu: [
+        label: 'Edit Image', icon: i(Pencil), unavailable: why('modify'), submenu: [
           { label: 'Rotate left', onClick: () => edit({ type: 'transform', ids, m: viewRot(-90) }) },
           { label: 'Rotate right', onClick: () => edit({ type: 'transform', ids, m: viewRot(90) }) },
           { label: 'Flip horizontally', onClick: () => edit({ type: 'transform', ids, m: flip(-1, 1) }) },
@@ -120,15 +119,15 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
           { label: 'Remove clipping', disabled: !image.clipped, onClick: () => edit({ type: 'removeClip', ids }) },
         ],
       },
-      { label: 'Replace Image…', icon: i(ImageUp), disabled: !modify, onClick: () => replaceImage(page, image.id) },
-      { label: 'Recompress Image…', icon: i(FileArchive), disabled: !modify, onClick: () => useDialog.getState().show('recompress', { page, id: image.id }) },
+      { label: 'Replace Image…', icon: i(ImageUp), unavailable: why('modify'), onClick: () => replaceImage(page, image.id) },
+      { label: 'Recompress Image…', icon: i(FileArchive), unavailable: why('modify'), onClick: () => useDialog.getState().show('recompress', { page, id: image.id }) },
       null,
-      { label: 'Save Image As…', icon: i(Download), disabled: !copy, onClick: () => ca.saveImageAs(page, image.id) },
+      { label: 'Save Image As…', icon: i(Download), unavailable: why('copy'), onClick: () => ca.saveImageAs(page, image.id) },
       null,
-      { label: 'Save Logo…', icon: i(Stamp), disabled: !copy, onClick: () => ca.stampFromSelection(page, ids, { image: true }) },
+      { label: 'Save Logo…', icon: i(Stamp), unavailable: why('copy'), onClick: () => ca.stampFromSelection(page, ids, { image: true }) },
       null,
-      { label: 'Recognize Text in Images…', icon: i(ScanText), disabled: !modify, onClick: () => useDialog.getState().show('ocr', { pages: [page] }) },
-      { label: 'Recognize Barcodes…', icon: i(ScanBarcode), disabled: !copy, onClick: async () => {
+      { label: 'Recognize Text in Images…', icon: i(ScanText), unavailable: why('modify'), onClick: () => useDialog.getState().show('ocr', { pages: [page] }) },
+      { label: 'Recognize Barcodes…', icon: i(ScanBarcode), unavailable: why('copy'), onClick: async () => {
         const codes = await ca.detectBarcodes(page, image.id);
         if (codes) useDialog.getState().show('barcodes', codes);
       } },
@@ -136,24 +135,24 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
     );
   }
   if (chosen.some((o) => o.kind === 'form')) {
-    items.push({ label: 'Ungroup', icon: i(Ungroup), disabled: !modify, onClick: () => ungroupForms(page, chosen.filter((o) => o.kind === 'form').map((o) => o.id)) }, null);
+    items.push({ label: 'Ungroup', icon: i(Ungroup), unavailable: why('modify'), onClick: () => ungroupForms(page, chosen.filter((o) => o.kind === 'form').map((o) => o.id)) }, null);
   }
   if (one?.kind === 'text') {
     items.push(
-      { label: 'Edit Text', icon: i(Type), disabled: !modify, onClick: () => useStore.setState({ contentEditing: { page, id: one.id } }) },
-      { label: 'Edit Paragraph', icon: i(Pilcrow), disabled: !modify, onClick: () => editParagraph(page, [one.id]) },
-      { label: 'Copy Text', icon: i(Copy), disabled: !copy, onClick: () => navigator.clipboard?.writeText(one.text ?? '') },
+      { label: 'Edit Text', icon: i(Type), unavailable: why('modify'), onClick: () => useStore.setState({ contentEditing: { page, id: one.id } }) },
+      { label: 'Edit Paragraph', icon: i(Pilcrow), unavailable: why('modify'), onClick: () => editParagraph(page, [one.id]) },
+      { label: 'Copy Text', icon: i(Copy), unavailable: why('copy'), onClick: () => navigator.clipboard?.writeText(one.text ?? '') },
       null,
     );
   } else if (chosen.filter((o) => o.kind === 'text').length > 1) {
-    items.push({ label: 'Edit as One Paragraph', icon: i(Pilcrow), disabled: !modify, onClick: () => editParagraph(page, chosen.filter((o) => o.kind === 'text').map((o) => o.id)) }, null);
+    items.push({ label: 'Edit as One Paragraph', icon: i(Pilcrow), unavailable: why('modify'), onClick: () => editParagraph(page, chosen.filter((o) => o.kind === 'text').map((o) => o.id)) }, null);
   }
   items.push(
-    { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', disabled: !modify, onClick: () => ca.addBookmarkAt(page, box!.y + box!.h, text) },
-    { label: 'Add Link', icon: i(Link2), disabled: !can('annotate'), submenu: linkSubmenu(page, box!) },
+    { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', unavailable: why('modify'), onClick: () => ca.addBookmarkAt(page, box!.y + box!.h, text) },
+    { label: 'Add Link', icon: i(Link2), unavailable: deniedReason(S(), 'annotate') ?? undefined, submenu: linkSubmenu(page, box!) },
     null,
     {
-      label: 'Layer:', icon: i(Layers), value: layerName === 'mixed' ? '—' : layerName ?? tr('not set'), disabled: !modify, submenu: [
+      label: 'Layer:', icon: i(Layers), value: layerName === 'mixed' ? '—' : layerName ?? tr('not set'), unavailable: why('modify'), submenu: [
         { label: 'not set', checked: !layerName, onClick: () => ca.setObjectsLayer(page, ids, null) },
         ...layers.map((l): MenuItem => ({ label: l.name, checked: layerName === l.name, onClick: () => ca.setObjectsLayer(page, ids, { ref: l.ref }) })),
         null,
@@ -166,15 +165,15 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
     null,
     ...toolItems(),
     null,
-    { label: 'Cut', icon: i(Scissors), hint: 'Ctrl+X', disabled: !modify || !copy, onClick: ca.cutObjects },
-    { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', disabled: !copy, onClick: ca.copyObjects },
-    { label: 'Paste', icon: i(ClipboardPaste), hint: 'Ctrl+V', disabled: !modify || !ca.hasObjectClipboard(), onClick: () => ca.pasteObjects(page, { at: userAt }) },
-    { label: 'Paste in place', hint: 'Ctrl+Shift+V', disabled: !modify || !ca.hasObjectClipboard(), onClick: () => ca.pasteObjects(page, { inPlace: true }) },
+    { label: 'Cut', icon: i(Scissors), hint: 'Ctrl+X', unavailable: why('modify') ?? why('copy'), onClick: ca.cutObjects },
+    { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', unavailable: why('copy'), onClick: ca.copyObjects },
+    { label: 'Paste', icon: i(ClipboardPaste), hint: 'Ctrl+V', unavailable: why('modify') ?? (ca.hasObjectClipboard() ? undefined : 'Copy or cut objects first'), onClick: () => ca.pasteObjects(page, { at: userAt }) },
+    { label: 'Paste in place', hint: 'Ctrl+Shift+V', unavailable: why('modify') ?? (ca.hasObjectClipboard() ? undefined : 'Copy or cut objects first'), onClick: () => ca.pasteObjects(page, { inPlace: true }) },
     null,
-    { label: 'Delete', icon: i(Trash2), hint: 'Delete', disabled: !modify, onClick: () => edit({ type: 'delete', ids }) },
+    { label: 'Delete', icon: i(Trash2), hint: 'Delete', unavailable: why('modify'), onClick: () => edit({ type: 'delete', ids }) },
     null,
     {
-      label: 'Arrange', icon: i(BringToFront), disabled: !modify, submenu: [
+      label: 'Arrange', icon: i(BringToFront), unavailable: why('modify'), submenu: [
         { label: 'Bring to front', onClick: () => edit({ type: 'arrange', ids, to: 'front' }) },
         { label: 'Bring forward', onClick: () => edit({ type: 'arrange', ids, to: 'forward' }) },
         { label: 'Send backward', onClick: () => edit({ type: 'arrange', ids, to: 'backward' }) },
@@ -194,13 +193,13 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
           ],
         },
         {
-          label: 'Distribute', disabled: chosen.length < 3, submenu: [
+          label: 'Distribute', unavailable: chosen.length < 3 ? 'Select three or more objects' : undefined, submenu: [
             { label: 'Horizontally', onClick: () => edit(...ca.distributeEdits(chosen, 'x')) },
             { label: 'Vertically', onClick: () => edit(...ca.distributeEdits(chosen, 'y')) },
           ],
         },
         {
-          label: 'Make same size', disabled: chosen.length < 2, submenu: [
+          label: 'Make same size', unavailable: chosen.length < 2 ? 'Select two or more objects' : undefined, submenu: [
             { label: 'Width', onClick: () => edit(...ca.sameSizeEdits(chosen, 'w')) },
             { label: 'Height', onClick: () => edit(...ca.sameSizeEdits(chosen, 'h')) },
           ],
@@ -217,11 +216,11 @@ export function objectMenu(page: number, geom: PageGeom, chosen: ObjectInfo[], l
     { label: 'Deselect', icon: i(SquareX), hint: 'Esc', onClick: () => useStore.setState({ contentSelection: null }) },
     { label: 'Select Page Thumbnail', icon: i(LayoutGrid), onClick: () => { S().setSidebar('pages'); S().setSelectedPages([page]); } },
     null,
-    { label: 'New Stamp from Selection…', icon: i(Stamp), disabled: !copy, onClick: () => ca.stampFromSelection(page, ids) },
-    { label: 'New Document from Selection…', icon: i(FilePlus2), disabled: !copy, onClick: () => ca.newDocumentFromSelection(page, ids) },
+    { label: 'New Stamp from Selection…', icon: i(Stamp), unavailable: why('copy'), onClick: () => ca.stampFromSelection(page, ids) },
+    { label: 'New Document from Selection…', icon: i(FilePlus2), unavailable: why('copy'), onClick: () => ca.newDocumentFromSelection(page, ids) },
     null,
     {
-      label: 'Export', icon: i(FileOutput), disabled: !copy, submenu: [
+      label: 'Export', icon: i(FileOutput), unavailable: why('copy'), submenu: [
         { label: 'As PNG image…', onClick: () => ca.exportSelection(page, ids, 'png') },
         { label: 'As JPEG image…', onClick: () => ca.exportSelection(page, ids, 'jpeg') },
         { label: 'As PDF…', onClick: () => ca.newDocumentFromSelection(page, ids) },
@@ -249,7 +248,6 @@ function selectItems(page: number): MenuItem[] {
 export function textSelectionMenu(page: number, geom: PageGeom, at: Pt): MenuItem[] {
   const sel = useTextBox.getState().sel;
   const has = !!sel && sel.page === page && !!sel.text;
-  const annotate = can('annotate');
   const rect = has ? ca.union(sel!.rects.map((r) => {
     const p1 = viewToPdf(geom, { x: r.left, y: r.top });
     const p2 = viewToPdf(geom, { x: r.left + r.width, y: r.top + r.height });
@@ -257,17 +255,17 @@ export function textSelectionMenu(page: number, geom: PageGeom, at: Pt): MenuIte
   })) : null;
   const userAt = viewToPdf(geom, at);
   return [
-    { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', disabled: !has || !can('copy'), onClick: copyBoxText },
+    { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', unavailable: has ? why('copy') : 'Select text first', onClick: copyBoxText },
     { label: 'Select all', hint: 'Ctrl+A', onClick: () => selectAllText(page) },
-    { label: 'Deselect', icon: i(SquareX), hint: 'Esc', disabled: !has, onClick: () => useTextBox.setState({ sel: null }) },
+    { label: 'Deselect', icon: i(SquareX), hint: 'Esc', unavailable: has ? undefined : 'Select text first', onClick: () => useTextBox.setState({ sel: null }) },
     null,
-    { label: 'Highlight', icon: i(Highlighter), disabled: !has || !annotate, onClick: () => markupBox('highlight') },
-    { label: 'Underline', icon: i(Underline), disabled: !has || !annotate, onClick: () => markupBox('underline') },
-    { label: 'Strikeout', icon: i(Strikethrough), disabled: !has || !annotate, onClick: () => markupBox('strikeout') },
+    { label: 'Highlight', icon: i(Highlighter), unavailable: has ? why('annotate') : 'Select text first', onClick: () => markupBox('highlight') },
+    { label: 'Underline', icon: i(Underline), unavailable: has ? why('annotate') : 'Select text first', onClick: () => markupBox('underline') },
+    { label: 'Strikeout', icon: i(Strikethrough), unavailable: has ? why('annotate') : 'Select text first', onClick: () => markupBox('strikeout') },
     null,
-    { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', disabled: !can('modify'), onClick: () => ca.addBookmarkAt(page, rect ? rect.y + rect.h : userAt.y, has ? sel!.text.split('\n')[0] : '') },
-    { label: 'Add Link', icon: i(Link2), disabled: !has || !annotate, submenu: rect ? linkSubmenu(page, rect) : [] },
-    { label: 'Search for selected text', icon: i(Search), disabled: !has, onClick: () => {
+    { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', unavailable: deniedReason(S(), 'modify') ?? undefined, onClick: () => ca.addBookmarkAt(page, rect ? rect.y + rect.h : userAt.y, has ? sel!.text.split('\n')[0] : '') },
+    { label: 'Add Link', icon: i(Link2), unavailable: has ? why('annotate') : 'Select text first', submenu: rect ? linkSubmenu(page, rect) : [] },
+    { label: 'Search for selected text', icon: i(Search), unavailable: has ? undefined : 'Select text first', onClick: () => {
       S().setSearch({ query: sel!.text.split('\n')[0].slice(0, 100) });
       S().setSidebar('search');
       window.dispatchEvent(new CustomEvent('awesome-pdf:run-search', { detail: sel!.text.split('\n')[0].slice(0, 100) }));
@@ -338,8 +336,8 @@ export function pageMenu(page: number, geom: PageGeom, at: Pt): MenuItem[] {
   return [
     ...selectUnder(page, geom, at),
     ...popupItems(page, geom, at),
-    { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', disabled: !selected || !can('copy'), onClick: () => navigator.clipboard?.writeText(selected) },
-    { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', disabled: !can('modify'), onClick: () => ca.addBookmarkAt(page, userAt.y, selected) },
+    { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', unavailable: selected ? why('copy') : 'Select text first', onClick: () => navigator.clipboard?.writeText(selected) },
+    { label: 'Add Bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', unavailable: deniedReason(S(), 'modify') ?? undefined, onClick: () => ca.addBookmarkAt(page, userAt.y, selected) },
     null,
     ...toolItems(),
     { label: 'Edit Comments', icon: i(MousePointer2), hint: 'V', onClick: () => S().setTool('select') },

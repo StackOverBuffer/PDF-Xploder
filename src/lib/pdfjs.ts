@@ -80,10 +80,20 @@ export function closePdf(pdf: PDFDocumentProxy | null | undefined): void {
   void pdf.loadingTask.destroy();
 }
 
+/** Size of a page pdf.js cannot read (A4): the document still opens, the page shows empty. */
+const UNREADABLE_PAGE: PageGeom = { view: [0, 0, 595.28, 841.89], rotation: 0 };
+
 export async function pageGeoms(pdf: PDFDocumentProxy): Promise<PageGeom[]> {
   // All requests at once: the worker answers them in one go instead of one round trip per page.
-  const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-  return pages.map((p) => ({ view: p.view.slice(0, 4) as PageGeom['view'], rotation: normRot(p.rotate) }));
+  // A damaged page must not keep the others from showing, as in pdf.js's own viewer: it gets
+  // the size of the page before it.
+  const pages = await Promise.allSettled(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
+  const geoms: PageGeom[] = [];
+  for (const p of pages) {
+    geoms.push(p.status === 'fulfilled' ? { view: p.value.view.slice(0, 4) as PageGeom['view'], rotation: normRot(p.value.rotate) } : geoms[geoms.length - 1] ?? UNREADABLE_PAGE);
+  }
+  if (pages.length && pages.every((p) => p.status === 'rejected')) throw (pages[0] as PromiseRejectedResult).reason;
+  return geoms;
 }
 
 export interface TextRun {
@@ -120,16 +130,18 @@ export async function renderToCanvas(page: PDFPageProxy, scale: number, opts: { 
   return canvas;
 }
 
-/** Resolve a named or explicit destination to a 0-based page index and optional user-space y. */
-export async function resolveDest(pdf: PDFDocumentProxy, dest: unknown): Promise<{ page: number; y?: number } | null> {
+/** Resolve a named or explicit destination to a 0-based page index and optional user-space y (and x, for XYZ). */
+export async function resolveDest(pdf: PDFDocumentProxy, dest: unknown): Promise<{ page: number; y?: number; x?: number } | null> {
   const explicit = typeof dest === 'string' ? await pdf.getDestination(dest) : (dest as unknown[] | null);
   if (!Array.isArray(explicit) || !explicit.length) return null;
   const [ref, kind, ...args] = explicit as [unknown, { name?: string } | undefined, ...unknown[]];
   const page = typeof ref === 'number' ? ref : await pdf.getPageIndex(ref as Parameters<PDFDocumentProxy['getPageIndex']>[0]);
   let y: number | undefined;
+  let x: number | undefined;
+  if (kind?.name === 'XYZ' && typeof args[0] === 'number') x = args[0];
   if (kind?.name === 'XYZ' && typeof args[1] === 'number') y = args[1];
   else if ((kind?.name === 'FitH' || kind?.name === 'FitBH') && typeof args[0] === 'number') y = args[0];
-  return { page, y };
+  return x === undefined ? { page, y } : { page, y, x };
 }
 
 /** Number of form fields pdf.js finds in the document (getFieldObjects: a Map since pdf.js 6). */

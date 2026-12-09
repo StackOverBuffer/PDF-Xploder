@@ -11,7 +11,7 @@ import { pdfjs } from '../lib/pdfjs';
 import type { VRect } from '../lib/geometry';
 import type { PageGeom } from '../lib/types';
 import type { OcrEngine } from '../lib/ocr/engine';
-import { AREA_DPI, areaLangs, areaScale, areaSelection, renderArea } from '../lib/ocr/areaText';
+import { AREA_DPI, areaLangs, areaScale, areaSelection, padArea, renderArea } from '../lib/ocr/areaText';
 
 /** The OCR dialog's saved settings (OcrDialog.tsx), for the languages. */
 const OCR_SETTINGS_KEY = 'awesome-pdf.ocr';
@@ -70,7 +70,9 @@ function keepAlive() {
 export async function recogniseArea(index: number, geom: PageGeom, box: VRect, onStatus: (s: string) => void): Promise<{ rects: VRect[]; text: string }> {
   const pdf = useStore.getState().pdf;
   if (!pdf) return { rects: [], text: '' };
-  const k = areaScale(box);
+  // Drawn with a margin, so lines the box cuts through are read whole (see areaSelection).
+  const area = padArea(box);
+  const k = areaScale(area);
   const canvas = document.createElement('canvas');
   clearTimeout(idle);
   busy++;
@@ -80,11 +82,11 @@ export async function recogniseArea(index: number, geom: PageGeom, box: VRect, o
     // Awaited after the drawing; a failure is reported there.
     enginePromise.catch(() => undefined);
     const page = await pdf.getPage(index + 1);
-    await renderArea(page, geom.rotation, box, k, canvas, pdfjs.AnnotationMode.DISABLE);
+    await renderArea(page, geom.rotation, area, k, canvas, pdfjs.AnnotationMode.DISABLE);
     const png = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode image'))), 'image/png'));
     const engine = await enginePromise;
     onStatus('Recognising text…');
-    return areaSelection(await engine.recognize(png), box, k);
+    return areaSelection(await engine.recognize(png), area, k, box);
   } finally {
     canvas.width = canvas.height = 0;
     busy--;
@@ -115,9 +117,15 @@ export async function readArea(page: number, box: VRect, current: () => boolean)
     return notify(tr('Copying is not allowed by this document’s security settings.'), 'error');
   }
   if (!s.pdf || !geom) return stop();
+  // Offline without the engine's files (and none running): say so instead of failing while loading.
+  const offline = cached ? null : await import('../lib/offline').then((m) => m.ocrOfflineProblem(storedLangs()));
+  if (offline) {
+    stop();
+    return notify(offline, 'error');
+  }
   try {
     const res = await recogniseArea(page, geom, box, (status) => {
-      if (live()) useTextBox.setState({ reading: { page, box, status } });
+      if (live()) useTextBox.setState((x) => ({ reading: x.reading && { ...x.reading, status } }));
     });
     if (!live()) return stop();
     useTextBox.setState({ reading: null });

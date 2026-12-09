@@ -162,6 +162,12 @@ export async function checkFile(path: string, file: string): Promise<FileResult>
       fail.push(`import: ${short(e)}`);
     }
   }
+  // The app opens a file read-only when the editor counts other pages than the viewer
+  // (a page tree entry it cannot read): edits would land on the wrong pages (store.ts).
+  if (imported && imported.annotations.length !== r.pages) {
+    r.readOnly = `the editor reads ${imported.annotations.length} of ${r.pages} pages`;
+    imported = null;
+  }
   if (!imported) {
     r.ms = Date.now() - t0;
     return r;

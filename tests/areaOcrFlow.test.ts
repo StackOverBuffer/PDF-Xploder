@@ -44,14 +44,19 @@ import { ALL_PERMISSIONS } from '../src/lib/security';
 import { cancelReading, readArea, useTextBox } from '../src/components/TextBoxSelect';
 import { stopAreaEngine } from '../src/store/areaOcr';
 import type { PageGeom } from '../src/lib/types';
+import { areaScale, padArea } from '../src/lib/ocr/areaText';
 
 const geom: PageGeom = { view: [0, 0, 600, 800], rotation: 0 };
 const box = { left: 100, top: 100, width: 200, height: 50 };
+// The area is drawn with a margin around the box: the fake words sit inside the box itself.
+const area = padArea(box);
+const K = areaScale(area);
+const at = (x: number, y: number) => ({ x: (box.left - area.left) * K + x, y: (box.top - area.top) * K + y });
 const line = (text: string, conf = 90) => ({
   box: { x0: 0, y0: 0, x1: 0, y1: 0 },
   baseline: { x0: 0, y0: 0, x1: 0, y1: 0 },
   rowHeight: 0,
-  words: text.split(' ').map((t, i) => ({ text: t, conf, box: { x0: 20 + i * 100, y0: 20, x1: 100 + i * 100, y1: 60 }, symbols: [] })),
+  words: text.split(' ').map((t, i) => ({ text: t, conf, box: { x0: at(20 + i * 100, 0).x, y0: at(0, 20).y, x1: at(100 + i * 100, 0).x, y1: at(0, 60).y }, symbols: [] })),
 });
 
 const fakePage = {

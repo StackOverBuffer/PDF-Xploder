@@ -3,7 +3,8 @@
  * jobs over several workers, each a WebAssembly Tesseract with the LSTM model.
  */
 import type Tesseract from 'tesseract.js';
-import { ocrPaths } from './config';
+import { coreFile, ocrPaths } from './config';
+import { fetchPinned, IntegrityError } from '../offline/verify';
 import type { OcrLine, OcrPage, OcrWord } from './types';
 
 export type ImageInput = Tesseract.ImageLike;
@@ -36,30 +37,50 @@ const loadTesseract = async (): Promise<typeof Tesseract> => {
 
 const langData = new Map<string, Promise<Uint8Array>>();
 
-/** Fetch (and keep) a language's traineddata. */
+/** Fetch (and keep) a language's traineddata, checked against its pinned hash. */
 function fetchLang(code: string): Promise<Uint8Array> {
   let p = langData.get(code);
   if (!p) {
-    p = fetch(ocrPaths().langUrl(code)).then(async (r) => {
-      if (!r.ok) throw new Error(`Could not load OCR language data “${code}” (HTTP ${r.status})`);
-      return new Uint8Array(await r.arrayBuffer());
-    });
+    p = fetchPinned(ocrPaths().langUrl(code)).then(
+      ({ bytes }) => new Uint8Array(bytes),
+      (e) => {
+        if (e instanceof IntegrityError) throw new Error(`OCR language data “${code}” does not match its expected checksum and was not used.`);
+        throw new Error(`Could not load OCR language data “${code}” (${e instanceof Error ? e.message : String(e)})`);
+      },
+    );
     p.catch(() => langData.delete(code));
     langData.set(code, p);
   }
   return p;
 }
 
-let wrapperUrl: string | null = null;
+let wrapperUrl: Promise<string> | null = null;
+
+/** A script fetched by this page and checked against its pinned hash, as a blob: URL for the workers. */
+async function checkedScript(url: string): Promise<string> {
+  try {
+    const { bytes } = await fetchPinned(url);
+    return URL.createObjectURL(new Blob([bytes], { type: 'application/javascript' }));
+  } catch (e) {
+    if (e instanceof IntegrityError) throw new Error('The OCR engine download does not match its expected checksum and was not used.');
+    throw new Error(`Could not load the OCR engine (${e instanceof Error ? e.message : String(e)})`);
+  }
+}
 
 /**
  * Worker script that loads tesseract.js's worker. tesseract.js 7 passes a
  * language object's data where its code belongs when initialising, so the
  * wrapper replaces language objects by their codes in that one message.
+ *
+ * The worker script and the WebAssembly core are fetched here (checked against
+ * their pinned hashes, and kept by the service worker for offline use) and
+ * handed over as blob: URLs. The core goes first: with TesseractCore already
+ * defined, tesseract.js does not fetch one of its own.
  */
-function workerUrl(): string {
+function workerUrl(): Promise<string> {
   if (!wrapperUrl) {
-    const src = `
+    wrapperUrl = Promise.all([checkedScript(coreFile()), checkedScript(ocrPaths().workerUrl)]).then(([core, worker]) => {
+      const src = `
 const add = self.addEventListener.bind(self);
 self.addEventListener = (type, fn, opts) => add(type, type !== 'message' ? fn : (e) => {
   const d = e.data;
@@ -67,8 +88,11 @@ self.addEventListener = (type, fn, opts) => add(type, type !== 'message' ? fn : 
     return fn({ data: { ...d, payload: { ...d.payload, langs: d.payload.langs.map((l) => (typeof l === 'string' ? l : l.code)).join('+') } } });
   return fn(e);
 }, opts);
-importScripts(${JSON.stringify(ocrPaths().workerUrl)});`;
-    wrapperUrl = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+importScripts(${JSON.stringify(core)}, ${JSON.stringify(worker)});`;
+      return URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+    });
+    // A failed download is tried again with the next engine.
+    wrapperUrl.catch(() => (wrapperUrl = null));
   }
   return wrapperUrl;
 }
@@ -109,7 +133,9 @@ export async function createEngine(o: EngineOptions): Promise<OcrEngine> {
   const paths = ocrPaths();
   o.onLoad?.('Loading OCR engine…', 0);
   let langs: string | Tesseract.Lang[] = o.langs.join('+');
+  let workerPath: string | undefined;
   if (!o.langPath) {
+    workerPath = await workerUrl();
     let done = 0;
     const data = await Promise.all(
       o.langs.map((code) =>
@@ -136,7 +162,7 @@ export async function createEngine(o: EngineOptions): Promise<OcrEngine> {
         const w = await T.createWorker(langs, T.OEM.LSTM_ONLY, {
           ...(o.langPath
             ? { langPath: o.langPath }
-            : { workerPath: workerUrl(), workerBlobURL: false, corePath: paths.coreUrl }),
+            : { workerPath, workerBlobURL: false, corePath: paths.coreUrl }),
           cacheMethod: 'none',
           gzip: true,
           logger,

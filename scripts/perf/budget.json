@@ -1,12 +1,12 @@
 {
   "initial": {
-    "jsGzipKB": 595,
+    "jsGzipKB": 596,
     "cssGzipKB": 12
   },
   "startup": {
     "startPageMs": 1600,
     "firstPageMs": 5500,
-    "startupJsGzipKB": 595
+    "startupJsGzipKB": 596
   },
   "lazyOnly": [
     "node_modules/tesseract.js",
@@ -56,9 +56,46 @@
     "src/lib/divide",
     "src/store/divideCommands",
     "src/store/readingMode",
-    "src/components/ReadingControls"
+    "src/components/ReadingControls",
+    "src/lib/pdfa/",
+    "src/store/pdfaCommands",
+    "src/components/PdfADialog",
+    "src/components/LinkPreview",
+    "src/components/PrefsDialog",
+    "src/lib/accessibility",
+    "src/lib/commentSummary",
+    "src/lib/tocPages",
+    "src/components/Outline",
+    "src/components/CommentsPanel",
+    "src/components/AttachmentsPanel",
+    "src/components/FormsPanel",
+    "src/components/PropertiesPanel",
+    "src/components/ContentProperties",
+    "src/components/FieldProperties",
+    "src/components/OrganizeTab",
+    "src/components/BookmarksTab"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"
-  ]
+  ],
+  "large": {
+    "long": {
+      "firstPageMs": 2000,
+      "jumpMs": 1000,
+      "scrollFrameP95Ms": 70,
+      "scrollSettleMs": 1000,
+      "searchMs": 6000,
+      "saveMs": 3500,
+      "peakMemoryMB": 1700
+    },
+    "scan": {
+      "firstPageMs": 5500,
+      "jumpMs": 1000,
+      "scrollFrameP95Ms": 60,
+      "scrollSettleMs": 1000,
+      "searchMs": 1000,
+      "saveMs": 4500,
+      "peakMemoryMB": 5000
+    }
+  }
 }

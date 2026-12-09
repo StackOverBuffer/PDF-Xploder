@@ -22,7 +22,8 @@ function AskDialog() {
       onClose={cancel}
       footer={
         <>
-          <button onClick={cancel}>{t('Cancel')}</button>
+          {!q.info && <button onClick={cancel}>{t('Cancel')}</button>}
+          {q.alt && <button onClick={() => q.resolve('alt')}>{t(q.alt)}</button>}
           <button className={q.danger ? 'primary danger-fill' : 'primary'} autoFocus={!q.text} onClick={ok}>{t(q.ok ?? 'OK')}</button>
         </>
       }
@@ -36,7 +37,6 @@ function AskDialog() {
             value={value}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && ok()}
           />
         </label>
       ) : (

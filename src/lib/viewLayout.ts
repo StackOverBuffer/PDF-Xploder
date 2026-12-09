@@ -12,6 +12,16 @@ export type PageLayout = 'single' | 'continuous' | 'facing' | 'continuousFacing'
 export const GAP = 16;
 export const PAD = 24;
 
+/**
+ * Where to scroll for a destination `lineY` pixels below the top of a page that starts at
+ * `pageTop`: the line a third down the view, but never so far down that the page before
+ * shows above it (a link to the top of a page, as in a table of contents, would leave the
+ * view, and the page number, on the page before).
+ */
+export function destinationScrollTop(pageTop: number, lineY: number, viewHeight: number): number {
+  return Math.max(0, pageTop + lineY - Math.min(viewHeight / 3, Math.max(0, lineY) + GAP / 2));
+}
+
 export const isFacing = (m: PageLayout) => m === 'facing' || m === 'continuousFacing';
 export const isContinuous = (m: PageLayout) => m === 'continuous' || m === 'continuousFacing';
 

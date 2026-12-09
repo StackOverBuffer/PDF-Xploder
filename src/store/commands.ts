@@ -1,7 +1,7 @@
 /** User-level commands: glue between UI, the store and pdf operations. */
 import type * as OpsT from '../lib/pdfOps';
 import * as forms from '../lib/forms';
-import { annotationsByPage, reportProgress, uid, useStore, whenIdle } from './store';
+import { annotationsByPage, hasSignatures, reportProgress, uid, useStore, whenIdle } from './store';
 import { rememberRecent, type RecentFile } from './session';
 import { baseName, downloadBlob, fileBytes, pickFile, readAsDataUrl } from '../lib/download';
 import { viewRectToPdf, viewSize } from '../lib/geometry';
@@ -9,8 +9,8 @@ import { ops, org, sec } from '../lib/worker';
 import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../lib/textImport';
 import { requirePermission } from './permissions';
 import { tf, tr } from '../lib/i18n';
-import { ask, askText } from '../lib/ask';
-import { droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, writeToHandle } from '../lib/fileAccess';
+import { ask, askText, choose } from '../lib/ask';
+import { currentStamp, diskState, droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, stampOf, writeToHandle } from '../lib/fileAccess';
 import type { SignOptions } from '../lib/signature';
 import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
 import { encodeTiff } from '../lib/tiff';
@@ -45,7 +45,7 @@ export async function openFiles(files: File[], handles: (FileSystemFileHandle | 
       await S().run('Converting…', async () => S().openInNewTab(await textFileToPdf(f), pdfNameFor(f.name)));
       continue;
     }
-    await S().run('Opening…', async () => S().openInNewTab(await fileBytes(f), f.name, { handle }));
+    await S().run('Opening…', async () => S().openInNewTab(await fileBytes(f), f.name, { handle, stamp: handle ? stampOf(f) : null }));
     if (S().fileName === f.name && S().pdf) rememberRecent(f.name, handle);
   }
 }
@@ -113,7 +113,7 @@ export async function buildFileForSave(): Promise<Uint8Array> {
   let out = await buildOutput();
   // The user agreed to break the signatures (confirmBreakingSignatures): they are cleared
   // rather than left behind as broken ones.
-  if (s.signatures.length) out = await ops.dropStaleSignatures(out);
+  if (await hasSignatures(s)) out = await ops.dropStaleSignatures(out);
   if (s.securityChanged) return s.security ? sec.encrypt(out, s.security) : out;
   // Untouched security: encrypt exactly like the opened file (works without the owner password).
   if (s.keepEncryption && s.originalBytes) return sec.reencryptLike(out, s.originalBytes, s.keepEncryption.password);
@@ -123,7 +123,9 @@ export async function buildFileForSave(): Promise<Uint8Array> {
 /** Ask before a save that would invalidate digital signatures. */
 async function confirmBreakingSignatures(): Promise<boolean> {
   const s = S();
-  if (!s.dirty || !s.signatures.length) return true;
+  if (!s.dirty) return true;
+  // A save right after opening may come before the signature check has ended: wait for it.
+  if (!(await hasSignatures(s))) return true;
   return ask({ title: 'Signed document', message: tr('This document is digitally signed. Saving your changes rewrites the file, which invalidates the existing signatures: they are removed, and their fields can be signed again. Continue?'), ok: 'Save anyway', danger: true });
 }
 
@@ -153,7 +155,8 @@ async function writeOut(handle: FileSystemFileHandle | null, name: string) {
     if (handle) {
       try {
         await writeToHandle(handle, out);
-        useStore.setState({ fileHandle: handle, fileName: handle.name });
+        // What the file looks like now: a later Save compares with this to notice changes made elsewhere.
+        useStore.setState({ fileHandle: handle, fileName: handle.name, fileStamp: await currentStamp(handle) });
         rememberRecent(handle.name, handle);
         S().markSaved();
         S().notify(tf('Saved to {name}', { name: handle.name }));
@@ -175,7 +178,40 @@ export async function save() {
   if (!s.bytes || !(await confirmBreakingSignatures())) return;
   // Ask for write access first, while the key press or click still counts as a user gesture.
   const handle = s.fileHandle && (await ensureWritable(s.fileHandle)) ? s.fileHandle : null;
+  if (handle && !(await confirmOverwrite(handle))) return;
   await writeOut(handle, S().fileName || 'document.pdf');
+}
+
+/**
+ * Before Save writes back to the opened file: when it was changed (by another program, or this
+ * document open in another window) or moved since it was opened or last saved here, ask instead
+ * of silently replacing it. Returns true to go on writing; false when the user cancelled or
+ * chose Save As instead (which then runs).
+ */
+async function confirmOverwrite(handle: FileSystemFileHandle): Promise<boolean> {
+  const state = await diskState(handle, S().fileStamp);
+  if (state === 'same') return true;
+  const name = handle.name;
+  if (state === 'missing') {
+    // The handle points to where the file was: the browser cannot write there any more
+    // (createWritable fails with NotFoundError), so the only way on is to pick a place.
+    const again = await ask({
+      title: 'File not found',
+      message: tf('“{name}” was moved, renamed or deleted since you opened it, so it cannot be saved in its old place. Choose where to save it.', { name }),
+      ok: 'Save as',
+    });
+    if (again) await saveAs();
+    return false;
+  }
+  const answer = await choose({
+    title: 'File changed on disk',
+    message: tf('“{name}” was changed outside this window since you opened it (by another program, or in another PDF-Xploder window). Saving replaces those changes with your version. Use Save As to keep both.', { name }),
+    ok: 'Overwrite',
+    alt: 'Save as',
+    danger: true,
+  });
+  if (answer === 'alt') await saveAs();
+  return answer === 'ok';
 }
 
 /** Save a copy with all comments burnt into the pages (keeps the editing session as is). */
@@ -518,6 +554,9 @@ export async function rasterizePages(indices: number[] = targetPages(), dpi = 20
 
 // ---------------------------------------------------------------- images & signatures
 
+/** Longest side of a re-encoded image, in pixels. */
+const MAX_IMAGE_SIDE = 8000;
+
 /** Load any browser-decodable image as a PNG/JPEG data URL plus its natural size. */
 export async function normaliseImage(src: string): Promise<{ src: string; width: number; height: number }> {
   const img = new Image();
@@ -532,10 +571,18 @@ export async function normaliseImage(src: string): Promise<{ src: string; width:
     rotated = true;
   }
   // Other formats, and photos stored sideways (the browser draws them upright): re-encoded.
+  // SVG is drawn at twice its size (1000 px wide without one); the long side stays within
+  // what every browser's canvas can hold.
+  const svg = /^data:image\/svg/.test(src);
+  let w = img.naturalWidth || (svg ? 500 : 0);
+  let h = img.naturalHeight || (svg ? Math.round((500 * (img.height || 1)) / (img.width || 1)) : 0);
+  if (!w || !h) throw new Error('Image without a size');
+  const k = Math.min(svg ? 2 : 1, MAX_IMAGE_SIDE / Math.max(w, h));
+  [w, h] = [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
   const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
-  c.getContext('2d')!.drawImage(img, 0, 0);
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')!.drawImage(img, 0, 0, w, h);
   return { src: rotated ? c.toDataURL('image/jpeg', 0.92) : c.toDataURL('image/png'), width: c.width, height: c.height };
 }
 

@@ -1,5 +1,5 @@
 /* PDF-Xploder service worker: the whole app is cached at install, so it works offline.
-   Generated into the build by the pwa plugin in vite.config.ts (FILES, VERSION and CHANNEL are filled in). */
+   Generated into the build by the pwa plugin in vite.config.ts (FILES, VERSION, CHANNEL and PINNED are filled in). */
 const FILES = self.__FILES__;
 const VERSION = self.__VERSION__;
 // "" for the released app, "dev" for the dev build that GitHub Pages serves under dev/ (CONTRIBUTING.md).
@@ -14,10 +14,20 @@ const DEV_SCOPE = CHANNEL ? null : new URL('dev/', self.registration.scope).href
 // Fonts and OCR data loaded on demand from versioned CDN URLs: they never change, so this cache is kept across versions.
 const CDN_CACHE = 'pdf-xploder-cdn';
 const CDN = 'https://cdn.jsdelivr.net/';
-// Spelling dictionaries: not cached at install (they are large and many people never check spelling),
-// but kept once fetched, across versions too (their names carry a hash of their content).
+// The spell checker and its dictionaries: not cached at install (they are large and many people never
+// check spelling), but kept once fetched, across versions too (their names carry a hash of their content).
 const DICT_CACHE = 'pdf-xploder-dictionaries';
-const isDictionary = (url) => /\/assets\/dict-[\w-]+\.js$/.test(new URL(url).pathname);
+const isDictionary = (url) => /\/assets\/(dict|spellWorker)-[\w-]+\.js$/.test(new URL(url).pathname);
+// SHA-256 and size of every file fetched on demand: the CDN files (src/lib/offline/pinned.ts) by URL, the
+// spelling files by their path in the build. A file that does not match is passed on as an error and never kept.
+const PINNED = new Map(Object.entries(self.__PINNED__).map(([u, p]) => [new URL(u, self.registration.scope).href, p]));
+
+async function matchesPin(res, pin) {
+  const data = await res.clone().arrayBuffer();
+  if (data.byteLength !== pin.size) return false;
+  const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex === pin.sha256;
+}
 /** The app shell; everything else (character maps, fonts) is cached best-effort so one failure does not stop the install. */
 const isCore = (f) => f === './' || f === 'index.html' || /^assets\//.test(f) || f === 'manifest.webmanifest';
 
@@ -29,6 +39,12 @@ self.addEventListener('install', (e) => {
       await Promise.allSettled(FILES.filter((f) => !isCore(f)).map((f) => cache.add(f)));
     })(),
   );
+});
+
+// A newer version waits until the user agrees to reload (the page asks it to take over then),
+// so open tabs never mix files of two versions.
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
@@ -47,6 +63,8 @@ async function cacheFirst(req, cacheName) {
   const hit = await caches.match(req, { cacheName, ignoreSearch: cacheName === PRECACHE });
   if (hit) return hit;
   const res = await fetch(req);
+  const pin = PINNED.get(req.url);
+  if (res.ok && pin && !(await matchesPin(res, pin))) return new Response('Checksum mismatch', { status: 502, statusText: 'Checksum mismatch', headers: { 'x-checksum-mismatch': '1' } });
   if (res.ok) {
     const copy = res.clone();
     caches.open(cacheName).then((c) => c.put(req, copy));
@@ -66,8 +84,28 @@ async function navigate(req) {
   }
 }
 
+// Files shared to the installed app (Android's share sheet, see share_target in the manifest):
+// kept in a cache of their own until the page picks them up (lib/pwa.ts), then the app opens.
+const SHARE_CACHE = `${PREFIX}shared`;
+
+async function receiveShare(req) {
+  const data = await req.formData();
+  const cache = await caches.open(SHARE_CACHE);
+  for (const key of await cache.keys()) await cache.delete(key);
+  const files = data.getAll('files').filter((f) => typeof f !== 'string');
+  for (const [i, f] of files.entries()) {
+    const headers = { 'content-type': f.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name) };
+    await cache.put(new URL(`shared/${i}`, self.registration.scope).href, new Response(f, { headers }));
+  }
+  return Response.redirect(new URL(`./?shared=${files.length}`, self.registration.scope).href, 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).searchParams.has('share-target') && req.url.startsWith(self.registration.scope) && !(DEV_SCOPE && req.url.startsWith(DEV_SCOPE))) {
+    e.respondWith(receiveShare(req));
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = req.url;
   if (DEV_SCOPE && url.startsWith(DEV_SCOPE)) return;

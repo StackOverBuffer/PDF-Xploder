@@ -10,7 +10,7 @@
  * Autoscroll moves the viewer down smoothly, at a speed kept in the preferences; in the
  * single page layouts (and full screen) it turns to the next page at the end of one.
  */
-import { useReading, layoutNow } from './reading';
+import { useReading, layoutNow, takeFullscreenRequest } from './reading';
 import { useStore } from './store';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { activeViewer } from '../lib/activeViewer';
@@ -50,6 +50,10 @@ export async function enterFullScreen() {
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('pointerdown', onPointerDown, true);
   window.addEventListener('click', onClick);
+  // Asked for already in the click or key press (reading.ts): asking again now, outside the
+  // gesture, would only be refused.
+  const asked = takeFullscreenRequest();
+  if (asked) return void (await asked);
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
   } catch {
@@ -104,7 +108,7 @@ function atLastView(): boolean {
 function turn(dir: 1 | -1) {
   const s = S();
   const { pageLayout, coverPage } = layoutNow();
-  s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage));
+  s.goToPage(stepPage(s.currentPage, dir, s.pageIds.length, pageLayout, coverPage), undefined, { record: false });
 }
 
 /**

@@ -105,15 +105,30 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
   const editing = useStore((s) => (s.contentEditing?.page === index ? s.contentEditing : null));
   const canEdit = useCan('modify');
   const [objects, setObjects] = useState<ObjectInfo[] | null>(null);
+  /** The document version `objects` were read from. */
+  const [objectsVersion, setObjectsVersion] = useState(-1);
   const [hover, setHover] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  /**
+   * A move, scale or rotation just let go: its picture stays where it was dropped until the
+   * page is drawn again with the edit (rewriting and redrawing the page takes a moment),
+   * instead of the objects showing at their old place meanwhile.
+   */
+  const [settling, setSettling] = useState<(TransformDrag & { version: number }) | null>(null);
+  const settleEnd = useRef<() => void>(() => {});
+  useEffect(() => () => settleEnd.current(), []);
   const ref = useRef<HTMLDivElement>(null);
   const menu = useContextMenu();
 
   useEffect(() => {
     let live = true;
     setObjects(null);
-    pageObjects(index).then((o) => live && setObjects(o)).catch(() => live && setObjects([]));
+    const loaded = (o: ObjectInfo[]) => {
+      if (!live) return;
+      setObjects(o);
+      setObjectsVersion(docVersion);
+    };
+    pageObjects(index).then(loaded).catch(() => loaded([]));
     return () => {
       live = false;
     };
@@ -155,6 +170,7 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    settleEnd.current();
     const p = pt(e);
     if (tool === 'contentText') {
       if (!canEdit) return;
@@ -282,8 +298,44 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       return;
     }
     if (isArea(d) || !d.moved || !selection) return;
-    applyContentEdits(index, [{ type: 'transform', ids: selection, m: toUser(geom, d.t) }]);
+    const done = applyContentEdits(index, [{ type: 'transform', ids: selection, m: toUser(geom, d.t) }]);
+    if (d.ghost) settle(d, done);
   };
+
+  /** Keep showing a dropped transform (see `settling`) until the edit is on the page's canvas. */
+  function settle(d: TransformDrag, done: Promise<void>) {
+    settleEnd.current();
+    const version = useStore.getState().docVersion;
+    const shown = { ...d, version };
+    const host = ref.current?.parentElement?.querySelector('.canvas-host');
+    const before = host?.firstElementChild;
+    let finished = false;
+    let timer = 0;
+    const end = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      if (settleEnd.current === end) settleEnd.current = () => {};
+      setSettling((s) => (s === shown ? null : s));
+    };
+    // Done once the edit is committed and the page shows a canvas drawn after it; at once
+    // when the edit did not happen (refused, cancelled, failed): the objects did not move.
+    const check = () => {
+      if (!finished) return;
+      if (useStore.getState().docVersion === version || !host || host.firstElementChild !== before) end();
+    };
+    const observer = new MutationObserver(check);
+    if (host) observer.observe(host, { childList: true });
+    settleEnd.current = end;
+    setSettling(shown);
+    done
+      .catch(() => {})
+      .then(() => {
+        finished = true;
+        check();
+        // Should the page not be drawn again (scrolled away, a busy renderer), do not keep the picture forever.
+        if (settleEnd.current === end) timer = window.setTimeout(end, 4000);
+      });
+  }
 
   const onContextMenu = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -309,7 +361,9 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
   const onDoubleClick = (e: React.MouseEvent) => {
     if (tool !== 'content' || !canEdit) return;
     const p = pt(e);
-    const hit = [...visible].reverse().find((o) => (o.kind === 'text' || o.kind === 'form') && contains(vbox(o), p));
+    // Picked as a click picks (with its few points of slack), so a double-click on the
+    // line the first click selected edits that line.
+    const hit = objectsAt(p).find((o) => o.kind === 'text' || o.kind === 'form');
     // A line of a paragraph: edit the whole paragraph, so the text wraps again.
     if (hit?.kind === 'text') void editParagraph(index, [hit.id], { lineIfAlone: true });
     // A form (a group, e.g. a flattened form field): take it apart, then edit the text clicked on.
@@ -385,7 +439,10 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       .map((q) => `${q.x * S},${q.y * S}`)
       .join(' ');
 
-  const dragT = drag && !isArea(drag) ? drag.t : IDENTITY;
+  /** The transform shown: being dragged, or just dropped and not on the canvas yet. */
+  const moving = drag && !isArea(drag) ? drag : settling;
+  // The selection's outline; the objects as read again after the edit are at their new place already.
+  const dragT = moving && (moving !== settling || objectsVersion === settling.version) ? moving.t : IDENTITY;
   const hovered = hover !== null && !selection?.includes(hover) ? visible.find((o) => o.id === hover) : undefined;
 
   return (
@@ -402,18 +459,18 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       onContextMenu={onContextMenu}
     >
       {hint && <div className="pick-hint-box" style={{ left: hint.at.x * S + 12, top: hint.at.y * S + 14 }}>{hint.text}</div>}
-      {drag && !isArea(drag) && drag.ghost && drag.moved && (
+      {moving?.ghost && moving.moved && (
         <img
           className="content-ghost"
-          src={drag.ghost}
+          src={moving.ghost}
           alt=""
           style={{
-            left: drag.box.left * S,
-            top: drag.box.top * S,
-            width: drag.box.width * S,
-            height: drag.box.height * S,
-            transformOrigin: `${-drag.box.left * S}px ${-drag.box.top * S}px`,
-            transform: `matrix(${dragT[0]},${dragT[1]},${dragT[2]},${dragT[3]},${dragT[4] * S},${dragT[5] * S})`,
+            left: moving.box.left * S,
+            top: moving.box.top * S,
+            width: moving.box.width * S,
+            height: moving.box.height * S,
+            transformOrigin: `${-moving.box.left * S}px ${-moving.box.top * S}px`,
+            transform: `matrix(${moving.t[0]},${moving.t[1]},${moving.t[2]},${moving.t[3]},${moving.t[4] * S},${moving.t[5] * S})`,
           }}
         />
       )}
@@ -421,10 +478,12 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
         {tool === 'content' && objects === null && <text x={8} y={16} className="content-loading">Reading page…</text>}
         {hovered && <polygon className="obj-hover" points={poly(vbox(hovered), IDENTITY)} />}
         {selected.map((o) => <polygon key={o.id} className="obj-selected" points={poly(vbox(o), dragT)} />)}
+        {/* Right after a drop the page's objects are being read again: the box goes with the picture. */}
+        {settling && !selBox && <g className="sel-box"><polygon points={poly(settling.box, settling.t)} /></g>}
         {selBox && !editing && (
           <g className="sel-box">
             <polygon points={poly(selBox, dragT)} />
-            {canEdit && !drag && (
+            {canEdit && !drag && !settling && (
               <>
                 {HANDLES.map((h) => {
                   const q = handlePos(selBox, h);

@@ -1,21 +1,24 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { userMessage } from '../lib/errors';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
 import { uid, useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import * as cmd from '../store/commands';
-import { getMetadata, type HeaderFooterOptions, type Metadata, type Position, type PageSelection } from '../lib/pdfOps';
+import { getMetadata, type Metadata } from '../lib/pdfOps';
 import { fixAccessibility, runAccessibilityCheck, saveInitials, summarizeComments } from '../store/extras';
 import type { CheckResult } from '../lib/accessibility';
-import { tf, tr, useLang, useT } from '../lib/i18n';
+import { tf, useLang, useT } from '../lib/i18n';
 import type { SignPlacement } from './SecurityDialogs';
 import type { Annotation } from '../lib/types';
 import type { OrganizeDialogName } from './OrganizeDialogs';
 import type { BookmarkDialogName } from './BookmarkDialogs';
-import { PrefsDialog } from './PrefsDialog';
 import '../signatureFonts.css';
 import { placeCustomStamp } from '../store/contentActions';
+import { CrashGuard } from './CrashGuard';
+import { initialFocus, isField, trapTab } from '../lib/dialogFocus';
+import { focusReturnTarget } from './Menu';
+import { fingerMayDraw } from '../lib/penInput';
 
 // The bigger dialogs load the first time they are opened, not with the app.
 const BarcodesDialog = lazy(() => import('./ContentDialogs').then((m) => ({ default: m.BarcodesDialog })));
@@ -27,23 +30,36 @@ const OrganizeDialog = lazy(() => import('./OrganizeDialogs').then((m) => ({ def
 const BookmarkDialog = lazy(() => import('./BookmarkDialogs').then((m) => ({ default: m.BookmarkDialog })));
 const OcrDialog = lazy(() => import('./OcrDialog').then((m) => ({ default: m.OcrDialog })));
 const ScaleDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.ScaleDialog })));
+const HiddenContentDialog = lazy(() => import('./HiddenContentDialog').then((m) => ({ default: m.HiddenContentDialog })));
 const CalibrateDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.CalibrateDialog })));
 const BarcodeDialog = lazy(() => import('./BarcodeDialog').then((m) => ({ default: m.BarcodeDialog })));
 const OptimizeDialog = lazy(() => import('./OptimizeDialog').then((m) => ({ default: m.OptimizeDialog })));
+const RepairDialog = lazy(() => import('./RepairDialog').then((m) => ({ default: m.RepairDialog })));
 const FontsTab = lazy(() => import('./PropertiesTabs').then((m) => ({ default: m.FontsTab })));
 const SecurityTab = lazy(() => import('./PropertiesTabs').then((m) => ({ default: m.SecurityTab })));
 const SanitizeDialog = lazy(() => import('./SanitizeDialog').then((m) => ({ default: m.SanitizeDialog })));
+const PdfADialog = lazy(() => import('./PdfADialog').then((m) => ({ default: m.PdfADialog })));
 const PrintDialog = lazy(() => import('./PrintDialog').then((m) => ({ default: m.PrintDialog })));
 const BatchDialog = lazy(() => import('./BatchDialog').then((m) => ({ default: m.BatchDialog })));
 const ExportImageDialog = lazy(() => import('./ExportImageDialog').then((m) => ({ default: m.ExportImageDialog })));
 const ScanCleanupDialog = lazy(() => import('./ScanCleanupDialog').then((m) => ({ default: m.ScanCleanupDialog })));
+const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m.PrefsDialog })));
 
-export type DialogName = 'watermark' | 'headerFooter' | 'crop' | 'split' | 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'sanitize' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
+
+/**
+ * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
+ * the menu that opened it has closed, so it cannot see that any more.
+ */
+let requestedFrom: HTMLElement | null = null;
 
 export const useDialog = create<{ open: DialogName | null; payload: unknown; show(d: DialogName, payload?: unknown): void; close(): void }>()((set) => ({
   open: null,
   payload: undefined,
-  show: (open, payload) => set({ open, payload }),
+  show: (open, payload) => {
+    requestedFrom = typeof document === 'undefined' ? null : focusReturnTarget(document.activeElement);
+    set({ open, payload });
+  },
   close: () => set({ open: null, payload: undefined }),
 }));
 
@@ -52,16 +68,76 @@ useStore.subscribe((s, prev) => {
   if (s.activeTab !== prev.activeTab && useDialog.getState().open) useDialog.getState().close();
 });
 
+/** Inputs where Enter means "do it" (not text areas, buttons, check boxes or pickers). */
+const ENTER_SUBMITS = new Set(['text', 'number', 'password', 'search', 'email', 'url', 'tel', 'date', 'time']);
+
+/**
+ * A dialog. Esc closes it (only the topmost one, when another dialog opens over it), and
+ * Enter in a single-line field presses the footer's primary button, as in desktop dialogs.
+ * Opening it focuses its first field (unless a field asks for autoFocus), Tab and
+ * Shift+Tab stay inside it, and closing it gives focus back to what opened it.
+ */
 export function Modal({ title, children, onClose, footer, wide, className = '' }: { title: string; children: ReactNode; onClose: () => void; footer?: ReactNode; wide?: boolean; className?: string }) {
   const t = useT();
+  const self = useRef<HTMLDivElement>(null);
+  // What had focus before the dialog opened: read while rendering, before autoFocus moves it.
+  const [opener] = useState(() => {
+    const active = document.activeElement;
+    return active && active !== document.body ? focusReturnTarget(active) : requestedFrom;
+  });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const dialog = self.current;
+    if (!dialog) return;
+    let watch: MutationObserver | undefined;
+    if (!dialog.contains(document.activeElement)) {
+      const first = initialFocus(dialog) ?? dialog;
+      first.focus({ preventScroll: true });
+      // Dialogs that load their fields (Document properties) focus the first one once it
+      // appears, unless the user has moved focus in the meantime.
+      if (!isField(first)) {
+        watch = new MutationObserver(() => {
+          if (document.activeElement !== first) return watch?.disconnect();
+          const next = initialFocus(dialog);
+          if (next && next !== first && (isField(next) || first === dialog)) {
+            if (isField(next)) watch?.disconnect();
+            next.focus({ preventScroll: true });
+          }
+        });
+        watch.observe(dialog, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+      }
+    }
+    return () => {
+      watch?.disconnect();
+      // Give focus back unless something else (such as another dialog) has taken it.
+      const active = document.activeElement;
+      if (opener?.isConnected && (!active || active === document.body || dialog.contains(active))) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'Tab') return;
+      const open = document.querySelectorAll('.modal');
+      const dialog = self.current;
+      if (!dialog || open[open.length - 1] !== dialog) return;
+      if (e.key === 'Escape') return onClose();
+      // A menu opened from the dialog handles its own keys.
+      if (!e.defaultPrevented && !(document.activeElement as Element | null)?.closest('.rmenu')) trapTab(dialog, e);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || !ENTER_SUBMITS.has(el.type)) return;
+    const primary = e.currentTarget.querySelector<HTMLButtonElement>('.modal-foot button.primary');
+    if (!primary || primary.disabled) return;
+    e.preventDefault();
+    primary.click();
+  };
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={self} className={`modal ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('Close')} title={t('Close')}><X size={18} /></button>
@@ -70,6 +146,34 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
+  );
+}
+
+/**
+ * The standard footer: Cancel on the left, the action on the right. The action closes the
+ * dialog first and then runs. Name the action with a verb ("Delete", "Apply"), not "OK".
+ */
+export function DialogButtons({ close, ok, label = 'OK', disabled, why }: { close: () => void; ok: () => void; label?: string; disabled?: boolean; /** Why the action is greyed out (English key), as its tooltip. */ why?: string }) {
+  const t = useT();
+  return (
+    <>
+      <button onClick={close}>{t('Cancel')}</button>
+      <button className="primary" disabled={disabled} title={disabled && why ? t(why) : undefined} onClick={() => { close(); ok(); }}>{t(label)}</button>
+    </>
+  );
+}
+
+/**
+ * The standard check box: box first, then its text. `indent` (the default) puts it under the
+ * fields of a dialog whose rows have labels; leave it out in dialogs that are only a list of options.
+ */
+export function CheckRow({ checked, onChange, children, indent = true, disabled, title }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; indent?: boolean; disabled?: boolean; title?: string }) {
+  return (
+    <label className="row check" title={title}>
+      {indent && <span />}
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>{children}</span>
+    </label>
   );
 }
 
@@ -84,118 +188,6 @@ export function parseRange(text: string, count: number): number[] {
     for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i >= 1 && i <= count) out.add(i - 1);
   }
   return [...out].sort((x, y) => x - y);
-}
-
-function PageRange({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const t = useT();
-  return (
-    <label className="row">
-      <span>{t('Pages')}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('all, or e.g. 1-3, 5')} />
-    </label>
-  );
-}
-
-function selection(range: string): PageSelection {
-  const count = useStore.getState().pageIds.length;
-  const r = range.trim().toLowerCase();
-  return !r || r === 'all' || r === tr('all').toLowerCase() ? 'all' : parseRange(range, count);
-}
-
-function defaultRange(): string {
-  const sel = useStore.getState().selectedPages;
-  if (sel.length > 1) return [...sel].sort((a, b) => a - b).map((i) => i + 1).join(', ');
-  return tr('all');
-}
-
-function WatermarkDialog({ close }: { close: () => void }) {
-  const t = useT();
-  // The default text is page content, so it follows the interface language.
-  const [o, setO] = useState(() => ({ text: tr('CONFIDENTIAL'), fontSize: 60, color: '#e53935', opacity: 0.25, angle: 45 }));
-  const [range, setRange] = useState(defaultRange);
-  return (
-    <Modal title={t('Add watermark')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={() => { close(); cmd.watermark({ ...o, pages: selection(range) }); }}>{t('Apply')}</button></>}>
-      <label className="row"><span>{t('Text')}</span><input value={o.text} onChange={(e) => setO({ ...o, text: e.target.value })} /></label>
-      <label className="row"><span>{t('Font size')}</span><input type="number" min={6} max={300} value={o.fontSize} onChange={(e) => setO({ ...o, fontSize: Number(e.target.value) })} /></label>
-      <label className="row"><span>{t('Colour')}</span><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></label>
-      <label className="row"><span>{t('Opacity')}</span><input type="range" min={0.05} max={1} step={0.05} value={o.opacity} onChange={(e) => setO({ ...o, opacity: Number(e.target.value) })} /><span className="muted">{Math.round(o.opacity * 100)}%</span></label>
-      <label className="row"><span>{t('Angle')}</span><input type="number" min={-180} max={180} value={o.angle} onChange={(e) => setO({ ...o, angle: Number(e.target.value) })} /></label>
-      <PageRange value={range} onChange={setRange} />
-    </Modal>
-  );
-}
-
-const POSITIONS: Position[] = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'];
-
-function HeaderFooterDialog({ close }: { close: () => void }) {
-  const t = useT();
-  const pageOf = tr('Page {page} of {pages}');
-  const [o, setO] = useState<Omit<HeaderFooterOptions, 'pages'>>({
-    template: pageOf, position: 'bottom-center', fontSize: 10, color: '#000000', margin: 24, startNumber: 1, batesPrefix: '', batesDigits: 6,
-  });
-  const [range, setRange] = useState(defaultRange);
-  return (
-    <Modal title={t('Header, footer & Bates numbering')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={() => { close(); cmd.headerFooter({ ...o, pages: selection(range) }); }}>{t('Apply')}</button></>}>
-      <label className="row"><span>{t('Text')}</span><input value={o.template} onChange={(e) => setO({ ...o, template: e.target.value })} /></label>
-      <p className="muted small">{t('Placeholders:')} <code>{'{page}'}</code> <code>{'{pages}'}</code> <code>{'{date}'}</code> <code>{'{title}'}</code> <code>{'{bates}'}</code></p>
-      <div className="row">
-        <span>{t('Presets')}</span>
-        <div className="chips">
-          <button onClick={() => setO({ ...o, template: pageOf })}>{t('Page X of Y')}</button>
-          <button onClick={() => setO({ ...o, template: '{page}' })}>{t('Number only')}</button>
-          <button onClick={() => setO({ ...o, template: '{bates}', batesPrefix: o.batesPrefix || 'DOC-', position: 'bottom-right' })}>Bates</button>
-        </div>
-      </div>
-      <label className="row"><span>{t('Position')}</span>
-        <select value={o.position} onChange={(e) => setO({ ...o, position: e.target.value as Position })}>
-          {POSITIONS.map((p) => <option key={p} value={p}>{t(p.replace('-', ' '))}</option>)}
-        </select>
-      </label>
-      <label className="row"><span>{t('Font size')}</span><input type="number" min={4} max={72} value={o.fontSize} onChange={(e) => setO({ ...o, fontSize: Number(e.target.value) })} /></label>
-      <label className="row"><span>{t('Colour')}</span><input type="color" value={o.color} onChange={(e) => setO({ ...o, color: e.target.value })} /></label>
-      <label className="row"><span>{t('Margin (pt)')}</span><input type="number" min={0} value={o.margin} onChange={(e) => setO({ ...o, margin: Number(e.target.value) })} /></label>
-      <label className="row"><span>{t('Start number')}</span><input type="number" min={0} value={o.startNumber} onChange={(e) => setO({ ...o, startNumber: Number(e.target.value) })} /></label>
-      <label className="row"><span>{t('Bates prefix')}</span><input value={o.batesPrefix} onChange={(e) => setO({ ...o, batesPrefix: e.target.value })} /></label>
-      <label className="row"><span>{t('Bates digits')}</span><input type="number" min={1} max={12} value={o.batesDigits} onChange={(e) => setO({ ...o, batesDigits: Number(e.target.value) })} /></label>
-      <PageRange value={range} onChange={setRange} />
-    </Modal>
-  );
-}
-
-function CropDialog({ close }: { close: () => void }) {
-  const t = useT();
-  const [m, setM] = useState({ top: 36, right: 36, bottom: 36, left: 36 });
-  const [range, setRange] = useState(() => {
-    const s = useStore.getState();
-    return (s.selectedPages.length ? s.selectedPages : [s.currentPage]).map((i) => i + 1).join(', ');
-  });
-  const apply = () => {
-    const sel = selection(range);
-    const pages = sel === 'all' ? useStore.getState().pageIds.map((_, i) => i) : sel;
-    close();
-    cmd.crop(m, pages);
-  };
-  return (
-    <Modal title={t('Crop pages')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={apply}>{t('Crop')}</button></>}>
-      <p className="muted small">{t('Margins in points (72 pt = 1 inch), measured on the page as displayed.')}</p>
-      {(['top', 'right', 'bottom', 'left'] as const).map((k) => (
-        <label className="row" key={k}><span>{t(k[0].toUpperCase() + k.slice(1))}</span><input type="number" min={0} value={m[k]} onChange={(e) => setM({ ...m, [k]: Number(e.target.value) })} /></label>
-      ))}
-      <PageRange value={range} onChange={setRange} />
-    </Modal>
-  );
-}
-
-function SplitDialog({ close }: { close: () => void }) {
-  const t = useT();
-  const [n, setN] = useState(1);
-  const count = useStore((s) => s.pageIds.length);
-  return (
-    <Modal title={t('Split document')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={() => { close(); cmd.split(n); }}>{t('Split')}</button></>}>
-      <label className="row"><span>{t('Pages per file')}</span><input type="number" min={1} max={count} value={n} onChange={(e) => setN(Math.max(1, Number(e.target.value)))} /></label>
-      <p className="muted small">{tf('Creates {n} file(s). Your browser may ask permission to download multiple files.', { n: Math.ceil(count / n) })}</p>
-    </Modal>
-  );
 }
 
 function MetadataDialog({ close }: { close: () => void }) {
@@ -229,8 +221,8 @@ function CommentSummaryDialog({ close }: { close: () => void }) {
   const t = useT();
   const [replies, setReplies] = useState(true);
   return (
-    <Modal title={t('Summarize comments')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={() => { close(); summarizeComments({ includeReplies: replies }); }}>{t('OK')}</button></>}>
-      <label className="row"><span>{t('Include replies')}</span><input type="checkbox" checked={replies} onChange={(e) => setReplies(e.target.checked)} /></label>
+    <Modal title={t('Summarize comments')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={() => { close(); summarizeComments({ includeReplies: replies }); }}>{t('Summarize')}</button></>}>
+      <CheckRow indent={false} checked={replies} onChange={setReplies}>{t('Include replies')}</CheckRow>
     </Modal>
   );
 }
@@ -245,7 +237,7 @@ function GotoDialog({ close }: { close: () => void }) {
   };
   return (
     <Modal title={t('Go to page')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" onClick={go}>{t('Go')}</button></>}>
-      <label className="row"><span>{tf('Page (1–{count})', { count })}</span><input autoFocus type="number" min={1} max={count} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} /></label>
+      <label className="row"><span>{tf('Page (1–{count})', { count })}</span><input autoFocus type="number" min={1} max={count} value={v} onChange={(e) => setV(e.target.value)} /></label>
     </Modal>
   );
 }
@@ -370,7 +362,7 @@ function SignatureDialog({ close }: { close: () => void }) {
             className="sig-pad"
             width={900}
             height={260}
-            onPointerDown={(e) => { drawing.current = true; canvas.current!.setPointerCapture(e.pointerId); const c = ctx(); c.beginPath(); c.moveTo(...pos(e)); grow(...pos(e)); }}
+            onPointerDown={(e) => { if (!fingerMayDraw(e)) return; drawing.current = true; canvas.current!.setPointerCapture(e.pointerId); const c = ctx(); c.beginPath(); c.moveTo(...pos(e)); grow(...pos(e)); }}
             onPointerMove={(e) => { if (!drawing.current) return; const c = ctx(); c.lineTo(...pos(e)); c.stroke(); grow(...pos(e)); setHasInk(true); }}
             onPointerUp={() => (drawing.current = false)}
           />
@@ -390,7 +382,7 @@ function SignatureDialog({ close }: { close: () => void }) {
         </div>
       )}
       <p className="muted small">{t('This places an image of your signature. For a certificate-based digital signature use Protect → Sign.')}</p>
-      <label className="row"><input type="checkbox" checked={keepInitials} onChange={(e) => setKeepInitials(e.target.checked)} /> <span>{t('Keep as initials')}</span></label>
+      <CheckRow indent={false} checked={keepInitials} onChange={setKeepInitials}>{t('Keep as initials')}</CheckRow>
     </Modal>
   );
 }
@@ -399,7 +391,7 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+P', 'Print'], ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'], ['Ctrl+F', 'Find'], ['F7', 'Spelling'], ['Ctrl+K', 'Search commands'], ['Ctrl+G', 'Go to page'],
   ['Ctrl + / Ctrl −', 'Zoom in / out'], ['Ctrl+0', 'Fit width'], ['Delete', 'Delete selected annotation'], ['Esc', 'Select tool / deselect'],
   ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['R', 'Rectangle'], ['O', 'Ellipse'],
-  ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Sticky note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'],
+  ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Sticky note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'], ['Alt+← / Alt+→', 'Back / forward'],
   ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
 ];
 
@@ -461,17 +453,18 @@ function AccessibilityDialog({ close }: { close: () => void }) {
 
 export function Dialogs() {
   const { open, close } = useDialog();
-  return <Suspense fallback={null}>{dialogFor(open, close)}</Suspense>;
+  // A dialog that crashes is replaced by a notice; the next dialog starts afresh.
+  return (
+    <CrashGuard key={open ?? ''} kind="dialog" area={`dialog: ${open}`} onClose={close}>
+      <Suspense fallback={null}>{dialogFor(open, close)}</Suspense>
+    </CrashGuard>
+  );
 }
 
 function dialogFor(open: DialogName | null, close: () => void) {
   // Bookmark dialogs are all named bm…
   if (open && /^bm[A-Z]/.test(open)) return <BookmarkDialog name={open as BookmarkDialogName} close={close} />;
   switch (open) {
-    case 'watermark': return <WatermarkDialog close={close} />;
-    case 'headerFooter': return <HeaderFooterDialog close={close} />;
-    case 'crop': return <CropDialog close={close} />;
-    case 'split': return <SplitDialog close={close} />;
     case 'metadata': return <MetadataDialog close={close} />;
     case 'signature': return <SignatureDialog close={close} />;
     case 'shortcuts': return <ShortcutsDialog close={close} />;
@@ -481,7 +474,10 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'accessibility': return <AccessibilityDialog close={close} />;
     case 'recompress': return <RecompressDialog close={close} />;
     case 'optimize': return <OptimizeDialog close={close} />;
+    case 'repair': return <RepairDialog close={close} />;
     case 'sanitize': return <SanitizeDialog close={close} />;
+    case 'hiddenContent': return <HiddenContentDialog close={close} />;
+    case 'pdfa': return <PdfADialog close={close} />;
     case 'barcodes': return <BarcodesDialog close={close} />;
     case 'ocr': return <OcrDialog close={close} />;
     case 'print': return <PrintDialog close={close} />;

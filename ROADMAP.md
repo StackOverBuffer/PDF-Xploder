@@ -17,7 +17,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 7. 🟡 **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP — done (File › Batch: files in any order, one at a time, a status per file, password-protected files skipped, Bates numbers continued across the files). Still open: a saved chain of several actions, and the same DOM-free editing code as a Node command-line tool and an opt-in MCP server over stdio (Stirling-PDF's pipelines, REST API and MCP server show the demand for exactly this).
 8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
 9. ✅ **Auto-detect form fields**: done (Form › Detect fields: text, date, check box, radio and signature fields proposed from underscores, box glyphs, labelled rules, empty boxes and table cells, combs, and the rulings of scans with a text layer; reviewed on the page and in a list, accepted in one undoable step).
-10. ✅ **Scan cleanup and auto-rotate**: done (Convert › Auto-rotate turns pages upright by their text layer or, for scans, by the text lines in the picture; Convert › Clean up scans: adaptive black and white, speck removal, dark-border removal, brightness and contrast, with a before/after preview).
+10. ✅ **Scan cleanup and auto-rotate**: done (Convert › Auto-rotate turns pages upright by their text layer or, for scans, by the text lines in the picture; Convert › Clean up scans: pages turned upright, skewed scans straightened and cut to the paper edges automatically, adaptive black and white, speck removal, dark-border removal, brightness and contrast, with a before/after preview).
 11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
 13. **Smaller jobs**: ✅ divide pages (Organize › Divide Pages: cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and ✅ full-screen reading with autoscroll (View › Full Screen, View › Autoscroll).
@@ -113,10 +113,10 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Feature | Status |
 |---|---|
 | PDF to Word / Excel / PowerPoint | ⬜ best-effort export from the text layer: .docx with headings, paragraphs, lists and tables, and tables — digital or from OCR — to .xlsx/.csv; to keep editing and reuse the data, not a pixel-perfect reproduction |
-| PDF to PDF/A / PDF/X | ⬜ |
+| PDF to PDF/A / PDF/X | 🟡 Convert › PDF/A: PDF/A-2b and PDF/A-3b copies, checked with veraPDF in CI; ⬜ PDF/A-1b, the U and A levels, PDF/X |
 | PDF to Plain Text | ⬜ |
 | Export PDFs to WebP / TIFF Images | ✅ Convert › To image: PNG, JPEG, WebP or TIFF, one page or a ZIP of several |
-| Image Files to PDF | ✅ images as new pages (Organize → Insert); ⬜ HEIC, TIFF (multi-page) and SVG |
+| Image Files to PDF | ✅ images as new pages (Organize → Insert, or dropped between thumbnails or pages), dropped onto a page as a picture; SVG; ⬜ HEIC and TIFF outside Safari, multi-page TIFF |
 | Text, Markdown, CSV, RTF to PDF | 🟡 Markdown (GitHub flavour: tables, task lists, code, links, headings as bookmarks) and plain text, opened as new documents or inserted as pages; ⬜ CSV, RTF |
 | Word, Excel, PowerPoint to PDF | ⬜ possible offline with LibreOffice compiled to WebAssembly, loaded only when used (large download) |
 | Publisher, Visio to PDF | 🚫 no converter that runs in the browser |
@@ -130,7 +130,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create a New PDF File | ✅ |
 | Combine Existing Files into a New PDF | ✅ open several files at once, or Merge Pages at a chosen position, with a bookmark per merged file and that file's own bookmarks nested underneath |
 | Create a PDF from Clipboard Content | 🟡 insert a clipboard image as a page |
-| Create a PDF from an Image File | 🟡 insert images as pages into a new document |
+| Create a PDF from an Image File | ✅ File › New › From Images, the start page, or drop images on the start page or the tab bar's "+"; on phones, share images to the installed app |
 | Create a PDF from Text / Markdown / CSV / RTF | 🟡 Markdown and text files (File › New, Open, or drop them on the window); ⬜ CSV, RTF |
 | Create a PDF from Scanned Content | 🟡 insert scans as pages and run OCR; scanner access is not available in browsers |
 | Create New Documents from Web Page URLs | 🚫 cross-origin pages cannot be fetched from the browser |
@@ -171,7 +171,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Customize Layout of Panes, Custom Toolbars/Ribbons, Quick Tools | 🟡 resizable side panes; pane widths, open panes and the ribbon tab are remembered; the ribbon folds groups into drop-downs in narrow windows; ⬜ custom toolbars |
 | Export/Import/Reset Settings, Preferences | 🟡 Preferences dialog (theme, language, zoom when opening, author, session restore, layout reset); ⬜ export/import |
 | Specify the Default Ribbon Tab | ⬜ |
-| Touch-Optimized Layout | ⬜ |
+| Touch-Optimized Layout | 🟡 pinch-zoom and two-finger panning; pen palm rejection (touches ignored while a pen draws or hovers; fingers scroll instead of drawing once a pen is used); ⬜ larger touch targets |
 | Custom Fonts for Signatures/Initials | 🟡 typed signatures |
 | Launch Third-Party Applications, Browser Plugins, Per-Monitor DPI, Stroke Adjust, Vertical Toolbars | 🚫 desktop-only |
 
@@ -240,7 +240,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Add Barcodes | ✅ QR code, Code 128, EAN-13 (placed like a stamp) |
 | Add JavaScript | ⬜ |
 | Convert Document Colours | 🟡 greyscale: page content, forms, comment appearances, gradients and images; ⬜ other colour conversions, spot colours |
-| Deskew / Enhance Scanned Pages | ✅ deskew with OCR; Convert › Clean up scans (adaptive black and white, specks, dark borders, brightness, contrast) and Convert › Auto-rotate |
+| Deskew / Enhance Scanned Pages | ✅ deskew with OCR; Convert › Clean up scans (automatic upright turning, straightening and cutting to the paper, adaptive black and white, specks, dark borders, brightness, contrast) and Convert › Auto-rotate |
 | Rasterize Pages | ✅ Convert › Rasterize (comments are burnt into the image first) |
 | Recompress Document Images | ✅ whole document (File › Compress) or one image (context menu) |
 | View/Edit Document Properties | ✅ |
@@ -267,7 +267,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Move Content Items to a Selected Layer | ✅ |
 | Import Pages to a Layer | ⬜ |
 | Open Documents from a URL | ⬜ (works for servers that allow CORS) |
-| Optimize Documents | 🟡 compress: recompress and downsample images, merge duplicates, remove unused objects, thumbnails and metadata, object streams; linearize for fast web view and repair damaged files still open |
+| Optimize Documents | 🟡 compress: recompress and downsample images, merge duplicates, remove unused objects, thumbnails and metadata, object streams; repair damaged files (File › Repair rebuilds the index from the objects the file still holds, fixes stream lengths, unpacks object streams, restores a missing catalog or page tree and reports what it found; a file the viewer cannot open is repaired while opening); linearize for fast web view still open |
 | Print Documents | ✅ print dialog with preview: all / current / selected pages or a range, odd/even subset, reverse order, with or without comments, paper size and orientation, margins, fit / shrink / actual size / custom scale, 1–16 pages per sheet (horizontal or vertical order, page borders), booklet imposition for two-sided printing, poster tiling with overlap, Save as PDF for every layout; printer, copies and duplex in the browser's dialog |
 | Autoscroll, Playback, Page Transitions, Full-Screen Mode | 🟡 full screen (Ctrl+L: one page at a time fitted to the screen, keys and clicks turn the page, Esc leaves) and autoscroll (Ctrl+Shift+H: smooth, adjustable speed, Space pauses, turns single pages, stops at the end, waits for Space with reduced motion); ⬜ playback, page transitions |
 | Split the Page View, Spreadsheet Split | 🟡 split view side by side or one above the other, each pane with its own zoom and position; ⬜ spreadsheet split (four panes) |

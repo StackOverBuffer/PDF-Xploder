@@ -29,8 +29,22 @@ export function isTechnicalError(e: unknown): boolean {
   return !msg.trim() || TECHNICAL.some((re) => re.test(msg));
 }
 
+/** Shown when a part of the app that loads on first use could not be fetched. */
+export const CHUNK_ERROR = 'This part of the app could not be loaded. A new version was probably published: reload the page to use it (open documents are restored).';
+
+/**
+ * A part of the app that loads on first use could not be fetched: the browsers' wordings for
+ * a failed dynamic import or CSS preload. Usually a new version was published while the tab
+ * was open and the old files are gone.
+ */
+export function isChunkLoadError(e: unknown): boolean {
+  const msg = typeof (e as { message?: unknown })?.message === 'string' ? (e as Error).message : String(e);
+  return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading (?:CSS )?chunk \S+ failed/i.test(msg);
+}
+
 /** What to tell the user about `e` (an English key or an already translated message). */
 export function userMessage(e: unknown): string {
+  if (isChunkLoadError(e)) return CHUNK_ERROR;
   if (isTechnicalError(e)) return TECHNICAL_ERROR;
   return (e as Error)?.message || String(e);
 }

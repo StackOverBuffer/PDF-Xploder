@@ -1,12 +1,11 @@
 /** Insert a QR code or barcode: it hangs on the pointer like a stamp and is placed with a click. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal } from './Dialogs';
+import { CheckRow, Modal } from './Dialogs';
 import { drawBarcode, type BarcodeKind, type QrLevel } from '../lib/barcode';
 import { placeCustomStamp } from '../store/contentActions';
 import { uid } from '../store/store';
 import { useT } from '../lib/i18n';
 
-const NOFLEX = { flex: 'none' } as const;
 const MM = 72 / 25.4;
 const STORAGE_KEY = 'pdf-xploder.barcode';
 
@@ -100,7 +99,7 @@ export function BarcodeDialog({ close }: { close: () => void }) {
           </select>
         </label>
       ) : (
-        <label className="row"><input type="checkbox" style={NOFLEX} checked={o.caption} onChange={(e) => set({ caption: e.target.checked })} /> {t('Show the text below the bars')}</label>
+        <CheckRow checked={o.caption} onChange={(caption) => set({ caption })}>{t('Show the text below the bars')}</CheckRow>
       )}
       <label className="row"><span>{t('Width (mm)')}</span><input type="number" min={5} max={500} aria-label={t('Width (mm)')} value={o.width} onChange={(e) => set({ width: Math.max(5, Number(e.target.value) || 30) })} /></label>
       <label className="row"><span>{t('Colour')}</span><input type="color" aria-label={t('Colour')} value={o.color} onChange={(e) => set({ color: e.target.value })} /></label>

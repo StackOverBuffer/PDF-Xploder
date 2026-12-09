@@ -16,9 +16,21 @@ git switch -c my-change origin/dev
 git push -u origin my-change
 ```
 
-Open the pull request with **base: `dev`**. CI (`.github/workflows/ci.yml`) runs on every push and
-every pull request, whatever the branch, so a pull request into `dev` gets the same checks as one into
-`main`. Once it is merged, the dev site is redeployed within a few minutes.
+Run `npm run check` before pushing: the type check, the unit tests and the bundle budget, the CI
+checks that fail most often, in about a minute.
+
+Open the pull request with **base: `dev`**. CI (`.github/workflows/ci.yml`) runs once per change: on
+every pull request (a new push cancels the run for the older one) and on every push to `dev` and
+`main`. A branch without a pull request is not checked; start CI on it by hand from the Actions tab
+(**CI → Run workflow**) if needed. A pull request into `dev` gets the same checks as one into `main`.
+Once it is merged, the dev site is redeployed within a few minutes.
+
+The slow jobs (`corpus`, `pdfa`, `perf-large`, `e2e`, `fuzz`) run only when the change touches the code they
+test (`scripts/ci/affected.mjs` follows their test scripts' imports; dependency and build changes count
+for all of them); the job summary of the `changes` job says why each one runs or is skipped. Every
+night the whole suite runs on `dev`, with fresh fuzz damage. The nightly run never fails, so it sends no
+email: failures are collected in one issue, **Nightly CI is failing**, which is updated while it keeps
+failing and closed when a night passes again.
 
 ### Releasing
 
@@ -40,6 +52,7 @@ The dev build is made with `APP_CHANNEL=dev` (see the `pwa` plugin in `vite.conf
 
 - its service worker keeps its own offline cache (`pdf-xploder-dev-…`), and the released app's service
   worker leaves everything under `dev/` alone, so neither replaces nor deletes the other's files;
+- it shows a yellow **DEV** badge next to the name in the title bar;
 - installed as an app it is called **PDF-Xploder Dev**, a separate app from the released one;
 - it carries `<meta name="robots" content="noindex">`, so search engines list only the released site.
 

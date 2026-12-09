@@ -1,10 +1,16 @@
 import { AskHost } from './components/AskHost';
 import { can } from './store/permissions';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FileText, FolderOpen, FilePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
+import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
 import { anyUnsavedUnprotected, useStore, type SidebarTab } from './store/store';
 import { useSession } from './store/session';
+import { backupIsWorking, useUpdate } from './store/appUpdate';
+import { CrashGuard } from './components/CrashGuard';
+import { AppNotices } from './components/AppNotices';
 import * as cmd from './store/commands';
+import { newFromImages, routeDrop } from './store/drop';
+import { dragSummary } from './lib/dropFiles';
+import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './components/FileDrop';
 import { Ribbon } from './components/Ribbon';
 import { TabBar } from './components/TabBar';
 import { FOCUS_COMMAND_SEARCH } from './components/CommandSearch';
@@ -12,23 +18,28 @@ import { cancelReading, copyBoxText, selectAllText, useTextBox } from './compone
 import { addBookmarkAt, takeObjectPaste } from './store/contentActions';
 import { imageFromClipboard, insertImageBlob } from './store/extras';
 import { goToBookmark } from './store/bookmarkCommands';
-import { turnPage } from './store/viewActions';
+import { stepView, turnPage } from './store/viewActions';
 import { toggleAutoscroll, toggleFullScreen, useReading } from './store/reading';
 import { Viewer } from './components/Viewer';
 import { usePanes } from './store/panes';
 import { Thumbnails } from './components/Thumbnails';
-import { Outline } from './components/Outline';
-import { CommentsPanel } from './components/CommentsPanel';
-import { AttachmentsPanel } from './components/AttachmentsPanel';
-import { FormsPanel } from './components/FormsPanel';
 import { SearchPanel } from './components/SearchPanel';
 /** Loaded with the pane: the spell checker is not needed to open documents. */
+// The link preview window loads the first time the pointer rests on a link into the document.
+const LinkPreview = lazy(() => import('./components/LinkPreview').then((m) => ({ default: m.LinkPreview })));
+// Side panes other than Pages, Search and Signatures load when first opened, to keep the start-up code small.
+const Outline = lazy(() => import('./components/Outline').then((m) => ({ default: m.Outline })));
+const CommentsPanel = lazy(() => import('./components/CommentsPanel').then((m) => ({ default: m.CommentsPanel })));
+const AttachmentsPanel = lazy(() => import('./components/AttachmentsPanel').then((m) => ({ default: m.AttachmentsPanel })));
+// The Properties pane loads with the first document; an empty pane holds its place until then.
+const PropertiesPanel = lazy(() => import('./components/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
+const FormsPanel = lazy(() => import('./components/FormsPanel').then((m) => ({ default: m.FormsPanel })));
 const SpellPanel = lazy(() => import('./components/SpellPanel').then((m) => ({ default: m.SpellPanel })));
 /** Full screen and autoscroll controls: loaded when first used. */
 const ReadingControls = lazy(() => import('./components/ReadingControls').then((m) => ({ default: m.ReadingControls })));
 import { DocBanner, SignaturesPanel, XfaBanner } from './components/SignaturesPanel';
-import { PropertiesPanel } from './components/PropertiesPanel';
 import { StatusBar } from './components/StatusBar';
+import { usePeek } from './lib/linkPeek';
 import { Dialogs, useDialog } from './components/Dialogs';
 import { countFields } from './lib/pdfjs';
 import type { FieldInfo } from './lib/pdfOps';
@@ -38,7 +49,12 @@ import { useLang, useT } from './lib/i18n';
 import { setPrefs, usePrefs } from './lib/prefs';
 import { PaneResizer } from './components/PaneResizer';
 import { LICENSE_URL, SOURCE_URL } from './lib/project';
-import { dismissToast, type Toast as StoreToast } from './store/store';
+import { cancelRun, dismissToast, type Toast as StoreToast } from './store/store';
+import { BusyShield } from './components/ProgressPanel';
+import { onOfflineNotice } from './lib/offline/notice';
+
+// Fonts that cannot be fetched offline (lib/offline: fontUnavailable) are reported once as a notice.
+onOfflineNotice((message) => useStore.getState().notify(message, 'error'));
 
 const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
   { tab: 'pages', icon: LayoutGrid, label: 'Pages' },
@@ -71,6 +87,11 @@ function useShortcuts() {
       const typing = t.isContentEditable || textInput || ['TEXTAREA', 'SELECT'].includes(t.tagName);
       const s = useStore.getState();
       const mod = e.ctrlKey || e.metaKey;
+      // Escape stops a running command that can be cancelled (the progress panel's Cancel).
+      if (s.busy && e.key === 'Escape' && s.cancellable && !s.ownProgress && !useDialog.getState().open) {
+        e.preventDefault();
+        return cancelRun();
+      }
       if (useDialog.getState().open) return;
       // While a command runs, only harmless shortcuts work (it would act on a document that is about to change).
       if (s.busy) {
@@ -99,6 +120,8 @@ function useShortcuts() {
         if (k === '-') return run(() => s.setScale(s.scale / 1.2));
         if (k === '0') return run(() => s.setScale(s.scale, 'width'));
         if (typing) return;
+        // Back / Forward on the Mac, as in Safari: Cmd+[ and Cmd+].
+        if (e.metaKey && (e.key === '[' || e.key === ']')) return run(() => stepView(e.key === '[' ? -1 : 1));
         // As in Acrobat: Ctrl+L full screen, Ctrl+Shift+H autoscroll.
         if (k === 'l' && !e.shiftKey) return run(toggleFullScreen);
         if (k === 'h' && e.shiftKey) return run(toggleAutoscroll);
@@ -133,6 +156,11 @@ function useShortcuts() {
         if (s.selectedField) useStore.setState({ selectedField: null });
         s.select(null);
         s.setTool('select');
+      } else if (e.altKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        // Back / Forward through the places jumped from, as in a browser (which would leave the app).
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        stepView(e.key === 'ArrowLeft' ? -1 : 1);
       } else if (e.altKey && (e.key === 'PageDown' || e.key === 'PageUp')) {
         e.preventDefault();
         goToBookmark(e.key === 'PageDown' ? 1 : -1);
@@ -164,10 +192,19 @@ function useShortcuts() {
         objects();
       }
     };
+    // The mouse's back and forward buttons over the document do the same (not leave the app).
+    const onMouseUp = (e: MouseEvent) => {
+      if ((e.button !== 3 && e.button !== 4) || !(e.target as Element | null)?.closest?.('.viewer')) return;
+      e.preventDefault();
+      const s = useStore.getState();
+      if (!useDialog.getState().open && !s.busy && s.pdf) stepView(e.button === 3 ? -1 : 1);
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouseUp);
     document.addEventListener('paste', onPaste);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouseUp);
       document.removeEventListener('paste', onPaste);
     };
   }, []);
@@ -189,23 +226,28 @@ function ViewerPanes() {
 function Welcome() {
   const t = useT();
   const recent = useSession((x) => x.recent);
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState<{ hint: DropHint; x: number; y: number } | null>(null);
   return (
     <div
       className={`welcome ${over ? 'drag-over' : ''}`}
-      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); cmd.openDropped(e.dataTransfer); }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (isFileDrag(e)) setOver({ hint: fileDropHint(dragSummary(e.dataTransfer), { kind: 'new' }), x: e.clientX, y: e.clientY });
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}
+      onDrop={(e) => { e.preventDefault(); setOver(null); routeDrop(e.dataTransfer, { kind: 'new' }); }}
     >
+      {over && <DropLabel hint={over.hint} x={over.x} y={over.y} />}
       <div className="welcome-card">
         <h1>PDF-Xploder</h1>
         <p className="muted">{t('View, annotate, organise, fill and sign PDFs — entirely in your browser. Files never leave your device.')}</p>
         <div className="welcome-actions">
           <button className="primary big" title="Ctrl+O" onClick={cmd.openFromDialog}><FolderOpen size={18} /> {t('Open PDF…')}</button>
           <button className="big" title="Ctrl+N" onClick={cmd.newDocument}><FilePlus size={18} /> {t('New blank')}</button>
+          <button className="big" onClick={newFromImages}><ImagePlus size={18} /> {t('From images')}</button>
           <button className="big" onClick={openSample}><Sparkles size={18} /> {t('Try a sample')}</button>
         </div>
-        <p className="muted small">{t('…or drop PDF files here. Dropping several combines them into one document.')}</p>
+        <p className="muted small">{t('…or drop PDF files or images here. Each PDF opens in its own tab; images become a new document.')}</p>
         <p className="welcome-legal small muted">
           {t('Free software under the GNU AGPL 3.0.')} <a href={SOURCE_URL} target="_blank" rel="noopener">{t('Source code')}</a> · <a href={LICENSE_URL} target="_blank" rel="noopener">{t('Licence')}</a>
         </p>
@@ -268,31 +310,6 @@ function useFormFields() {
   }, [bytes, editable, pdf]);
 }
 
-/** While a command runs: a progress bar, and a transparent layer that keeps clicks and drops from starting another one. Dialogs stay usable (e.g. to cancel OCR). */
-function BusyShield() {
-  const busy = useStore((s) => !!s.busy);
-  const progress = useStore((s) => s.progress);
-  if (!busy) return null;
-  return (
-    <>
-      {progress ? (
-        <div className="busy-bar determinate" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-          <div style={{ width: `${(100 * progress.done) / progress.total}%` }} />
-        </div>
-      ) : (
-        <div className="busy-bar" />
-      )}
-      <div
-        className="busy-shield"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => e.preventDefault()}
-        onContextMenu={(e) => e.preventDefault()}
-        onWheel={(e) => e.ctrlKey && e.preventDefault()}
-      />
-    </>
-  );
-}
-
 function Toasts() {
   const toasts = useStore((s) => s.toasts);
   if (!toasts.length) return null;
@@ -344,9 +361,11 @@ const SITE_DESCRIPTION = 'Edit, annotate, organise, fill, sign, OCR and protect 
 export function App() {
   const t = useT();
   const hasDoc = useStore((s) => !!s.pdf);
+  const hasPeek = usePeek((p) => !!p.peek);
   // A document being opened or restored: no start screen in between.
   const opening = useStore((s) => s.opening || (!s.pdf && !!s.bytes));
   const sidebar = useStore((s) => s.sidebar);
+  const activeTab = useStore((s) => s.activeTab);
   const showTabs = useStore((s) => s.tabs.length > 1 || !!s.pdf);
   const showProps = usePrefs((p) => p.showProps);
   const sidebarWidth = usePrefs((p) => p.sidebarWidth);
@@ -370,7 +389,9 @@ export function App() {
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       // Changes kept by the session backup come back at the next start; only warn about the rest.
-      if (anyUnsavedUnprotected(useSession.getState().enabled)) e.preventDefault();
+      // A reload for a new version has already asked about those (store/appUpdate.ts).
+      if (useUpdate.getState().reloading) return;
+      if (anyUnsavedUnprotected(backupIsWorking())) e.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -393,25 +414,40 @@ export function App() {
         )}
         {hasDoc && sidebar && (
           <aside className="sidebar">
-            {sidebar === 'pages' && <Thumbnails />}
-            {sidebar === 'outline' && <Outline />}
-            {sidebar === 'comments' && <CommentsPanel />}
-            {sidebar === 'attachments' && <AttachmentsPanel />}
-            {sidebar === 'forms' && <FormsPanel />}
-            {sidebar === 'search' && <SearchPanel />}
-            {sidebar === 'spelling' && <Suspense fallback={null}><SpellPanel /></Suspense>}
-            {sidebar === 'signatures' && <SignaturesPanel />}
+            <CrashGuard key={sidebar} kind="pane" area={`pane: ${sidebar}`} onClose={() => useStore.getState().setSidebar(null)}>
+            <Suspense fallback={null}>
+              {sidebar === 'pages' && <Thumbnails />}
+              {sidebar === 'outline' && <Outline />}
+              {sidebar === 'comments' && <CommentsPanel />}
+              {sidebar === 'attachments' && <AttachmentsPanel />}
+              {sidebar === 'forms' && <FormsPanel />}
+              {sidebar === 'search' && <SearchPanel />}
+              {sidebar === 'spelling' && <SpellPanel />}
+              {sidebar === 'signatures' && <SignaturesPanel />}
+            </Suspense>
+            </CrashGuard>
           </aside>
         )}
         {hasDoc && sidebar && <PaneResizer pane="sidebar" />}
-        <main className="main">{hasDoc ? <><DocBanner /><XfaBanner /><ViewerPanes /></> : opening ? <div className="main-loading" /> : <Welcome />}</main>
+        <main className="main">
+          {/* The ribbon and tabs stay usable when the page view fails: Save, or switch to another tab. */}
+          <CrashGuard key={activeTab} kind="pane" area="page view" onClose={() => {}} closeLabel="Try again">
+            {hasDoc ? <><DocBanner /><XfaBanner /><ViewerPanes /></> : opening ? <div className="main-loading" /> : <Welcome />}
+          </CrashGuard>
+        </main>
         {hasDoc && showProps && <PaneResizer pane="props" />}
-        {hasDoc && showProps && <PropertiesPanel />}
+        {hasDoc && showProps && (
+          <CrashGuard kind="pane" area="pane: properties" frame="props" onClose={() => setShowProps(false)}>
+            <Suspense fallback={<aside className="props" />}><PropertiesPanel /></Suspense>
+          </CrashGuard>
+        )}
       </div>
       {hasDoc && <StatusBar />}
       {hasDoc && reading && <Suspense fallback={null}><ReadingControls /></Suspense>}
       <Dialogs />
+      {hasPeek && <Suspense fallback={null}><LinkPreview /></Suspense>}
       <BusyShield />
+      <AppNotices />
       <Toasts />
       <AskHost />
       <TitleSync />

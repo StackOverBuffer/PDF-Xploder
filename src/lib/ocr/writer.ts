@@ -9,11 +9,15 @@
  *               visible text and vector lines on top
  *   fine        only the recognised text, the ruling lines and images of the
  *               picture regions, on a white page
+ *
+ * In editable and fine output a word OCR is unsure of (confidence below SURE) is not
+ * painted out, and a word inside a picture region is shown by the picture: their text
+ * is laid over the image invisibly, as in searchable output, instead of garbling it.
  */
 import { PDFArray, PDFDict, PDFDocument, PDFFont, PDFName, PDFRef, PDFStream, StandardFonts, degrees, type PDFPage } from '@cantoo/pdf-lib';
 import { createTextEngine } from '../fonts';
 import type { TextEngine } from '../appearance';
-import { eraseRecognised, type PageAnalysis } from './analyse';
+import { SURE, eraseRecognised, type PageAnalysis } from './analyse';
 import { crop, type Box, type Raster, type RGB } from './raster';
 import { apply, inv, mul, placement, pxScale, quarterMatrix, rotationMatrix, textMatrix, type M } from './mapping';
 import type { StyledWord } from './types';
@@ -124,13 +128,19 @@ export function createWriter(doc: PDFDocument) {
     };
     if (visible) for (const l of a.rulings) line(l.x0, l.y0, l.x1, l.y1, l.thickness, l.color);
 
+    // A word replaces the scan only where OCR is sure of it; elsewhere the scan (or, in
+    // fine output, a picture region) still shows it and the text is laid over it invisibly.
+    const inPicture = (b: Box) => a.pictures.some((p) => b.x0 >= p.x0 && b.x1 <= p.x1 && b.y0 >= p.y0 && b.y1 <= p.y1);
+    const shown = (w: StyledWord) => (o.mode === 'editable' ? w.conf >= SURE : o.mode === 'fine' && !inPicture(w.box));
+
     // Words outside WinAnsi are drawn with Noto Sans (regular and bold engines for this page).
     const words = a.lines.flatMap((l) => l.words);
     const special = words.filter((w) => !encodable(w.text));
     const engines: Partial<Record<'regular' | 'bold', TextEngine>> = {};
     for (const weight of ['regular', 'bold'] as const) {
-      const texts = special.filter((w) => visible && w.style.bold === (weight === 'bold')).map((w) => w.text);
-      if (weight === 'regular' && !visible) texts.push(...special.map((w) => w.text));
+      const texts = special.filter((w) => shown(w) && w.style.bold === (weight === 'bold')).map((w) => w.text);
+      // Invisible words all use the regular engine.
+      if (weight === 'regular') texts.push(...special.filter((w) => !shown(w)).map((w) => w.text));
       if (texts.length) engines[weight] = await createTextEngine(doc, [...texts, ' '], weight);
     }
     const fontNames = new Map<PDFFont, string>();
@@ -141,39 +151,45 @@ export function createWriter(doc: PDFDocument) {
     };
 
     for (const l of a.lines) {
-      const text: string[] = [visible ? 'BT' : 'BT 3 Tr'];
-      l.words.forEach((w, i) => {
-        const size = w.style.size * s;
-        if (size <= 0) return;
-        const last = i === l.words.length - 1;
-        let runs: { font: PDFFont; text: string }[];
-        let width: number;
-        let slant = 0;
-        if (encodable(w.text)) {
-          const f = std(fontKeyFor(w, !visible));
-          runs = [{ font: f, text: w.text + (last ? '' : ' ') }];
-          width = f.widthOfTextAtSize(w.text, size);
-        } else {
-          const e = engines[visible && w.style.bold ? 'bold' : 'regular']!;
-          runs = e.runs(w.text + (last ? '' : ' '));
-          width = e.width(w.text, size);
-          if (visible && w.style.italic) slant = 0.21;
-        }
-        if (!width) return;
-        const target = (w.box.x1 - w.box.x0) * s;
-        const tz = Math.max(20, Math.min(400, (100 * target) / width));
-        text.push(`${mat(textMatrix(pxToUser, w.box.x0, w.baselineY, slant))} Tm ${n(tz)} Tz`);
-        if (visible) text.push(`${rgb(w.style.color)} rg`);
-        for (const r of runs) text.push(`${fontName(r.font)} ${n(size)} Tf ${r.font.encodeText(r.text).toString()} Tj`);
-      });
-      text.push('ET');
-      if (text.length > 2) ops.push(text.join('\n'));
-      if (visible)
-        for (const w of l.words)
-          for (const d of w.style.decorations) {
-            const y = (d.y0 + d.y1) / 2;
-            line(w.box.x0, y, w.box.x1, y, d.y1 - d.y0, w.style.color);
+      const showing = l.words.map(shown);
+      for (const show of [true, false]) {
+        // The render mode is graphics state and outlives ET: set it in every block.
+        const text: string[] = [show ? 'BT 0 Tr' : 'BT 3 Tr'];
+        l.words.forEach((w, i) => {
+          if (showing[i] !== show) return;
+          const size = w.style.size * s;
+          if (size <= 0) return;
+          const last = i === l.words.length - 1;
+          let runs: { font: PDFFont; text: string }[];
+          let width: number;
+          let slant = 0;
+          if (encodable(w.text)) {
+            const f = std(fontKeyFor(w, !show));
+            runs = [{ font: f, text: w.text + (last ? '' : ' ') }];
+            width = f.widthOfTextAtSize(w.text, size);
+          } else {
+            const e = engines[show && w.style.bold ? 'bold' : 'regular']!;
+            runs = e.runs(w.text + (last ? '' : ' '));
+            width = e.width(w.text, size);
+            if (show && w.style.italic) slant = 0.21;
           }
+          if (!width) return;
+          const target = (w.box.x1 - w.box.x0) * s;
+          const tz = Math.max(20, Math.min(400, (100 * target) / width));
+          text.push(`${mat(textMatrix(pxToUser, w.box.x0, w.baselineY, slant))} Tm ${n(tz)} Tz`);
+          if (show) text.push(`${rgb(w.style.color)} rg`);
+          for (const r of runs) text.push(`${fontName(r.font)} ${n(size)} Tf ${r.font.encodeText(r.text).toString()} Tj`);
+        });
+        text.push('ET');
+        if (text.length > 2) ops.push(text.join('\n'));
+      }
+      l.words.forEach((w, i) => {
+        if (!showing[i]) return;
+        for (const d of w.style.decorations) {
+          const y = (d.y0 + d.y1) / 2;
+          line(w.box.x0, y, w.box.x1, y, d.y1 - d.y0, w.style.color);
+        }
+      });
     }
     if (ops.length) page.node.addContentStream(ctx.register(ctx.flateStream(ops.join('\n'))));
   }

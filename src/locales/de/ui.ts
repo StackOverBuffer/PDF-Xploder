@@ -4,12 +4,32 @@ const DE: Record<string, string> = {
   'View, annotate, organise, fill and sign PDFs — entirely in your browser. Files never leave your device.':
     'PDFs anzeigen, kommentieren, organisieren, ausfüllen und unterschreiben – vollständig im Browser. Ihre Dateien verlassen nie Ihr Gerät.',
   'Open PDF…': 'PDF öffnen…', 'New blank': 'Neues leeres Dokument', 'Try a sample': 'Beispiel ausprobieren',
-  '…or drop PDF files here. Dropping several combines them into one document.':
-    '…oder PDF-Dateien hier ablegen. Mehrere Dateien werden zu einem Dokument zusammengeführt.',
+  '…or drop PDF files or images here. Each PDF opens in its own tab; images become a new document.':
+    '…oder PDF-Dateien oder Bilder hier ablegen. Jedes PDF öffnet sich in einer eigenen Registerkarte, Bilder werden zu einem neuen Dokument.',
+  'From images': 'Aus Bildern', 'From Images…': 'Aus Bildern…',
+
+  // dropping files and images
+  'New document from {n} file(s)': 'Neues Dokument aus {n} Datei(en)', 'Open {n} file(s)': '{n} Datei(en) öffnen',
+  'Drop files to open them': 'Dateien zum Öffnen ablegen', 'Open in a new tab': 'In neuer Registerkarte öffnen',
+  'This document does not allow inserting pages.': 'Dieses Dokument erlaubt kein Einfügen von Seiten.',
+  'Only images and PDF files can be inserted as pages.': 'Nur Bilder und PDF-Dateien können als Seiten eingefügt werden.',
+  'Insert as pages before page 1': 'Als Seiten vor Seite 1 einfügen', 'Insert as pages after page {n}': 'Als Seiten nach Seite {n} einfügen',
+  'This document does not allow changes.': 'Dieses Dokument erlaubt keine Änderungen.',
+  'This document does not allow comments.': 'Dieses Dokument erlaubt keine Kommentare.',
+  'Place {n} image(s) on page {page}': '{n} Bild(er) auf Seite {page} platzieren', 'Place on page {page}': 'Auf Seite {page} platzieren',
+  'This browser cannot read HEIC photos. Save them as JPEG first: {names}':
+    'Dieser Browser kann keine HEIC-Fotos lesen. Speichern Sie sie zuerst als JPEG: {names}',
+  'These images could not be read: {names}': 'Diese Bilder konnten nicht gelesen werden: {names}',
+  'Skipped (not an image or PDF): {names}': 'Übersprungen (kein Bild und kein PDF): {names}',
+  'Inserted {n} page(s).': '{n} Seite(n) eingefügt.', 'Placing images…': 'Bilder werden platziert…',
+  'Placed {n} images on page {page}.': '{n} Bilder auf Seite {page} platziert.',
   'Creating sample…': 'Beispiel wird erstellt…',
 
   // common
   'Loading…': 'Wird geladen…', Cancel: 'Abbrechen', Apply: 'Anwenden', Close: 'Schließen', Save: 'Speichern', Open: 'Öffnen',
+  // the progress panel of a running command
+  'Cancelled.': 'Abgebrochen.', 'Cancelling…': 'Wird abgebrochen…',
+  'Stop this action. The document stays as it was. (Esc)': 'Diesen Vorgang abbrechen. Das Dokument bleibt unverändert. (Esc)',
   Delete: 'Löschen', Duplicate: 'Duplizieren', Remove: 'Entfernen', Done: 'Fertig', Next: 'Weiter', Previous: 'Zurück',
   None: 'Keine', Text: 'Text', Name: 'Name', Pages: 'Seiten', 'Page {n}': 'Seite {n}', 'page {n}': 'Seite {n}', 'p.{n}': 'S. {n}',
   '{n} page(s)': '{n} Seite(n)', Colour: 'Farbe', 'Custom colour': 'Benutzerdefinierte Farbe', 'Fill colour': 'Füllfarbe', Stroke: 'Kontur',
@@ -40,6 +60,23 @@ const DE: Record<string, string> = {
   'There are no comments to summarize.': 'Es gibt keine Kommentare zusammenzufassen.',
   'Export comments CSV': 'Kommentare als CSV exportieren', 'Save every comment as a CSV file': 'Alle Kommentare als CSV-Datei speichern',
   'There are no comments to export.': 'Es gibt keine Kommentare zu exportieren.',
+  // FDF / XFDF exchange (Review tab)
+  Exchange: 'Austausch', 'Import data': 'Daten importieren', 'Export data': 'Daten exportieren',
+  'Add comments and form data from an FDF or XFDF file (e.g. exported from Acrobat)':
+    'Kommentare und Formulardaten aus einer FDF- oder XFDF-Datei hinzufügen (z. B. aus Acrobat exportiert)',
+  'Save the comments and form data as an FDF or XFDF file for Acrobat and other editors':
+    'Kommentare und Formulardaten als FDF- oder XFDF-Datei für Acrobat und andere Programme speichern',
+  'XFDF (XML)': 'XFDF (XML)', FDF: 'FDF', 'Exporting…': 'Wird exportiert…', 'Importing…': 'Wird importiert…',
+  'There are no comments or form fields to export.': 'Es gibt keine Kommentare oder Formularfelder zu exportieren.',
+  'Exported {c} comment(s) and {f} field value(s).': '{c} Kommentar(e) und {f} Feldwert(e) exportiert.',
+  'Imported {c} comment(s) and {f} field value(s).': '{c} Kommentar(e) und {f} Feldwert(e) importiert.',
+  '{n} comment(s) could not be imported.': '{n} Kommentar(e) konnten nicht importiert werden.',
+  '{n} field(s) are not in this document.': '{n} Feld(er) gibt es in diesem Dokument nicht.',
+  'The file has no comments or form data for this document.': 'Die Datei enthält keine Kommentare oder Formulardaten für dieses Dokument.',
+  'This is not an FDF or XFDF file.': 'Dies ist keine FDF- oder XFDF-Datei.', 'This is not an XFDF file.': 'Dies ist keine XFDF-Datei.',
+  'This is not an FDF file.': 'Dies ist keine FDF-Datei.', 'This FDF file has no form data or comments.': 'Diese FDF-Datei enthält keine Formulardaten oder Kommentare.',
+  'This FDF file is damaged and cannot be read.': 'Diese FDF-Datei ist beschädigt und kann nicht gelesen werden.',
+  'This XFDF file is damaged and cannot be read.': 'Diese XFDF-Datei ist beschädigt und kann nicht gelesen werden.',
   'Find text…': 'Text suchen…', 'Match case': 'Groß/Klein beachten', 'Highlight all matches': 'Alle Treffer hervorheben', 'Searching…': 'Suche läuft…',
   '{n} match(es)': '{n} Treffer', '{i} of {n}': '{i} von {n}', 'Highlighted {n} match(es).': '{n} Treffer hervorgehoben.',
   'Drag a box on the page for a visible signature': 'Ziehen Sie auf der Seite einen Rahmen für eine sichtbare Signatur auf', 'Sign…': 'Signieren…',
@@ -74,7 +111,7 @@ const DE: Record<string, string> = {
   'Location: {location}': 'Ort: {location}',
 
   // status bar
-  'First page': 'Erste Seite', 'Previous page': 'Vorherige Seite', 'Page number': 'Seitenzahl', 'Next page': 'Nächste Seite', 'Last page': 'Letzte Seite',
+  Back: 'Zurück', Forward: 'Vorwärts', 'Back / forward': 'Zurück / vorwärts', 'First page': 'Erste Seite', 'Previous page': 'Vorherige Seite', 'Page number': 'Seitenzahl', 'Next page': 'Nächste Seite', 'Last page': 'Letzte Seite',
   'rotated {deg}°': 'um {deg}° gedreht', 'view rotated': 'Ansicht gedreht', 'Zoom in': 'Vergrößern', 'Zoom out': 'Verkleinern', 'Fit width': 'Seitenbreite', 'Fit page': 'Ganze Seite',
 
   // properties pane
@@ -213,6 +250,7 @@ const DE: Record<string, string> = {
     'Hiermit wird ein Bild der Unterschrift platziert. Kryptografische (zertifikatbasierte) digitale Signaturen sind geplant.',
   'Keyboard shortcuts': 'Tastenkürzel', Print: 'Drucken', 'Undo / Redo': 'Rückgängig / Wiederholen', Find: 'Suche', 'Zoom in / out': 'Vergrößern / Verkleinern',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)', 'Redo (Ctrl+Y)': 'Wiederholen (Strg+Y)',
+  'Development version, built from the dev branch': 'Entwicklungsversion, erstellt aus dem dev-Branch',
   'Delete selected annotation': 'Ausgewählten Kommentar löschen', 'Select tool / deselect': 'Auswahlwerkzeug / Auswahl aufheben', 'Edit comments': 'Anmerkungen bearbeiten',
   'Select text': 'Textauswahl', Snapshot: 'Bildschirmfoto', Hand: 'Hand', 'Previous / next page': 'Vorherige / nächste Seite',
   'Accessibility check': 'Barrierefreiheit prüfen', 'Checking…': 'Wird geprüft…', '{n} of {count} checks need attention.': '{n} von {count} Prüfungen erfordern Aufmerksamkeit.',
@@ -416,6 +454,8 @@ const DE: Record<string, string> = {
   'Selected pages ({n})': 'Ausgewählte Seiten ({n})',
   'Page range': 'Seitenbereich',
   'e.g. 1-3, 5': 'z. B. 1-3, 5',
+  'No pages chosen': 'Keine Seiten gewählt',
+  'Summarize': 'Zusammenfassen',
   'Subset': 'Teilmenge',
   'All pages in range': 'Alle Seiten im Bereich',
   'Odd pages only': 'Nur ungerade Seiten',
@@ -556,7 +596,6 @@ const DE: Record<string, string> = {
   'The numbers continue from file to file in the order of the list.': 'Die Nummern laufen von Datei zu Datei in der Reihenfolge der Liste weiter.',
   'Files are processed one after the other, in your browser. Each result keeps the name of its file. Files that need a password to open are skipped.':
     'Die Dateien werden nacheinander in Ihrem Browser verarbeitet. Jedes Ergebnis behält den Namen seiner Datei. Dateien, die zum Öffnen ein Kennwort benötigen, werden übersprungen.',
-  'Part of the app could not be loaded. Reload the page to get the current version.': 'Ein Teil der App konnte nicht geladen werden. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.',
   'Not a PDF file': 'Keine PDF-Datei', 'Digitally signed: a change would make the signature invalid': 'Digital signiert: Eine Änderung würde die Signatur ungültig machen', 'Needs a password to open': 'Zum Öffnen ist ein Kennwort nötig',
   'The author does not allow changes to this file': 'Der Autor erlaubt keine Änderungen an dieser Datei',
   'Already as small as these settings make it; kept unchanged': 'Mit diesen Einstellungen schon so klein wie möglich; unverändert übernommen',
@@ -595,17 +634,35 @@ const DE: Record<string, string> = {
   '{n} page(s) without recognisable text were left as they are.': '{n} Seite(n) ohne erkennbaren Text wurden unverändert gelassen.',
   'The document changed in the meantime; nothing was rotated.': 'Das Dokument wurde inzwischen geändert; es wurde nichts gedreht.',
   'Clean up scans': 'Scans bereinigen', 'Clean-up': 'Bereinigung', 'Cleaning up scans…': 'Scans werden bereinigt…',
+  'Show text': 'Text zeigen',
+  'Tint the selectable text, such as what OCR found': 'Auswählbaren Text farbig hinterlegen, etwa den per OCR erkannten',
+  'No recognised text here': 'Hier kein erkannter Text',
   'Black and white (adaptive threshold)': 'Schwarzweiß (adaptiver Schwellenwert)',
   'Turn the page into pure black and white with a threshold that adapts to shadows and uneven paper':
     'Die Seite in reines Schwarzweiß umwandeln, mit einem Schwellenwert, der sich an Schatten und ungleichmäßiges Papier anpasst',
   'Remove dark borders': 'Dunkle Ränder entfernen',
   'Paint dark areas that run in from the image edges (scanner lid, page shadow) in the paper colour':
     'Dunkle Bereiche, die von den Bildrändern hereinreichen (Scannerdeckel, Seitenschatten), in der Papierfarbe übermalen',
-  'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß',
+  'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß', Brightness: 'Helligkeit', Contrast: 'Kontrast',
   'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
   'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
-  'Only the scanned image of each page changes: the page size and any recognised (OCR) text stay as they are.':
-    'Nur das gescannte Bild jeder Seite wird geändert: Die Seitengröße und erkannter Text (OCR) bleiben erhalten.',
+  'Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.':
+    'Nur das gescannte Bild jeder Seite wird geändert, abgesehen vom Zuschneiden auf das Papier: Erkannter Text (OCR) bleibt erhalten. Seiten mit erkanntem Text werden nicht begradigt, da ihr Text sonst nicht mehr passen würde: Begradigen Sie diese mit „Seiten OCR“.',
+  'Turn pages upright (automatic)': 'Seiten aufrecht drehen (automatisch)',
+  'Find pages that lie sideways or upside down and turn them upright, by their text or the text lines in their picture':
+    'Seiten finden, die quer oder auf dem Kopf liegen, und sie anhand ihres Textes oder der Textzeilen im Bild aufrecht drehen',
+  'Straighten skewed scans (automatic)': 'Schiefe Scans begradigen (automatisch)',
+  'Find text lines that run at a slight angle (up to 15°) and straighten the picture':
+    'Leicht schräg verlaufende Textzeilen (bis 15°) finden und das Bild gerade ausrichten',
+  'Turned {deg}° clockwise.': 'Um {deg}° im Uhrzeigersinn gedreht.',
+  'Straightened by {deg}°.': 'Um {deg}° begradigt.',
+  'Straightened {n} page(s).': '{n} Seite(n) begradigt.',
+  'Cut to the paper edges (automatic)': 'Auf die Papierkanten zuschneiden (automatisch)',
+  'Find the edges of the paper where the scanner background around it is darker or a different colour, and cut the page to them':
+    'Die Papierkanten finden, wo der Scannerhintergrund dunkler oder andersfarbig ist, und die Seite darauf zuschneiden',
+  'Cut to the paper edges.': 'Auf die Papierkanten zugeschnitten.',
+  'Cut {n} page(s) to the paper edges.': '{n} Seite(n) auf die Papierkanten zugeschnitten.',
+  'The document changed in the meantime; nothing was changed.': 'Das Dokument wurde inzwischen geändert; es wurde nichts geändert.',
   'None of these pages has a scanned image to clean up.': 'Keine dieser Seiten enthält ein gescanntes Bild, das bereinigt werden kann.',
   'Cleaned up {n} page(s).': '{n} Seite(n) bereinigt.',
   '{n} page(s) without a scanned image were skipped.': '{n} Seite(n) ohne gescanntes Bild wurden übersprungen.',
@@ -623,6 +680,52 @@ const DE: Record<string, string> = {
   'Accept all': 'Alle übernehmen', 'Reject all': 'Alle verwerfen', Accept: 'Übernehmen', Reject: 'Verwerfen',
   'Field name': 'Feldname', 'Field type': 'Feldtyp', 'Date field': 'Datumsfeld', 'Radio button': 'Optionsfeld',
   'Adding fields…': 'Felder werden hinzugefügt…', 'Added {n} form field(s).': '{n} Formularfeld(er) hinzugefügt.',
+  // crashes, new versions and the session backup's storage
+  'This part of the app could not be loaded. A new version was probably published: reload the page to use it (open documents are restored).':
+    'Dieser Teil der App konnte nicht geladen werden. Wahrscheinlich wurde eine neue Version veröffentlicht: Laden Sie die Seite neu, um sie zu verwenden (geöffnete Dokumente werden wiederhergestellt).',
+  'This part of the app could not be loaded': 'Dieser Teil der App konnte nicht geladen werden',
+  'PDF-Xploder stopped working': 'PDF-Xploder funktioniert nicht mehr', 'Something went wrong here': 'Hier ist etwas schiefgegangen',
+  'Your open documents are still in memory. Save copies of them, then reload the page: with the session backup on, they also come back by themselves.':
+    'Ihre geöffneten Dokumente sind noch im Speicher. Speichern Sie Kopien davon und laden Sie dann die Seite neu: Mit eingeschalteter Sitzungssicherung kommen sie auch von selbst zurück.',
+  'This part of the app stopped working, but your documents are still open and nothing was lost. To be safe, save a copy of the document.':
+    'Dieser Teil der App funktioniert nicht mehr, aber Ihre Dokumente sind noch geöffnet und nichts ist verloren. Speichern Sie zur Sicherheit eine Kopie des Dokuments.',
+  'Save a copy': 'Kopie speichern', 'Save copies of all documents': 'Kopien aller Dokumente speichern', Reload: 'Neu laden', 'Reload anyway': 'Trotzdem neu laden',
+  'Copy error report': 'Fehlerbericht kopieren', Copied: 'Kopiert', 'Error report': 'Fehlerbericht', Later: 'Später', 'Try again': 'Erneut versuchen',
+  'Downloaded. Check your downloads folder.': 'Heruntergeladen. Sehen Sie in Ihrem Download-Ordner nach.', 'No document could be saved.': 'Es konnte kein Dokument gespeichert werden.',
+  'It names the error, the part of the app and your browser; no document content. It is not sent anywhere: to report the problem, paste it into an issue on':
+    'Er nennt den Fehler, den Teil der App und Ihren Browser, aber keine Dokumentinhalte. Er wird nirgendwohin gesendet: Um das Problem zu melden, fügen Sie ihn in ein Issue ein auf',
+  'A new version of PDF-Xploder is ready.': 'Eine neue Version von PDF-Xploder ist bereit.',
+  'A new version of PDF-Xploder was published. Reload to keep using every feature.': 'Eine neue Version von PDF-Xploder wurde veröffentlicht. Laden Sie neu, um weiter alle Funktionen zu nutzen.',
+  'Loading the new version…': 'Die neue Version wird geladen…',
+  'Unsaved changes in {names} are not kept by the session backup and are lost when the page reloads. Save them first, or reload anyway?':
+    'Ungespeicherte Änderungen in {names} sind nicht in der Sitzungssicherung und gehen beim Neuladen verloren. Zuerst speichern oder trotzdem neu laden?',
+  'Browser storage is full: your open documents are no longer backed up. Save your changes, or close documents you no longer need.':
+    'Der Browserspeicher ist voll: Ihre geöffneten Dokumente werden nicht mehr gesichert. Speichern Sie Ihre Änderungen oder schließen Sie Dokumente, die Sie nicht mehr brauchen.',
+  'Browser storage is full: unsaved changes are not backed up. Save your documents, or close ones you no longer need.':
+    'Der Browserspeicher ist voll: Ungespeicherte Änderungen werden nicht gesichert. Speichern Sie Ihre Dokumente oder schließen Sie die, die Sie nicht mehr brauchen.',
+  'The session backup is not working: unsaved changes are not backed up. Save your documents.':
+    'Die Sitzungssicherung funktioniert nicht: Ungespeicherte Änderungen werden nicht gesichert. Speichern Sie Ihre Dokumente.',
+  'The session backup works again: your open documents are kept in this browser.': 'Die Sitzungssicherung funktioniert wieder: Ihre geöffneten Dokumente werden in diesem Browser aufbewahrt.',
+  // undo history (list next to Undo)
+  'Undo history': 'Verlauf rückgängig machen', '{n} steps': '{n} Schritte', 'Pages changed': 'Seiten geändert',
+  'Document changed': 'Dokument geändert', 'Field “{name}” filled in': 'Feld „{name}“ ausgefüllt', '{n} fields filled in': '{n} Felder ausgefüllt',
+  'Other change': 'Sonstige Änderung', '{type} added': '{type} hinzugefügt', '{n} comments added': '{n} Kommentare hinzugefügt',
+  '{type} deleted': '{type} gelöscht', '{n} comments deleted': '{n} Kommentare gelöscht', '{type} changed': '{type} geändert',
+  '{n} comments changed': '{n} Kommentare geändert',
+  // why a button is greyed out (second line of its tooltip)
+  'Open a document first': 'Öffnen Sie zuerst ein Dokument',
+  '{action} is not allowed by this document’s security settings.': '{action} ist durch die Sicherheitseinstellungen dieses Dokuments nicht erlaubt.',
+  'Not allowed by this document’s security settings.': 'Durch die Sicherheitseinstellungen dieses Dokuments nicht erlaubt.',
+  'Open the document with its permissions password to change its security.': 'Öffnen Sie das Dokument mit seinem Berechtigungskennwort, um die Sicherheit zu ändern.',
+  'Nothing to undo': 'Nichts rückgängig zu machen', 'Nothing to redo': 'Nichts zu wiederholen',
+  'Search for something first': 'Suchen Sie zuerst nach einem Text',
+  'Press Find to search for the changed text first': 'Klicken Sie zuerst auf „Suchen“, um den geänderten Text zu finden',
+  'Only in the facing layouts': 'Nur in den Doppelseiten-Layouts',
+  'Select text first': 'Markieren Sie zuerst Text',
+  'Copy or cut objects first': 'Kopieren Sie zuerst Objekte oder schneiden Sie sie aus',
+  'Select two or more objects': 'Wählen Sie mindestens zwei Objekte aus',
+  'Select three or more objects': 'Wählen Sie mindestens drei Objekte aus',
+  'There are no comments yet': 'Es gibt noch keine Kommentare',
 };
 
 export default DE;

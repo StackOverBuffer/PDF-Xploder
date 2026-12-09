@@ -6,13 +6,17 @@ import { inheritOffscreen } from '../lib/render/offscreen';
 import { activeViewer } from '../lib/activeViewer';
 import { closePdf, countFields, openPdf, pageGeoms, PasswordCancelled, type PDFDocumentProxy } from '../lib/pdfjs';
 import { load as loadPdfLib, type FieldInfo, type FieldValue } from '../lib/pdfOps';
-import { copyFromWorker, ops as opsW, sec as secW } from '../lib/worker';
+import { cancelWorkerJobs, copyFromWorker, ops as opsW, sec as secW, workerCallCount } from '../lib/worker';
 import { ALL_PERMISSIONS, allPermissionsGranted, containsAscii, inspectEncryption, opensWith, type EncryptionInfo, type Permissions, type SecuritySettings } from '../lib/security';
 import type { SignatureInfo } from '../lib/signature';
-import { tr } from '../lib/i18n';
+import { tf, tr } from '../lib/i18n';
+import type { RepairReport } from '../lib/repair';
 import { DEFAULT_SCALE, type MeasureScale } from '../lib/measure';
 import { ask, askText } from '../lib/ask';
 import { openingZoom } from '../lib/prefs';
+import { stepName, type StepState } from '../lib/undoSteps';
+import { EMPTY_HISTORY, recordJump, viewerPlace, type ViewHistory } from '../lib/viewHistory';
+import type { FileStamp } from '../lib/fileAccess';
 
 let idCounter = 0;
 export const uid = (prefix = 'id') => `${prefix}-${Date.now().toString(36)}-${(idCounter++).toString(36)}`;
@@ -23,6 +27,8 @@ interface Snapshot {
   pageIds: string[];
   annotations: Record<string, Annotation[]>;
   formValues: Record<string, FieldValue>;
+  /** The busy label of the command that made the step from this state (see stepName). */
+  label?: string;
 }
 
 export interface ToolStyle {
@@ -45,6 +51,8 @@ export interface OpenOptions {
   ownerPassword?: string;
   /** The file it was opened from, when the browser gives one (Save writes back to it). */
   handle?: FileSystemFileHandle | null;
+  /** Date and size of that file when it was read, so Save can tell when it changed on disk since. */
+  stamp?: FileStamp | null;
 }
 
 export type SidebarTab = 'pages' | 'outline' | 'comments' | 'attachments' | 'forms' | 'search' | 'spelling' | 'signatures';
@@ -53,6 +61,8 @@ export interface ScrollRequest {
   page: number;
   /** Optional user-space y to bring into view. */
   y?: number;
+  /** Or: how far down the page (0–1 of its height) the view's reading line goes (Back / Forward). */
+  frac?: number;
   nonce: number;
 }
 
@@ -158,6 +168,8 @@ interface State {
   xfaNoticeClosed: boolean;
   /** Where the document came from (File System Access API), so Save can write back to it. */
   fileHandle: FileSystemFileHandle | null;
+  /** Date and size of the file behind fileHandle when it was opened or last saved here. */
+  fileStamp: FileStamp | null;
   /** Saved at least once: the opened bytes no longer match what the user has on disk. */
   savedOnce: boolean;
   signatures: SignatureInfo[];
@@ -167,6 +179,12 @@ interface State {
   busy: string | null;
   /** How far the running command is, when it works through steps (pages). */
   progress: { done: number; total: number } | null;
+  /** The running command can be stopped (see cancelRun): it was started as cancellable, or reports progress. */
+  cancellable: boolean;
+  /** Cancel was pressed; the command is stopping. */
+  cancelling: boolean;
+  /** The running command shows its own progress (the OCR dialog): no progress panel. */
+  ownProgress: boolean;
   /** A message; `undo` offers to undo the change it reports (while it is the latest one, on that tab). */
   toast: Toast | null;
   /** The messages shown (newest last, at most three): a new one never hides an older one's Undo. */
@@ -180,6 +198,8 @@ interface State {
   measureScale: MeasureScale;
   currentPage: number;
   scrollRequest: ScrollRequest | null;
+  /** Where the view was before each jump, for Back / Forward (Alt+← / Alt+→). */
+  viewHistory: ViewHistory;
 
   tool: Tool;
   styles: Record<string, ToolStyle>;
@@ -244,6 +264,8 @@ interface Actions {
   armCheckpoint(): void;
   undo(): Promise<void>;
   redo(): Promise<void>;
+  /** Undo the latest steps down to (and with) `past[depth]` at once: one reload, not one per step. */
+  undoTo(depth: number): Promise<void>;
   markSaved(): void;
 
   setTool(t: Tool): void;
@@ -252,7 +274,8 @@ interface Actions {
   /** Rotate the view (not the document) by a multiple of 90°. */
   rotateView(delta: number): void;
   setCurrentPage(p: number): void;
-  goToPage(p: number, y?: number): void;
+  /** Jump to a page (and user-space y); remembered for Back unless `record` is false (page turns). */
+  goToPage(p: number, y?: number, opts?: { record?: boolean }): void;
   select(sel: State['selected']): void;
   setEditing(id: string | null): void;
   setSelectedPages(p: number[]): void;
@@ -260,7 +283,13 @@ interface Actions {
   setSearch(patch: Partial<State['search']>): void;
   setAuthor(a: string): void;
 
-  run<T>(label: string, fn: () => Promise<T>): Promise<T | undefined>;
+  /**
+   * Run a command: the app is busy until it finishes, and its errors become a message.
+   * `fn` gets a signal that aborts when the user presses Cancel. Cancel shows once the
+   * command reports progress or calls allowCancel; `ownProgress` hides the progress panel
+   * for a command whose dialog shows its own.
+   */
+  run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>, opts?: { ownProgress?: boolean }): Promise<T | undefined>;
   notify(msg: string, kind?: 'info' | 'error', opts?: { undo?: boolean }): void;
 }
 
@@ -280,7 +309,7 @@ export function anyTabDirty(): boolean {
 
 /** What the session backup keeps of a document (enough to reopen it with its unsaved changes). */
 export const SESSION_KEYS = [
-  'fileName', 'bytes', 'originalBytes', 'pageIds', 'annotations', 'formValues', 'dirty', 'savedOnce', 'fileHandle',
+  'fileName', 'bytes', 'originalBytes', 'pageIds', 'annotations', 'formValues', 'dirty', 'savedOnce', 'fileHandle', 'fileStamp',
   'encryption', 'permissions', 'ownerAccess', 'restrictionsLifted', 'editable', 'signatures', 'viewRotation', 'currentPage', 'scale', 'fit', 'measureScale',
 ] as const satisfies readonly (keyof State)[];
 export type SessionDoc = Pick<State, (typeof SESSION_KEYS)[number]>;
@@ -299,6 +328,8 @@ export interface TabSnapshot {
   doc: SessionDoc;
   storable: boolean;
   scroll?: { top: number; left: number };
+  /** How Save protects the document (never kept in the session backup: it holds the password). */
+  protection: Pick<State, 'keepEncryption' | 'security' | 'securityChanged'>;
 }
 
 /** Every tab with a document, in tab order, for the session backup. */
@@ -312,7 +343,8 @@ export function sessionTabs(): { tabs: TabSnapshot[]; active: string } {
     if (!src?.bytes) continue;
     const doc = Object.fromEntries(SESSION_KEYS.map((k) => [k, src[k]])) as SessionDoc;
     const scroll = live && viewer ? { top: viewer.scrollTop, left: viewer.scrollLeft } : src.scroll;
-    tabs.push({ id: t.id, doc, storable: sessionStorable(src as State), scroll });
+    const protection = { keepEncryption: src.keepEncryption ?? null, security: src.security ?? null, securityChanged: !!src.securityChanged };
+    tabs.push({ id: t.id, doc, storable: sessionStorable(src as State), scroll, protection });
   }
   return { tabs, active: s.activeTab };
 }
@@ -329,6 +361,7 @@ const initialDoc = {
   pdfA: null as string | null,
   xfaNoticeClosed: false,
   fileHandle: null as FileSystemFileHandle | null,
+  fileStamp: null as FileStamp | null,
   savedOnce: false,
   fileName: '',
   bytes: null,
@@ -360,6 +393,7 @@ const initialDoc = {
   selectedPages: [],
   currentPage: 0,
   scrollRequest: null,
+  viewHistory: EMPTY_HISTORY,
   search: { query: '', hits: [], index: -1, matchCase: false },
   viewRotation: 0,
   measureScale: DEFAULT_SCALE,
@@ -379,10 +413,14 @@ const IMPORTED_SUBTYPES = new Set(['Highlight', 'Underline', 'Squiggly', 'Strike
 /** Whether any page has a comment that the import would turn into an editable one (asked of the pdf.js worker, which already has the file). */
 async function hasImportableAnnotations(pdf: PDFDocumentProxy): Promise<boolean> {
   try {
-    const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-    for (const page of pages) {
-      const list = await page.getAnnotations();
-      if (list.some((a: { subtype?: string }) => a.subtype && IMPORTED_SUBTYPES.has(a.subtype))) return true;
+    // In batches of requests sent together: one round trip to the worker per page took
+    // a third of a second for 2,000 pages.
+    const BATCH = 64;
+    for (let i = 0; i < pdf.numPages; i += BATCH) {
+      const lists = await Promise.all(
+        Array.from({ length: Math.min(BATCH, pdf.numPages - i) }, (_, k) => pdf.getPage(i + k + 1).then((page) => page.getAnnotations())),
+      );
+      if (lists.some((list) => list.some((a: { subtype?: string }) => a.subtype && IMPORTED_SUBTYPES.has(a.subtype)))) return true;
     }
     return false;
   } catch {
@@ -390,8 +428,73 @@ async function hasImportableAnnotations(pdf: PDFDocumentProxy): Promise<boolean>
   }
 }
 
+/** The background check that the editor can read each opened file (by its original bytes): see checkEditing. */
+const editingChecks = new WeakMap<Uint8Array, Promise<void>>();
+
+/** Resolves once the editor's check of the open document has ended (tests). */
+export function editingChecked(s: Pick<State, 'originalBytes'>): Promise<void> {
+  return (s.originalBytes && editingChecks.get(s.originalBytes)) || Promise.resolve();
+}
+
+/**
+ * The signature check of each opened file (by its original bytes): it runs after the
+ * document is open, so a quick edit and save can come before it ends. Resolves to null
+ * when the check failed.
+ */
+const signatureChecks = new WeakMap<Uint8Array, Promise<SignatureInfo[] | null>>();
+
+/**
+ * Whether the document as opened carries digital signatures, once its check has ended.
+ * Without a finished check (it failed, or the document came from the session backup and
+ * was not checked here), any /ByteRange in the file counts as a signature.
+ */
+export async function hasSignatures(s: Pick<State, 'signatures' | 'originalBytes'>): Promise<boolean> {
+  if (s.signatures.length) return true;
+  if (!s.originalBytes) return false;
+  const found = await signatureChecks.get(s.originalBytes);
+  if (found) return found.length > 0;
+  return !found && containsAscii(s.originalBytes, '/ByteRange');
+}
+
 /** Commands in progress (see run). */
-const running: { label: string }[] = [];
+const running: { label: string; key: string }[] = [];
+/** Aborted by Cancel; shared by the running commands (null while none runs). */
+let runAbort: AbortController | null = null;
+/** Worker calls sent before the running command started (see workerCallCount): Cancel leaves them alone. */
+let runFirstCall = 0;
+
+/** Thrown in a command once the user pressed Cancel: it stops there and commits nothing. */
+export class CancelledError extends Error {
+  constructor() {
+    super('Cancelled.');
+    this.name = 'AbortError';
+  }
+}
+
+export function isCancelled(e: unknown): boolean {
+  return e instanceof CancelledError || (e as Error | null)?.name === 'AbortError';
+}
+
+/** The running command can be stopped (it checks for Cancel, see checkCancelled): the progress panel offers Cancel. */
+export function allowCancel(): void {
+  if (running.length) useStore.setState({ cancellable: true });
+}
+
+/** Throw CancelledError if the user cancelled the running command: call it between steps of long work. */
+export function checkCancelled(): void {
+  if (runAbort?.signal.aborted) throw new CancelledError();
+}
+
+/**
+ * Stop the running command (the progress panel's Cancel, or Escape): its signal aborts, its
+ * next progress report or commit throws, and work in the background worker is dropped.
+ */
+export function cancelRun(): void {
+  if (!runAbort || runAbort.signal.aborted || !useStore.getState().cancellable) return;
+  runAbort.abort(new CancelledError());
+  useStore.setState({ cancelling: true });
+  cancelWorkerJobs(runFirstCall);
+}
 
 export const useStore = create<Store>()((set, get) => {
   async function loadPdfJs(bytes: Uint8Array, knownPassword?: string, viewRotation = get().viewRotation) {
@@ -425,7 +528,8 @@ export const useStore = create<Store>()((set, get) => {
     armed = false;
     const s = get();
     if (!s.bytes) return;
-    const past = [...s.past, snapshot()].slice(-MAX_HISTORY);
+    const key = running[running.length - 1]?.key;
+    const past = [...s.past, { ...snapshot(), ...(key ? { label: key } : {}) }].slice(-MAX_HISTORY);
     set({ past: capHistory(past, [], s.bytes), future: [], dirty: true });
   }
 
@@ -496,20 +600,44 @@ export const useStore = create<Store>()((set, get) => {
   }
 
   async function openDocumentImpl(bytes: Uint8Array, name: string, opts: OpenOptions = {}) {
-    const original = bytes;
+    let original = bytes;
+    // The encryption check (editing worker) runs while pdf.js opens the file (its own worker).
+    const inspect = (b: Uint8Array) => secW.inspectEncryption(b).then(
+      (info) => ({ info }),
+      (error: unknown) => ({ error }),
+    );
+    let inspected = inspect(bytes);
     let loaded;
+    let repaired: RepairReport | null = null;
     try {
       loaded = await loadPdfJs(bytes, opts.password, 0);
     } catch (e) {
       if (e instanceof PasswordCancelled) return;
-      throw e;
+      // The viewer cannot open it at all (cut off, index destroyed…): rebuild it from the
+      // objects it still holds (File › Repair) and open that, as an unsaved change.
+      const fixed = await opsW.repairPdf(bytes).catch((err) => {
+        console.warn('Repair failed', err);
+        return null;
+      });
+      if (!fixed?.report.damaged) throw e;
+      try {
+        loaded = await loadPdfJs(fixed.bytes, opts.password, 0);
+      } catch (e2) {
+        if (e2 instanceof PasswordCancelled) return;
+        throw e;
+      }
+      bytes = original = fixed.bytes;
+      inspected = inspect(bytes);
+      repaired = fixed.report;
     }
     let encryption: EncryptionInfo = { encrypted: false, permissions: ALL_PERMISSIONS };
     // A failed check must not count as "not encrypted": the file would be edited still
     // encrypted, with its restrictions ignored. Try again here; failing that, ask pdf.js.
     let checked = true;
     try {
-      encryption = await secW.inspectEncryption(bytes);
+      const r = await inspected;
+      if ('error' in r) throw r.error;
+      encryption = r.info;
     } catch (e) {
       console.warn('Encryption check failed in the worker', e);
       try {
@@ -564,6 +692,8 @@ export const useStore = create<Store>()((set, get) => {
     // (Unencrypted files are checked by the import below, to parse them only once.)
     const pageIds = loaded.geoms.map(() => uid('page'));
     const annotations: Record<string, Annotation[]> = {};
+    /** Whether the editor has read the file and sees the same pages as the viewer. */
+    let checkedForEditing = false;
     if (editable) {
       // Existing comments become editable: they move from the file into the model.
       try {
@@ -575,8 +705,13 @@ export const useStore = create<Store>()((set, get) => {
               for (const list of r.annotations) for (const a of list) a.id = uid('annot');
               return r;
             })
-          : { count: 0, bytes, annotations: [] as Annotation[][] };
-        if (imp.count) {
+          : null;
+        if (imp) {
+          checkedForEditing = true;
+          // One list per page the editor sees.
+          if (imp.annotations.length !== loaded.pdf.numPages) editable = false;
+        }
+        if (imp?.count && editable) {
           const reloaded = await loadPdfJs(imp.bytes, undefined, 0);
           closePdf(loaded.pdf);
           loaded = { ...reloaded, password: loaded.password };
@@ -605,6 +740,7 @@ export const useStore = create<Store>()((set, get) => {
       originalBytes: original,
       fileName: name,
       fileHandle: opts.handle ?? null,
+      fileStamp: (opts.handle && opts.stamp) || null,
       pdf: loaded.pdf,
       geoms: loaded.geoms,
       pageIds,
@@ -625,22 +761,60 @@ export const useStore = create<Store>()((set, get) => {
       // Measuring goes on at the scale of the measurements already in the file.
       measureScale: Object.values(annotations).flat().map((a) => ('measure' in a ? a.measure?.scale : undefined)).find(Boolean) ?? DEFAULT_SCALE,
     });
-    if (!editable) get().notify(tr('This document is damaged or uses unsupported encryption: it is open read-only.'), 'error');
+    if (repaired) {
+      set({ dirty: true });
+      get().notify(tf('This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.', { n: loaded.geoms.length }));
+    }
+    if (!editable) {
+      get().notify(
+        tr(encryption.encrypted ? 'This document is damaged or uses unsupported encryption: it is open read-only.' : 'This document is damaged: it is open read-only. File › Repair can rebuild it.'),
+        'error',
+      );
+    }
     const tab = get().activeTab;
-    // Loaded only for files that contain a signature at all.
-    (containsAscii(original, '/ByteRange') ? import('../lib/signature').then((m) => m.verifySignatures(original)) : Promise.resolve([] as SignatureInfo[]))
-      .then((signatures) => {
-        // The tab may have been switched away meanwhile: then store the result with it.
+    if (editable && !checkedForEditing) checkEditing(original, bytes, loaded.pdf.numPages, tab);
+    // Loaded only for files that contain a signature at all. Save waits for it (hasSignatures).
+    const check = (containsAscii(original, '/ByteRange') ? import('../lib/signature').then((m) => m.verifySignatures(original)) : Promise.resolve([] as SignatureInfo[])).catch((e) => {
+      console.warn('Signature check failed', e);
+      return null;
+    });
+    signatureChecks.set(original, check);
+    void check.then((signatures) => {
+      if (!signatures) return;
+      // The tab may have been switched away meanwhile: then store the result with it.
+      if (get().activeTab !== tab) {
+        const p = parked.get(tab);
+        if (p?.originalBytes === original) p.signatures = signatures;
+        return;
+      }
+      if (get().originalBytes !== original) return;
+      set({ signatures });
+      if (signatures.length && get().sidebar !== 'signatures') set({ sidebar: 'signatures' });
+    });
+  }
+
+  /**
+   * Files without comments to import open without the editor reading them (big files take it
+   * seconds). It reads them now, in the background: a file it cannot read, or whose pages it
+   * counts differently from the viewer (damaged page tree), becomes read-only before an edit
+   * lands on the wrong page or a save fails.
+   */
+  function checkEditing(original: Uint8Array, bytes: Uint8Array, pages: number, tab: string) {
+    const check = opsW
+      .editablePageCount(bytes)
+      .then((n) => n === pages, () => false)
+      .then((ok) => {
+        if (ok) return;
         if (get().activeTab !== tab) {
           const p = parked.get(tab);
-          if (p?.originalBytes === original) p.signatures = signatures;
+          if (p?.originalBytes === original) p.editable = false;
           return;
         }
         if (get().originalBytes !== original) return;
-        set({ signatures });
-        if (signatures.length && get().sidebar !== 'signatures') set({ sidebar: 'signatures' });
-      })
-      .catch((e) => console.warn('Signature check failed', e));
+        set({ editable: false });
+        get().notify(tr('This document is damaged: it is open read-only. File › Repair can rebuild it.'), 'error');
+      });
+    editingChecks.set(original, check);
   }
 
   /** Fields that belong to one document; everything else (tools, styles, panes…) is shared. */
@@ -731,6 +905,9 @@ export const useStore = create<Store>()((set, get) => {
     opening: false,
     busy: null,
     progress: null,
+    cancellable: false,
+    cancelling: false,
+    ownProgress: false,
     toast: null,
     toasts: [],
     scale: 1,
@@ -857,7 +1034,13 @@ export const useStore = create<Store>()((set, get) => {
     },
 
     async commitBytes(bytes, pageIds, annotations, formValues) {
+      // A cancelled command changes nothing, whatever step it was at.
+      checkCancelled();
       const { pdf, geoms } = await loadPdfJs(bytes);
+      if (runAbort?.signal.aborted) {
+        closePdf(pdf);
+        throw new CancelledError();
+      }
       // Read the state after loading, so changes made meanwhile are kept.
       const s = get();
       inheritOffscreen(s.pdf, pdf);
@@ -936,16 +1119,27 @@ export const useStore = create<Store>()((set, get) => {
       const s = get();
       const prev = s.past[s.past.length - 1];
       if (!prev) return;
-      const cur = snapshot();
+      // A step's label stays with it: in `future` on the state it leads to, back in `past` on redo.
+      const cur = { ...snapshot(), label: prev.label };
       set({ past: s.past.slice(0, -1), future: [cur, ...s.future] });
       await restore(prev);
+    },
+
+    async undoTo(depth) {
+      const s = get();
+      const target = s.past[depth];
+      if (!target) return;
+      const states = [...s.past.slice(depth + 1), snapshot()];
+      const undone = states.map((st, i) => ({ ...st, label: s.past[depth + i].label }));
+      set({ past: s.past.slice(0, depth), future: [...undone, ...s.future] });
+      await restore(target);
     },
 
     async redo() {
       const s = get();
       const next = s.future[0];
       if (!next) return;
-      const cur = snapshot();
+      const cur = { ...snapshot(), label: next.label };
       set({ past: [...s.past, cur], future: s.future.slice(1) });
       await restore(next);
     },
@@ -968,9 +1162,12 @@ export const useStore = create<Store>()((set, get) => {
       set({ viewRotation, geoms: withViewRotation(s.geoms, viewRotation), docVersion: s.docVersion + 1, selected: null });
     },
     setCurrentPage: (currentPage) => set({ currentPage }),
-    goToPage: (page, y) => {
-      const p = Math.max(0, Math.min(page, get().pageIds.length - 1));
-      set({ currentPage: p, scrollRequest: { page: p, y, nonce: Math.random() } });
+    goToPage: (page, y, opts) => {
+      const s = get();
+      const p = Math.max(0, Math.min(page, s.pageIds.length - 1));
+      const here = opts?.record === false ? null : viewerPlace();
+      const from = here && s.pageIds[here.page] ? { pageId: s.pageIds[here.page], frac: here.frac } : null;
+      set({ currentPage: p, scrollRequest: { page: p, y, nonce: Math.random() }, ...(from ? { viewHistory: recordJump(s.viewHistory, from) } : {}) });
     },
     select: (selected) => set({ ...leaveEditing(selected?.id === get().editing ? get().editing : null), selected, selectedField: selected ? null : get().selectedField }),
     setEditing: (editing) => set(leaveEditing(editing)),
@@ -986,21 +1183,36 @@ export const useStore = create<Store>()((set, get) => {
       set({ author });
     },
 
-    async run(label, fn) {
+    async run(label, fn, opts = {}) {
       // Labels and messages are English keys; translate them centrally. Runs can nest
       // (a command calling another), so keep a stack: the app is busy until all finish.
-      const entry = { label: tr(label) };
+      // Nested runs share the outer one's Cancel.
+      const entry = { label: tr(label), key: label };
+      if (!running.length) {
+        runAbort = new AbortController();
+        runFirstCall = workerCallCount();
+      }
+      const signal = runAbort!.signal;
       running.push(entry);
-      set({ busy: entry.label });
+      set({ busy: entry.label, ...(opts.ownProgress ? { ownProgress: true } : {}) });
       try {
-        return await fn();
+        return await fn(signal);
       } catch (e) {
+        if (isCancelled(e) || signal.aborted) {
+          // Only the outermost run says so (an inner one's caller stops at its next check).
+          if (running.length === 1) get().notify(tr('Cancelled.'));
+          return undefined;
+        }
         console.error(e);
         get().notify(userMessage(e), 'error');
         return undefined;
       } finally {
         running.splice(running.indexOf(entry), 1);
-        set({ busy: running.length ? running[running.length - 1].label : null, ...(running.length ? {} : { progress: null }) });
+        if (!running.length) runAbort = null;
+        set({
+          busy: running.length ? running[running.length - 1].label : null,
+          ...(running.length ? {} : { progress: null, cancellable: false, cancelling: false, ownProgress: false }),
+        });
       }
     },
 
@@ -1014,6 +1226,16 @@ export const useStore = create<Store>()((set, get) => {
     },
   };
 });
+
+/** The undo history's steps, newest first: what Undo, then Undo again, and so on would take back. */
+export function undoStepNames(s: Pick<State, 'past' | 'bytes' | 'pageIds' | 'annotations' | 'formValues'>, max = Infinity): string[] {
+  const names: string[] = [];
+  for (let i = s.past.length - 1; i >= 0 && names.length < max; i--) {
+    const after = s.past[i + 1] ?? (s.bytes ? (s as StepState) : s.past[i]);
+    names.push(stepName(s.past[i], after));
+  }
+  return names;
+}
 
 /** Resolves once no command is running (e.g. before opening a file the system handed over). */
 export function whenIdle(): Promise<void> {
@@ -1057,9 +1279,14 @@ export function styleFor(tool: string): ToolStyle {
   return useStore.getState().styles[tool] ?? DEFAULT_STYLES.rect;
 }
 
-/** Report how far a running command is (e.g. page 3 of 10), shown in the status bar and busy bar. */
+/**
+ * Report how far a running command is (e.g. page 3 of 10), shown in the status bar and the
+ * progress panel. It is also where a command stops when the user cancelled: it throws
+ * CancelledError then, so every loop that reports progress can be cancelled.
+ */
 export function reportProgress(done: number, total: number): void {
-  if (total > 1) useStore.setState({ progress: { done, total } });
+  checkCancelled();
+  if (total > 1 && running.length) useStore.setState({ progress: { done, total }, cancellable: true });
 }
 
 /** A message at the bottom of the window; `undo` offers to undo the change it reports (while it is the latest one, on that tab). */

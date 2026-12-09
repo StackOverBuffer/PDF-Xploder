@@ -15,6 +15,17 @@ const MAX_PIXELS = 16e6;
 /** Words Tesseract is less sure of than this are noise (specks, lines, picture edges). */
 const MIN_CONF = 30;
 
+/**
+ * How far (view units) the area is widened for recognition: a box drawn through the
+ * middle of a line would otherwise give Tesseract half-letters to read.
+ */
+export const AREA_MARGIN = 12;
+
+/** `box` widened by `margin` on every side: what is drawn and recognised. */
+export const padArea = (box: VRect, margin = AREA_MARGIN): VRect => ({
+  left: box.left - margin, top: box.top - margin, width: box.width + 2 * margin, height: box.height + 2 * margin,
+});
+
 /** Scale (pixels per view unit) to draw `box` at. */
 export function areaScale(box: VRect, dpi = AREA_DPI): number {
   let k = dpi / 72;
@@ -30,14 +41,20 @@ export const areaPixels = (box: VRect, k: number) => ({ width: Math.max(1, Math.
 
 /**
  * The recognised text of an area and one highlight rect per line, in view
- * space at scale 1. `ocr` is in pixels of the area drawn at scale `k` with its
- * top-left corner at the box's.
+ * space at scale 1. `ocr` is in pixels of the area `box` drawn at scale `k` with
+ * its top-left corner at the box's. Only words whose middle lies in `keep` (the
+ * area the reader drew, inside `box`) are taken.
  */
-export function areaSelection(ocr: OcrPage, box: VRect, k: number): { rects: VRect[]; text: string } {
+export function areaSelection(ocr: OcrPage, box: VRect, k: number, keep: VRect = box): { rects: VRect[]; text: string } {
   const lines: string[] = [];
   const rects: VRect[] = [];
+  const inside = (w: OcrPage['lines'][number]['words'][number]) => {
+    const x = box.left + (w.box.x0 + w.box.x1) / 2 / k;
+    const y = box.top + (w.box.y0 + w.box.y1) / 2 / k;
+    return x >= keep.left && x <= keep.left + keep.width && y >= keep.top && y <= keep.top + keep.height;
+  };
   for (const line of ocr.lines) {
-    const words = line.words.filter((w) => w.conf >= MIN_CONF && w.text.trim());
+    const words = line.words.filter((w) => w.conf >= MIN_CONF && w.text.trim() && inside(w));
     if (!words.length) continue;
     lines.push(words.map((w) => w.text.trim()).join(' '));
     const x0 = Math.min(...words.map((w) => w.box.x0));

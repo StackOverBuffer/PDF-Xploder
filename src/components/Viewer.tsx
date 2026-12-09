@@ -4,12 +4,17 @@ import { can } from '../store/permissions';
 import { pdfToView, viewRectToPdf, type VRect } from '../lib/geometry';
 import { PageView } from './PageView';
 import { ViewScale } from './viewScale';
-import { openDropped } from '../store/commands';
+import { routeDrop } from '../store/drop';
+import { dragSummary } from '../lib/dropFiles';
+import { viewerDropTarget, type ViewerDropTarget } from '../lib/dropTarget';
+import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { usePrefs } from '../lib/prefs';
 import { layoutNow, useReading } from '../store/reading';
 import { activatePane, setOtherView, usePanes, type Pane } from '../store/panes';
-import { computeLayout, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
+import { computeLayout, destinationScrollTop, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
 import type { TextMarkupKind } from '../lib/types';
+import { registerPlaceProbe } from '../lib/viewHistory';
+import { fingers, penState, pinchFrame, pinchScale } from '../lib/penInput';
 
 const MARKUP: TextMarkupKind[] = ['highlight', 'underline', 'strikeout'];
 
@@ -92,7 +97,13 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const cover = !full && prefCover;
   const ref = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<RowRange>({ r0: 0, r1: 1, m0: 0, m1: 1 + BUFFER });
-  const [dragOver, setDragOver] = useState(false);
+  const [fileDrop, setFileDrop] = useState<{ target: ViewerDropTarget; hint: DropHint; x: number; y: number } | null>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
+  /** Where a file drag at this pointer position lands. */
+  const dropTargetAt = (e: React.DragEvent): ViewerDropTarget => {
+    const r = pagesRef.current!.getBoundingClientRect();
+    return viewerDropTarget(layoutRef.current, e.clientX - (r.left + r.width / 2), e.clientY - r.top);
+  };
 
   // Single page and facing pages show one row: the current page's.
   const row = isContinuous(mode) ? 0 : rowOfPage(current, mode, cover);
@@ -248,18 +259,36 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || !scrollRequest || !activeRef.current) return;
-    const { page, y: uy } = scrollRequest;
+    const { page, y: uy, frac } = scrollRequest;
     const L = layoutRef.current;
     let target = L.tops[page] ?? 0;
     const g = useStore.getState().geoms[page];
-    if (uy !== undefined && g) {
+    if (frac !== undefined && L.heights[page] !== undefined) {
+      target += frac * L.heights[page] - el.clientHeight / 3;
+    } else if (uy !== undefined && g) {
       const v = pdfToView(g, { x: g.view[0], y: uy });
-      target += v.y * L.scale - el.clientHeight / 3;
+      target = destinationScrollTop(target, v.y * L.scale, el.clientHeight);
     } else {
       target -= GAP / 2;
     }
     el.scrollTo({ top: Math.max(0, target) });
   }, [scrollRequest]);
+
+  // Back / Forward: where this pane shows now, by the same reading line a third down the view as above.
+  useEffect(
+    () =>
+      registerPlaceProbe(() => {
+        const el = ref.current;
+        if (!el || !isActive()) return null;
+        const L = layoutRef.current;
+        const page = view().currentPage;
+        const top = L.tops[page];
+        const h = L.heights[page];
+        if (top === undefined || !h) return { page, frac: 0 };
+        return { page, frac: Math.min(1, Math.max(0, (el.scrollTop + el.clientHeight / 3 - top) / h)) };
+      }),
+    [isActive, view],
+  );
 
   // Ctrl + wheel zooms, proportionally to the wheel (smooth on touchpads), at most once per frame.
   // Without Ctrl in the single page and facing layouts, the wheel turns to the next row at the end of one.
@@ -308,6 +337,92 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
     };
   }, [pane, view, setView]);
 
+  // Touch: two fingers pinch to zoom at their midpoint and pan as they move (the browser's own
+  // pinch would zoom the whole app). Once a pen has been used, one finger on a drawing layer
+  // scrolls too: the layer takes no native touch scrolling, so the pen can draw on it.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let pinch: { dist: number; scale: number; x: number; y: number } | null = null;
+    let drag: { id: number; x: number; y: number } | null = null;
+    let target: { scale: number; x: number; y: number } | null = null;
+    let raf = 0;
+    const begin = (e: TouchEvent) => {
+      const f = fingers(e.touches);
+      if (f.length < 2) {
+        pinch = null;
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      drag = null;
+      if (!pinch) activatePane(pane);
+      const { x, y, dist } = pinchFrame(f[0], f[1]);
+      pinch = { dist, scale: target?.scale ?? view().scale, x, y };
+    };
+    const onStart = (e: TouchEvent) => {
+      begin(e);
+      const f = fingers(e.touches);
+      const t = f[0];
+      if (!pinch && f.length === 1 && penState.seen && (t.target as Element | null)?.closest?.('.annot-layer.drawing')) drag = { id: t.identifier, x: t.clientX, y: t.clientY };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (drag) {
+        const t = Array.from(e.touches).find((x) => x.identifier === drag!.id);
+        if (!t) return;
+        el.scrollLeft += drag.x - t.clientX;
+        el.scrollTop += drag.y - t.clientY;
+        drag.x = t.clientX;
+        drag.y = t.clientY;
+        return;
+      }
+      const f = fingers(e.touches);
+      if (!pinch || f.length < 2) return;
+      const { x, y, dist } = pinchFrame(f[0], f[1]);
+      // Not cancelable: the browser is already scrolling with the first finger.
+      if (e.cancelable) {
+        e.preventDefault();
+        el.scrollLeft += pinch.x - x;
+        el.scrollTop += pinch.y - y;
+      }
+      pinch.x = x;
+      pinch.y = y;
+      const r = el.getBoundingClientRect();
+      target = { scale: pinchScale(pinch.scale, pinch.dist, dist), x: x - r.left, y: y - r.top };
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const t = target;
+        if (!t || Math.abs(t.scale - view().scale) < 0.002) return;
+        zoomAnchor.current = { x: t.x, y: t.y };
+        setView({ scale: t.scale });
+      });
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (drag && !Array.from(e.touches).some((x) => x.identifier === drag!.id)) drag = null;
+      // A finger lifted: go on with the two that are left, from where the zoom is now.
+      begin(e);
+      if (!pinch) target = null;
+    };
+    // Safari's own pinch gesture.
+    const onGesture = (e: Event) => e.preventDefault();
+    const active = { passive: false } as const;
+    el.addEventListener('touchstart', onStart, active);
+    el.addEventListener('touchmove', onMove, active);
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    el.addEventListener('gesturestart', onGesture, active);
+    el.addEventListener('gesturechange', onGesture, active);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+      el.removeEventListener('gesturestart', onGesture);
+      el.removeEventListener('gesturechange', onGesture);
+      cancelAnimationFrame(raf);
+    };
+  }, [pane, view, setView]);
+
   // Text markup: turn the current text selection into highlight/underline/strikeout annotations.
   const onMouseUp = () => {
     const s = useStore.getState();
@@ -346,6 +461,8 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const pan = useRef<{ x: number; y: number; left: number; top: number; captured: boolean } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (tool !== 'hand' && e.button !== 1) return;
+    // Fingers scroll natively (with momentum); dragging here would fight it.
+    if (e.pointerType === 'touch') return;
     const el = ref.current!;
     pan.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, captured: false };
     e.preventDefault();
@@ -366,7 +483,7 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   return (
     <div
       ref={ref}
-      className={`viewer tool-${tool} ${dragOver ? 'drag-over' : ''} ${split !== 'none' ? (active ? 'active' : 'inactive') : ''}`}
+      className={`viewer tool-${tool} ${fileDrop ? 'file-drag' : ''} ${split !== 'none' ? (active ? 'active' : 'inactive') : ''}`}
       onScroll={onScroll}
       onPointerDownCapture={() => activatePane(pane)}
       onMouseUp={onMouseUp}
@@ -380,30 +497,54 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
       onPointerUp={endPan}
       onPointerCancel={endPan}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
-          e.preventDefault();
-          setDragOver(true);
-        }
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        if (!e.dataTransfer.files.length) return;
+        if (!isFileDrag(e) || !pagesRef.current) return;
         e.preventDefault();
-        setDragOver(false);
-        openDropped(e.dataTransfer);
+        const target = dropTargetAt(e);
+        const hint = fileDropHint(dragSummary(e.dataTransfer), target.kind === 'gap' ? { kind: 'pages', at: target.at } : { kind: 'page', page: target.page });
+        e.dataTransfer.dropEffect = hint.ok ? 'copy' : 'none';
+        setFileDrop({ target, hint, x: e.clientX, y: e.clientY });
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDrop(null);
+      }}
+      onDrop={(e) => {
+        setFileDrop(null);
+        if (!e.dataTransfer.files.length || !pagesRef.current) return;
+        e.preventDefault();
+        const t = dropTargetAt(e);
+        routeDrop(e.dataTransfer, t.kind === 'gap' ? { kind: 'pages', at: t.at } : { kind: 'page', page: t.page, point: { x: t.vx, y: t.vy } });
       }}
     >
       {/* A different document gets fresh page views, so nothing of the previous one can linger. */}
       {/* Only pages near the viewport are mounted; the rest is empty space of the right height. */}
       <ViewScale.Provider value={viewScale}>
-        <div className="pages" key={docSession} style={{ height: layout.total, minWidth: layout.maxWidth + PAD * 2 }}>
+        <div className="pages" ref={pagesRef} key={docSession} style={{ height: layout.total, minWidth: layout.maxWidth + PAD * 2 }}>
           {pageSlots(range, layout).map(({ page, visible }) => (
             <div key={page} className="page-slot" style={{ top: layout.tops[page], transform: `translateX(${layout.lefts[page]}px)`, width: layout.widths[page] }}>
               <PageView index={page} visible={visible} />
             </div>
           ))}
+          {fileDrop && <DropMarker target={fileDrop.target} layout={layout} />}
         </div>
       </ViewScale.Provider>
+      {fileDrop && <DropLabel hint={fileDrop.hint} x={fileDrop.x} y={fileDrop.y} />}
     </div>
   );
+}
+
+/** During a file drag: the page that gets the images outlined, or a line where pages go in. */
+function DropMarker({ target, layout: L }: { target: ViewerDropTarget; layout: Layout }) {
+  if (target.kind === 'page') {
+    const p = target.page;
+    if (L.tops[p] === undefined) return null;
+    return <div className="drop-page-outline" style={{ top: L.tops[p], transform: `translateX(${L.lefts[p]}px)`, width: L.widths[p], height: L.heights[p] }} />;
+  }
+  const row = L.rows.find((r) => r.pages.includes(target.at));
+  const last = L.rows[L.rows.length - 1];
+  if (!row && !last) return null;
+  const y = row ? row.top - GAP / 2 : last.top + last.height + GAP / 2;
+  const pages = (row ?? last).pages;
+  const left = L.lefts[pages[0]];
+  const right = L.lefts[pages[pages.length - 1]] + L.widths[pages[pages.length - 1]];
+  return <div className="drop-gap-line" style={{ top: y - 2, transform: `translateX(${left}px)`, width: right - left }} />;
 }

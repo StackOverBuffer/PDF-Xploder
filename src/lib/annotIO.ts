@@ -426,6 +426,50 @@ function standardPrint(dict: PDFDict): string {
 /** What another editor's reshaping changes in our model. */
 const SHAPE_KEYS = ['rect', 'rects', 'paths', 'p1', 'p2', 'vertices', 'at', 'width', 'opacity', 'fill'] as const;
 
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isPt = (p: unknown): p is Pt => !!p && typeof p === 'object' && num((p as Pt).x) && num((p as Pt).y);
+const isBox = (r: unknown): r is Rect => isPt(r) && num((r as Rect).w) && num((r as Rect).h);
+const listOf = <T>(v: unknown, ok: (x: unknown) => x is T): v is T[] => Array.isArray(v) && v.length > 0 && v.every(ok);
+
+/**
+ * Whether a private model read from a file has what drawing and saving it need: a known type
+ * and its geometry. A damaged file (one flipped bit in "type") must not bring in a comment
+ * that fails at every save; such a comment is read from the standard keys instead.
+ */
+function wellFormed(a: unknown): a is Annotation {
+  if (!a || typeof a !== 'object') return false;
+  const m = a as Record<string, unknown>;
+  const lined = ['ink', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'rect', 'ellipse'].includes(m.type as string);
+  if ((lined || 'width' in m) && !num(m.width)) return false;
+  if (m.type === 'text' && !num(m.fontSize)) return false;
+  switch (m.type) {
+    case 'highlight':
+    case 'underline':
+    case 'strikeout':
+      return listOf(m.rects, isBox);
+    case 'ink':
+      return Array.isArray(m.paths) && m.paths.length > 0 && m.paths.every((p) => listOf(p, isPt));
+    case 'line':
+    case 'arrow':
+      return isPt(m.p1) && isPt(m.p2);
+    case 'polygon':
+    case 'polyline':
+    case 'cloud':
+      return listOf(m.vertices, isPt);
+    case 'note':
+      return isPt(m.at);
+    case 'rect':
+    case 'ellipse':
+    case 'text':
+    case 'stamp':
+    case 'image':
+    case 'redact':
+      return isBox(m.rect);
+    default:
+      return false;
+  }
+}
+
 async function fromPrivate(dict: PDFDict, env: ParseEnv): Promise<Annotation | null> {
   const raw = text(dict.lookup(PRIVATE));
   if (!raw) return null;
@@ -434,6 +478,14 @@ async function fromPrivate(dict: PDFDict, env: ParseEnv): Promise<Annotation | n
     a = JSON.parse(raw);
   } catch {
     return null;
+  }
+  if (!wellFormed(a)) return null;
+  // Who and when, should the model have lost them: from the standard keys.
+  if (typeof a.author !== 'string' || !num(a.createdAt) || typeof a.id !== 'string') {
+    const b = base(dict, env);
+    if (typeof a.author !== 'string') a.author = b.author;
+    if (!num(a.createdAt)) a.createdAt = b.createdAt;
+    if (typeof a.id !== 'string') a.id = b.id;
   }
   const now = rectOf(dict);
   const was = a.rect0;
@@ -592,7 +644,9 @@ function fromStandard(dict: PDFDict, env: ParseEnv): Annotation | null {
       const vertices: Pt[] = [];
       for (let i = 0; i + 1 < v.length; i += 2) vertices.push({ x: v[i], y: v[i + 1] });
       if (vertices.length < 2) return null;
-      const cloudy = (dict.lookup(PDFName.of('BE')) as PDFDict | undefined)?.lookup(PDFName.of('S'))?.toString() === '/Cloudy';
+      // The standard border effect is /C; earlier versions of this app wrote /Cloudy.
+      const effect = (dict.lookup(PDFName.of('BE')) as PDFDict | undefined)?.lookup(PDFName.of('S'))?.toString();
+      const cloudy = effect === '/C' || effect === '/Cloudy';
       const type: 'cloud' | 'polygon' | 'polyline' = cloudy ? 'cloud' : subtype === 'Polygon' ? 'polygon' : 'polyline';
       const measure = readMeasure(dict);
       const fits = measure && ((measure.kind === 'area' && type === 'polygon') || (measure.kind === 'perimeter' && type === 'polyline'));
@@ -632,6 +686,22 @@ function unionRect(a: Rect, b: Rect): Rect {
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+/**
+ * A measurement's /Contents starts with its value ("9.00 m"), written for other
+ * viewers' comment lists; the value is drawn from the points, so it is not part of
+ * the comment. Left in, every save would add the value again.
+ */
+function dropMeasureValue(a: Annotation) {
+  const m = 'measure' in a ? a.measure : undefined;
+  if (!m || !a.comment) return;
+  const [first, ...rest] = a.comment.split('\n');
+  const unit = `${m.scale.unit}${m.kind === 'area' ? '²' : ''}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!new RegExp(`^\\s*-?[\\d.,\\s\u00a0\u202f']+\\s*${unit}\\s*$`).test(first)) return;
+  const comment = rest.join('\n');
+  if (comment) a.comment = comment;
+  else delete a.comment;
 }
 
 export interface ImportResult {
@@ -679,6 +749,7 @@ export async function importAnnotations(doc: PDFDocument, geoms: PageGeom[], new
       const own = await fromPrivate(dict, env);
       const a = own ?? fromStandard(dict, env);
       if (!a) continue;
+      dropMeasureValue(a);
       // Another program's stamp: keep its own drawing (and leave it in the file if that fails).
       if (!own && a.type === 'stamp' && dict.lookup(PDFName.of('AP'))) {
         const ap = normalAppearance(dict);
