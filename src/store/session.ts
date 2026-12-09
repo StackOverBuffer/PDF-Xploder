@@ -231,6 +231,13 @@ export async function saveSession(): Promise<void> {
   }
   saving = (async () => {
     try {
+      // Versions deleted behind this window's back are written again. A window still running
+      // the version before slots (until it is reloaded after an update) deletes every stored
+      // version its own backup does not use, other windows' included.
+      if (written.size) {
+        const present = new Set(await blobKeys());
+        for (const id of [...written]) if (!present.has(id)) written.delete(id);
+      }
       const { tabs, active } = sessionTabs();
       const stored: StoredTab[] = [];
       const keep = new Set<string>();

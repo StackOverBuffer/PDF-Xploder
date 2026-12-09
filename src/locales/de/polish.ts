@@ -206,9 +206,8 @@ const DE: Record<string, string> = {
     '„{name}“ wurde seit dem Öffnen außerhalb dieses Fensters geändert (von einem anderen Programm oder in einem anderen PDF-Xploder-Fenster). Speichern ersetzt diese Änderungen durch Ihre Fassung. Mit „Speichern unter“ behalten Sie beide.',
   Overwrite: 'Überschreiben',
   'File not found': 'Datei nicht gefunden',
-  '“{name}” was moved, renamed or deleted since you opened it. Save it under a name of your choice, or write it to its old place again.':
-    '„{name}“ wurde seit dem Öffnen verschoben, umbenannt oder gelöscht. Speichern Sie es unter einem Namen Ihrer Wahl oder wieder an seinem alten Ort.',
-  'Save in old place': 'Am alten Ort speichern',
+  '“{name}” was moved, renamed or deleted since you opened it, so it cannot be saved in its old place. Choose where to save it.':
+    '„{name}“ wurde seit dem Öffnen verschoben, umbenannt oder gelöscht und kann daher nicht an seinem alten Ort gespeichert werden. Wählen Sie, wo es gespeichert werden soll.',
 };
 
 export default DE;

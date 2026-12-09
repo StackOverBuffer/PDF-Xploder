@@ -92,6 +92,7 @@ if (update) {
   const sorted = Object.fromEntries(Object.entries(merged).filter(([, v]) => v?.length).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(knownPath, `${JSON.stringify(sorted, null, 2)}\n`);
   console.log(`Wrote ${Object.keys(sorted).length} known issues to ${knownPath}`);
-} else if (newProblems.length) {
-  process.exit(1);
 }
+// Exit even if a worker process (or its esbuild helper) is still around: after a file timed
+// out, one sometimes kept this process alive until the CI job's 20-minute limit.
+process.exit(!update && newProblems.length ? 1 : 0);

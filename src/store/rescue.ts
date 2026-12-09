@@ -4,9 +4,9 @@
  * to something simpler, down to the document's bytes as last opened, edited or saved.
  * Nothing is uploaded: the copies are plain downloads.
  */
-import { annotationsByPage, sessionTabs, useStore, type SessionDoc } from './store';
+import { annotationsByPage, sessionTabs, useStore, type SessionDoc, type TabSnapshot } from './store';
 import { buildFileForSave } from './commands';
-import { ops } from '../lib/worker';
+import { ops, sec } from '../lib/worker';
 import { baseName, downloadBlob } from '../lib/download';
 import { zip } from '../lib/zip';
 
@@ -28,14 +28,22 @@ async function firstThatWorks(steps: (() => Promise<Uint8Array | null | undefine
 }
 
 /** A document in another tab: built from what the tab keeps (no viewer or live state needed). */
-function parkedCopy(doc: SessionDoc): Promise<Uint8Array | null> {
+function parkedCopy(doc: SessionDoc, protection: TabSnapshot['protection']): Promise<Uint8Array | null> {
+  const build = async () => {
+    const withForms = Object.keys(doc.formValues ?? {}).length ? await ops.setFormValues(doc.bytes!, doc.formValues) : doc.bytes!;
+    return ops.exportWithAnnotations(withForms, annotationsByPage(doc), { author: S().author });
+  };
   return firstThatWorks([
     // Unchanged and encrypted: the opened file, still protected by its password.
     () => (doc.encryption?.encrypted && !doc.dirty ? doc.originalBytes : null),
+    // Changed: protected as Save would (the working copy is decrypted).
     async () => {
-      const withForms = Object.keys(doc.formValues ?? {}).length ? await ops.setFormValues(doc.bytes!, doc.formValues) : doc.bytes!;
-      return ops.exportWithAnnotations(withForms, annotationsByPage(doc), { author: S().author });
+      const { keepEncryption, security, securityChanged } = protection;
+      if (securityChanged) return security ? sec.encrypt(await build(), security) : null;
+      if (keepEncryption && doc.originalBytes) return sec.reencryptLike(await build(), doc.originalBytes, keepEncryption.password);
+      return null;
     },
+    build,
     () => doc.bytes,
   ]);
 }
@@ -67,7 +75,7 @@ export async function saveAllCopies(): Promise<number> {
   const files: { name: string; data: Uint8Array }[] = [];
   const used = new Set<string>();
   for (const t of sessionTabs().tabs) {
-    const data = t.id === s.activeTab ? await activeCopy() : await parkedCopy(t.doc);
+    const data = t.id === s.activeTab ? await activeCopy() : await parkedCopy(t.doc, t.protection);
     if (!data) continue;
     let name = copyName(t.doc.fileName);
     for (let i = 2; used.has(name); i++) name = `${baseName(copyName(t.doc.fileName))} ${i}.pdf`;

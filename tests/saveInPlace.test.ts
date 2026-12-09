@@ -125,12 +125,22 @@ describe('save in place', () => {
     expect(S().fileHandle).toBeNull();
   });
 
-  it('asks when the file was moved or deleted', async () => {
+  it('asks where to save when the file was moved or deleted', async () => {
     const { handle, written } = fakeHandle('a.pdf', { disk: 'missing' });
     openFake(handle, { lastModified: 100, size: 4 });
     await save();
     expect(asked).toEqual(['File not found']);
     expect(written).toEqual([]);
+  });
+
+  it('saves under a new name when the file was moved or deleted', async () => {
+    const { handle, written } = fakeHandle('a.pdf', { disk: 'missing' });
+    openFake(handle, { lastModified: 100, size: 4 });
+    answers.push(true, 'b'); // Save as, then the name (no save picker here: a download)
+    await save();
+    expect(asked).toEqual(['File not found', 'Save as']);
+    expect(written).toEqual([]);
+    expect(downloads).toEqual(['b.pdf']);
   });
 
   it('keeps writing as before when it has nothing to compare with', async () => {

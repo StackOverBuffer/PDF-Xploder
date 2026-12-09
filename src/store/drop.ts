@@ -23,10 +23,12 @@ export function routeDrop(dt: DataTransfer, target: DropTarget) {
   // No images: open PDFs and text files as before (keeping their handles, so Save writes back).
   if (!c.images.length) return openDropped(dt);
   if (target.kind === 'page' && open) {
-    if (c.pdfs.length || c.texts.length) void openFiles([...c.pdfs, ...c.texts]);
-    return void commands().then((m) => {
+    // The images first: opening the PDFs makes their tab the active one, and the images
+    // belong on the page they were dropped on.
+    return void commands().then(async (m) => {
       m.skipped(c.other);
-      return m.placeImagesOnPage(c.images, target.page, target.point);
+      await m.placeImagesOnPage(c.images, target.page, target.point);
+      if (c.pdfs.length || c.texts.length) await openFiles([...c.pdfs, ...c.texts]);
     });
   }
   void commands().then((m) => m.newDocumentFromFiles(files));
