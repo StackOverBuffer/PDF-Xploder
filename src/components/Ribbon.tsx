@@ -36,6 +36,7 @@ import { Btn, Group, I, L, Row, SidebarBtn, Stack, ToolBtn, ZoomBox, type MenuIt
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { toggleAutoscroll, toggleFullScreen, useReading } from '../store/reading';
 import { SOURCE_URL } from '../lib/project';
+import { tablistTarget } from '../lib/tablistKeys';
 
 // Ribbon tabs used now and then load when first opened, to keep the start-up code small.
 const OrganizeTab = lazy(() => import('./OrganizeTab').then((m) => ({ default: m.OrganizeTab })));
@@ -147,6 +148,7 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
           ref={tabsRef}
           className="tabs-row"
           role="tablist"
+          aria-label={t('Ribbon')}
           // Too narrow for all tabs: the mouse wheel scrolls them sideways.
           onWheel={(e) => {
             const el = e.currentTarget;
@@ -156,11 +158,23 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
           {TABS.map((n) => (
             <button
               key={n}
+              id={`rtab-${n}`}
               data-tab={n}
               role="tab"
               aria-selected={tab === n}
+              aria-controls="ribbon-panel"
+              // Tab reaches the active tab only; the arrow keys move between tabs.
+              tabIndex={tab === n ? 0 : -1}
               className={`rtab ${tab === n ? 'active' : ''} ${n === 'File' ? 'file' : ''}`}
               onClick={() => showTab(n)}
+              onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                const to = tablistTarget(e.key, TABS.indexOf(n), TABS.length);
+                if (to === null) return;
+                e.preventDefault();
+                showTab(TABS[to]);
+                tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${TABS[to]}"]`)?.focus();
+              }}
             >
               {t(n)}
             </button>
@@ -174,7 +188,7 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
         {tabList && <Menu anchor={rectAnchor(tabList)} items={TABS.map((n) => ({ label: n, checked: tab === n, onClick: () => showTab(n) }))} onClose={() => setTabList(null)} />}
         <CommandSearch showProps={showProps} toggleProps={toggleProps} />
       </div>
-      <div className="rbody" role="tabpanel" ref={bodyRef}>
+      <div className="rbody" id="ribbon-panel" role="tabpanel" aria-labelledby={`rtab-${tab}`} ref={bodyRef}>
         <RibbonTab tab={tab} showProps={showProps} toggleProps={toggleProps} />
       </div>
     </header>

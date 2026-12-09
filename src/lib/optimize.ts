@@ -624,9 +624,19 @@ export async function optimizeDocument(
     }
   }
   if (o.removeThumbnails) removeThumbnails(doc);
-  if (o.jpegQuality !== undefined || o.maxDpi !== undefined || o.convertOtherImages) await recompressImages(doc, o, codec, report, opts.progress);
+  // Progress counts each image, then the last three steps (merge duplicates, compress
+  // streams, save), so a file without images still shows a count.
+  let images = 0;
+  const imageProgress = (done: number, total: number) => {
+    images = total;
+    if (done < total) opts.progress?.(done, total + 3);
+  };
+  if (o.jpegQuality !== undefined || o.maxDpi !== undefined || o.convertOtherImages) await recompressImages(doc, o, codec, report, imageProgress);
+  opts.progress?.(images, images + 3);
   if (o.mergeDuplicates) report.duplicatesMerged = mergeDuplicateStreams(doc);
+  opts.progress?.(images + 1, images + 3);
   if (o.compressStreams) report.streamsCompressed = compressPlainStreams(doc);
+  opts.progress?.(images + 2, images + 3);
   const bytes = await saveDoc(doc);
   report.after = bytes.length;
   return { bytes, report };

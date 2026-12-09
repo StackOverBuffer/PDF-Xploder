@@ -98,6 +98,26 @@ describe('optimizeDocument', () => {
     return { doc, names };
   }
 
+  it('counts progress for a file without images too', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]);
+    const { codec } = fakeCodec();
+    const seen: [number, number][] = [];
+    await optimizeDocument(doc, { jpegQuality: 0.7, compressStreams: true }, codec, { progress: (d, t) => seen.push([d, t]) });
+    expect(seen).toEqual([[0, 3], [1, 3], [2, 3]]);
+  });
+
+  it('counts each image, then the last steps', async () => {
+    const { doc } = await sample();
+    const { codec } = fakeCodec();
+    const seen: [number, number][] = [];
+    await optimizeDocument(doc, { jpegQuality: 0.7 }, codec, { progress: (d, t) => seen.push([d, t]) });
+    const n = seen[0][1];
+    expect(n).toBeGreaterThan(3);
+    expect(seen.map(([d]) => d)).toEqual([...Array(n).keys()]);
+    expect(seen.every(([, t]) => t === n)).toBe(true);
+  });
+
   it('downsamples images above the limit and recompresses the others', async () => {
     const { doc, names } = await sample();
     const { codec, calls } = fakeCodec();

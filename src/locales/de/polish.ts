@@ -1,6 +1,8 @@
 /** German strings: themes, preferences, progress and other finishing touches. Keys are the English text. */
 const DE: Record<string, string> = {
   'All tabs': 'Alle Registerkarten',
+  Ribbon: 'Menüband',
+  'Ribbon tabs (when a tab has focus)': 'Registerkarten des Menübands (wenn eine Registerkarte den Fokus hat)',
   Interface: 'Oberfläche',
   Theme: 'Design',
   'Light or dark interface': 'Helle oder dunkle Oberfläche',

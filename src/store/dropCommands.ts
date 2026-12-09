@@ -98,7 +98,7 @@ export async function newDocumentFromFiles(files: File[]) {
     if (!count) return;
     await S().openInNewTab(bytes, pdfNameFor(parts[0].name));
     // A new, unsaved document.
-    useStore.setState({ dirty: true });
+    useStore.setState({ dirty: true, cleanMark: null });
   });
   if (c.texts.length) await openFiles(c.texts);
 }
