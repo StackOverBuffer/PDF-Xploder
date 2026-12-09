@@ -25,7 +25,7 @@ every pull request (a new push cancels the run for the older one) and on every p
 (**CI → Run workflow**) if needed. A pull request into `dev` gets the same checks as one into `main`.
 Once it is merged, the dev site is redeployed within a few minutes.
 
-The slow jobs (`corpus`, `pdfa`, `perf-large`, `fuzz`) run only when the change touches the code they
+The slow jobs (`corpus`, `pdfa`, `perf-large`, `e2e`, `fuzz`) run only when the change touches the code they
 test (`scripts/ci/affected.mjs` follows their test scripts' imports; dependency and build changes count
 for all of them); the job summary of the `changes` job says why each one runs or is skipped. Every
 night the whole suite runs on `dev`, with fresh fuzz damage. The nightly run never fails, so it sends no

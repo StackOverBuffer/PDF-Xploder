@@ -7,3 +7,4 @@ test-results
 .perf
 .pdfa
 .fuzz
+.e2e
