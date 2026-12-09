@@ -328,6 +328,8 @@ export interface TabSnapshot {
   doc: SessionDoc;
   storable: boolean;
   scroll?: { top: number; left: number };
+  /** How Save protects the document (never kept in the session backup: it holds the password). */
+  protection: Pick<State, 'keepEncryption' | 'security' | 'securityChanged'>;
 }
 
 /** Every tab with a document, in tab order, for the session backup. */
@@ -341,7 +343,8 @@ export function sessionTabs(): { tabs: TabSnapshot[]; active: string } {
     if (!src?.bytes) continue;
     const doc = Object.fromEntries(SESSION_KEYS.map((k) => [k, src[k]])) as SessionDoc;
     const scroll = live && viewer ? { top: viewer.scrollTop, left: viewer.scrollLeft } : src.scroll;
-    tabs.push({ id: t.id, doc, storable: sessionStorable(src as State), scroll });
+    const protection = { keepEncryption: src.keepEncryption ?? null, security: src.security ?? null, securityChanged: !!src.securityChanged };
+    tabs.push({ id: t.id, doc, storable: sessionStorable(src as State), scroll, protection });
   }
   return { tabs, active: s.activeTab };
 }

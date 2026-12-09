@@ -192,22 +192,24 @@ async function confirmOverwrite(handle: FileSystemFileHandle): Promise<boolean> 
   const state = await diskState(handle, S().fileStamp);
   if (state === 'same') return true;
   const name = handle.name;
-  const answer = await choose(
-    state === 'changed'
-      ? {
-          title: 'File changed on disk',
-          message: tf('“{name}” was changed outside this window since you opened it (by another program, or in another PDF-Xploder window). Saving replaces those changes with your version. Use Save As to keep both.', { name }),
-          ok: 'Overwrite',
-          alt: 'Save as',
-          danger: true,
-        }
-      : {
-          title: 'File not found',
-          message: tf('“{name}” was moved, renamed or deleted since you opened it. Save it under a name of your choice, or write it to its old place again.', { name }),
-          ok: 'Save in old place',
-          alt: 'Save as',
-        },
-  );
+  if (state === 'missing') {
+    // The handle points to where the file was: the browser cannot write there any more
+    // (createWritable fails with NotFoundError), so the only way on is to pick a place.
+    const again = await ask({
+      title: 'File not found',
+      message: tf('“{name}” was moved, renamed or deleted since you opened it, so it cannot be saved in its old place. Choose where to save it.', { name }),
+      ok: 'Save as',
+    });
+    if (again) await saveAs();
+    return false;
+  }
+  const answer = await choose({
+    title: 'File changed on disk',
+    message: tf('“{name}” was changed outside this window since you opened it (by another program, or in another PDF-Xploder window). Saving replaces those changes with your version. Use Save As to keep both.', { name }),
+    ok: 'Overwrite',
+    alt: 'Save as',
+    danger: true,
+  });
   if (answer === 'alt') await saveAs();
   return answer === 'ok';
 }

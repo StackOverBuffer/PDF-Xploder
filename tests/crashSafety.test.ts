@@ -135,6 +135,17 @@ describe('save a copy after a crash', () => {
     expect(text).toContain('a (copy) 2.pdf');
   });
 
+  it('keeps the password of a protected document in another tab', async () => {
+    const { ALL_PERMISSIONS } = await import('../src/lib/security');
+    await oneTab('secret.pdf');
+    useStore.setState({ security: { userPassword: 'pw', ownerPassword: 'owner', permissions: ALL_PERMISSIONS, algorithm: 'AES-256' }, securityChanged: true });
+    S().newTab(); // secret.pdf is parked now
+    expect(await saveAllCopies()).toBe(1);
+    const text = new TextDecoder('latin1').decode(downloads[0].data);
+    expect(text).toContain('/Encrypt');
+    await expect(PDFDocument.load(downloads[0].data)).rejects.toThrow(/encrypted/);
+  });
+
   it('has nothing to save without a document', async () => {
     for (const t of [...S().tabs]) S().closeTab(t.id, { force: true });
     expect(await saveActiveCopy()).toBe(false);

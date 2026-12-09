@@ -191,4 +191,15 @@ describe('session backups of several windows', () => {
     expect(b.restored).toEqual([]);
     expect(backupKeys().map(docsIn)).toContainEqual(['a.pdf']);
   });
+  it('writes its documents again when another window deleted them', async () => {
+    // A window of the version before slots prunes every document its own backup does not use.
+    const a = await openWindow('A');
+    show(a, 'a.pdf');
+    await a.session.saveSession();
+    const [id] = storedIds([...fake.kv.keys()].find((k) => k.startsWith('session:'))!);
+    fake.blobs.clear();
+    a.useStore.setState({ dirty: true });
+    await a.session.saveSession();
+    expect(fake.blobs.has(id)).toBe(true);
+  });
 });
