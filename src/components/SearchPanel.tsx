@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, EraserIcon, Highlighter } from 'lucide-react';
 import { styleFor, uid, useStore, type SearchHit } from '../store/store';
-import { useCan } from '../store/permissions';
+import { useCan, useDeniedReason } from '../store/permissions';
 import { pageTextRuns, type PDFDocumentProxy, type TextRun } from '../lib/pdfjs';
-import { tf, useT } from '../lib/i18n';
+import { tf, tooltip, useT } from '../lib/i18n';
 import { markMatchesForRedaction, replaceAll, replaceHit } from '../store/findReplace';
 
 /** Open the search pane; `mode` also shows the replace row or starts with redaction in mind. */
@@ -102,6 +102,12 @@ export function SearchPanel() {
   const docVersion = useStore((s) => s.docVersion);
   const editable = useCan('annotate');
   const canModify = useCan('modify');
+  const whyAnnotate = useDeniedReason('annotate');
+  const whyModify = useDeniedReason('modify');
+  // Why the buttons that act on the matches are greyed out.
+  const noHits = search.hits.length ? null : t('Search for something first');
+  const whyMark = whyAnnotate ?? noHits;
+  const whyReplace = () => whyModify ?? noHits ?? (query !== search.query ? t('Press Find to search for the changed text first') : null);
   const [query, setQuery] = useState(search.query);
   const [replacing, setReplacing] = useState(() => pendingMode === 'replace');
   const [replacement, setReplacement] = useState('');
@@ -196,8 +202,8 @@ export function SearchPanel() {
         <span className="spacer" />
         <button className="icon-btn" title={t('Previous')} onClick={() => go(search.index - 1)}><ChevronUp size={16} /></button>
         <button className="icon-btn" title={t('Next')} onClick={() => go(search.index + 1)}><ChevronDown size={16} /></button>
-        <button className="icon-btn" title={t('Highlight all matches')} disabled={!editable || !search.hits.length} onClick={highlightAll}><Highlighter size={16} /></button>
-        <button className="icon-btn" title={t('Mark all matches for redaction')} disabled={!editable || !search.hits.length} onClick={() => markMatchesForRedaction(search.query, opts, search.hits)}><EraserIcon size={16} /></button>
+        <button className="icon-btn" title={tooltip(t('Highlight all matches'), undefined, (!editable || !search.hits.length) && whyMark)} disabled={!editable || !search.hits.length} onClick={highlightAll}><Highlighter size={16} /></button>
+        <button className="icon-btn" title={tooltip(t('Mark all matches for redaction'), undefined, (!editable || !search.hits.length) && whyMark)} disabled={!editable || !search.hits.length} onClick={() => markMatchesForRedaction(search.query, opts, search.hits)}><EraserIcon size={16} /></button>
       </div>
       <button className="search-replace-toggle" aria-expanded={replacing} onClick={() => setReplacing(!replacing)}>
         {replacing ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t('Replace')}
@@ -206,8 +212,8 @@ export function SearchPanel() {
         <div className="search-replace">
           <input placeholder={t('Replace with…')} aria-label={t('Replace with')} value={replacement} onChange={(e) => setReplacement(e.target.value)} />
           <div className="search-replace-buttons">
-            <button disabled={!canModify || !search.hits.length || query !== search.query} onClick={replaceCurrent}>{t('Replace')}</button>
-            <button disabled={!canModify || !search.hits.length || query !== search.query} onClick={() => replaceAll(search.query, replacement, opts)}>{t('Replace all')}</button>
+            <button title={whyReplace() ?? undefined} disabled={!canModify || !search.hits.length || query !== search.query} onClick={replaceCurrent}>{t('Replace')}</button>
+            <button title={whyReplace() ?? undefined} disabled={!canModify || !search.hits.length || query !== search.query} onClick={() => replaceAll(search.query, replacement, opts)}>{t('Replace all')}</button>
           </div>
         </div>
       )}

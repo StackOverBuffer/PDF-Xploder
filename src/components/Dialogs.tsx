@@ -16,6 +16,8 @@ import type { BookmarkDialogName } from './BookmarkDialogs';
 import '../signatureFonts.css';
 import { placeCustomStamp } from '../store/contentActions';
 import { CrashGuard } from './CrashGuard';
+import { initialFocus, isField, trapTab } from '../lib/dialogFocus';
+import { focusReturnTarget } from './Menu';
 import { fingerMayDraw } from '../lib/penInput';
 
 // The bigger dialogs load the first time they are opened, not with the app.
@@ -45,10 +47,19 @@ const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m
 
 export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
 
+/**
+ * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
+ * the menu that opened it has closed, so it cannot see that any more.
+ */
+let requestedFrom: HTMLElement | null = null;
+
 export const useDialog = create<{ open: DialogName | null; payload: unknown; show(d: DialogName, payload?: unknown): void; close(): void }>()((set) => ({
   open: null,
   payload: undefined,
-  show: (open, payload) => set({ open, payload }),
+  show: (open, payload) => {
+    requestedFrom = typeof document === 'undefined' ? null : focusReturnTarget(document.activeElement);
+    set({ open, payload });
+  },
   close: () => set({ open: null, payload: undefined }),
 }));
 
@@ -63,15 +74,54 @@ const ENTER_SUBMITS = new Set(['text', 'number', 'password', 'search', 'email', 
 /**
  * A dialog. Esc closes it (only the topmost one, when another dialog opens over it), and
  * Enter in a single-line field presses the footer's primary button, as in desktop dialogs.
+ * Opening it focuses its first field (unless a field asks for autoFocus), Tab and
+ * Shift+Tab stay inside it, and closing it gives focus back to what opened it.
  */
 export function Modal({ title, children, onClose, footer, wide, className = '' }: { title: string; children: ReactNode; onClose: () => void; footer?: ReactNode; wide?: boolean; className?: string }) {
   const t = useT();
   const self = useRef<HTMLDivElement>(null);
+  // What had focus before the dialog opened: read while rendering, before autoFocus moves it.
+  const [opener] = useState(() => {
+    const active = document.activeElement;
+    return active && active !== document.body ? focusReturnTarget(active) : requestedFrom;
+  });
+  useEffect(() => {
+    const dialog = self.current;
+    if (!dialog) return;
+    let watch: MutationObserver | undefined;
+    if (!dialog.contains(document.activeElement)) {
+      const first = initialFocus(dialog) ?? dialog;
+      first.focus({ preventScroll: true });
+      // Dialogs that load their fields (Document properties) focus the first one once it
+      // appears, unless the user has moved focus in the meantime.
+      if (!isField(first)) {
+        watch = new MutationObserver(() => {
+          if (document.activeElement !== first) return watch?.disconnect();
+          const next = initialFocus(dialog);
+          if (next && next !== first && (isField(next) || first === dialog)) {
+            if (isField(next)) watch?.disconnect();
+            next.focus({ preventScroll: true });
+          }
+        });
+        watch.observe(dialog, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+      }
+    }
+    return () => {
+      watch?.disconnect();
+      // Give focus back unless something else (such as another dialog) has taken it.
+      const active = document.activeElement;
+      if (opener?.isConnected && (!active || active === document.body || dialog.contains(active))) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' && e.key !== 'Tab') return;
       const open = document.querySelectorAll('.modal');
-      if (open[open.length - 1] === self.current) onClose();
+      const dialog = self.current;
+      if (!dialog || open[open.length - 1] !== dialog) return;
+      if (e.key === 'Escape') return onClose();
+      // A menu opened from the dialog handles its own keys.
+      if (!e.defaultPrevented && !(document.activeElement as Element | null)?.closest('.rmenu')) trapTab(dialog, e);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -87,7 +137,7 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
   };
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={self} className={`modal ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
+      <div ref={self} className={`modal ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('Close')} title={t('Close')}><X size={18} /></button>
@@ -103,12 +153,12 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
  * The standard footer: Cancel on the left, the action on the right. The action closes the
  * dialog first and then runs. Name the action with a verb ("Delete", "Apply"), not "OK".
  */
-export function DialogButtons({ close, ok, label = 'OK', disabled }: { close: () => void; ok: () => void; label?: string; disabled?: boolean }) {
+export function DialogButtons({ close, ok, label = 'OK', disabled, why }: { close: () => void; ok: () => void; label?: string; disabled?: boolean; /** Why the action is greyed out (English key), as its tooltip. */ why?: string }) {
   const t = useT();
   return (
     <>
       <button onClick={close}>{t('Cancel')}</button>
-      <button className="primary" disabled={disabled} onClick={() => { close(); ok(); }}>{t(label)}</button>
+      <button className="primary" disabled={disabled} title={disabled && why ? t(why) : undefined} onClick={() => { close(); ok(); }}>{t(label)}</button>
     </>
   );
 }

@@ -712,6 +712,20 @@ const DE: Record<string, string> = {
   'Other change': 'Sonstige Änderung', '{type} added': '{type} hinzugefügt', '{n} comments added': '{n} Kommentare hinzugefügt',
   '{type} deleted': '{type} gelöscht', '{n} comments deleted': '{n} Kommentare gelöscht', '{type} changed': '{type} geändert',
   '{n} comments changed': '{n} Kommentare geändert',
+  // why a button is greyed out (second line of its tooltip)
+  'Open a document first': 'Öffnen Sie zuerst ein Dokument',
+  '{action} is not allowed by this document’s security settings.': '{action} ist durch die Sicherheitseinstellungen dieses Dokuments nicht erlaubt.',
+  'Not allowed by this document’s security settings.': 'Durch die Sicherheitseinstellungen dieses Dokuments nicht erlaubt.',
+  'Open the document with its permissions password to change its security.': 'Öffnen Sie das Dokument mit seinem Berechtigungskennwort, um die Sicherheit zu ändern.',
+  'Nothing to undo': 'Nichts rückgängig zu machen', 'Nothing to redo': 'Nichts zu wiederholen',
+  'Search for something first': 'Suchen Sie zuerst nach einem Text',
+  'Press Find to search for the changed text first': 'Klicken Sie zuerst auf „Suchen“, um den geänderten Text zu finden',
+  'Only in the facing layouts': 'Nur in den Doppelseiten-Layouts',
+  'Select text first': 'Markieren Sie zuerst Text',
+  'Copy or cut objects first': 'Kopieren Sie zuerst Objekte oder schneiden Sie sie aus',
+  'Select two or more objects': 'Wählen Sie mindestens zwei Objekte aus',
+  'Select three or more objects': 'Wählen Sie mindestens drei Objekte aus',
+  'There are no comments yet': 'Es gibt noch keine Kommentare',
 };
 
 export default DE;
