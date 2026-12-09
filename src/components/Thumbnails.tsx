@@ -4,14 +4,14 @@ import { docKey, keepCanvas, takeCanvas } from '../lib/pageCache';
 import { drawPage } from '../lib/render/draw';
 import { RotateCcw, RotateCw, Trash2, FilePlus2, Copy, FileOutput } from 'lucide-react';
 import { useStore } from '../store/store';
-import { useCan } from '../store/permissions';
+import { useCan, useDeniedReason } from '../store/permissions';
 import * as cmd from '../store/commands';
 import { routeDrop } from '../store/drop';
 import { dragSummary } from '../lib/dropFiles';
 import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { PAGE_DRAG_TYPE, draggingFromOtherTab, dropPages, endPageDrag, startPageDrag } from '../store/pageTransfer';
 import { viewSize } from '../lib/geometry';
-import { tf, useT } from '../lib/i18n';
+import { tf, tooltip, useT } from '../lib/i18n';
 
 const THUMB_W = 130;
 /** Around a thumbnail's picture: padding and border (.thumb), the gap and the label (16 px high). */
@@ -197,6 +197,8 @@ export function Thumbnails() {
   const [list, setList] = useState<HTMLDivElement | null>(null);
   const canAssemble = useCan('assemble');
   const canCopy = useCan('copy');
+  const whyAssemble = useDeniedReason('assemble');
+  const whyCopy = useDeniedReason('copy');
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [fileHint, setFileHint] = useState<{ hint: DropHint; x: number; y: number } | null>(null);
   const anchor = useRef(0);
@@ -312,12 +314,12 @@ export function Thumbnails() {
   return (
     <div className="panel thumbs-panel">
       <div className="panel-toolbar">
-        <button title={t('Rotate left')} disabled={!canAssemble} onClick={() => cmd.rotate(-90)}><RotateCcw size={16} /></button>
-        <button title={t('Rotate right')} disabled={!canAssemble} onClick={() => cmd.rotate(90)}><RotateCw size={16} /></button>
-        <button title={t('Insert blank page after')} disabled={!canAssemble} onClick={() => cmd.insertBlank()}><FilePlus2 size={16} /></button>
-        <button title={t('Duplicate')} disabled={!canAssemble} onClick={() => cmd.duplicate()}><Copy size={16} /></button>
-        <button title={t('Extract to new file')} disabled={!canCopy} onClick={() => cmd.extract()}><FileOutput size={16} /></button>
-        <button title={t('Delete')} disabled={!canAssemble} onClick={() => cmd.deletePages()}><Trash2 size={16} /></button>
+        <button title={tooltip(t('Rotate left'), undefined, whyAssemble)} disabled={!canAssemble} onClick={() => cmd.rotate(-90)}><RotateCcw size={16} /></button>
+        <button title={tooltip(t('Rotate right'), undefined, whyAssemble)} disabled={!canAssemble} onClick={() => cmd.rotate(90)}><RotateCw size={16} /></button>
+        <button title={tooltip(t('Insert blank page after'), undefined, whyAssemble)} disabled={!canAssemble} onClick={() => cmd.insertBlank()}><FilePlus2 size={16} /></button>
+        <button title={tooltip(t('Duplicate'), undefined, whyAssemble)} disabled={!canAssemble} onClick={() => cmd.duplicate()}><Copy size={16} /></button>
+        <button title={tooltip(t('Extract to new file'), undefined, whyCopy)} disabled={!canCopy} onClick={() => cmd.extract()}><FileOutput size={16} /></button>
+        <button title={tooltip(t('Delete'), undefined, whyAssemble)} disabled={!canAssemble} onClick={() => cmd.deletePages()}><Trash2 size={16} /></button>
         <span className="muted small">{tf('{n} sel.', { n })}</span>
       </div>
       <div

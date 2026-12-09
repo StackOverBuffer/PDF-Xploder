@@ -2,8 +2,8 @@
 import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useStore, type SidebarTab } from '../store/store';
-import { allowed } from '../store/permissions';
-import { formatPercent, parsePercent, useLang, useT } from '../lib/i18n';
+import { allowed, deniedReason, disabledReason } from '../store/permissions';
+import { formatPercent, parsePercent, tooltip, useLang, useT } from '../lib/i18n';
 import { Menu, rectAnchor, wrapClose, type MenuItem } from './Menu';
 import type { Tool } from '../lib/types';
 import type { CommandEntry } from '../lib/commandSearch';
@@ -53,10 +53,10 @@ function harvestMenu(h: Harvest, path: string[], items: MenuItem[], off = false)
   }
 }
 
-function harvestButton(h: Harvest, p: BtnProps) {
+function harvestButton(h: Harvest, p: BtnProps, reason: string | undefined) {
   const label = p.searchLabel ?? p.label;
   if (p.onClick) {
-    h.add({ id: [...h.path, label].join('/'), label, path: h.path, title: p.title, keys: p.keys, icon: p.icon, run: p.onClick, disabled: p.disabled, checked: p.active });
+    h.add({ id: [...h.path, label].join('/'), label, path: h.path, title: p.title, keys: p.keys, icon: p.icon, run: p.onClick, disabled: p.disabled, reason, checked: p.active });
   }
   // "Stamp › Stamp › Approved" reads better as "Stamp › Approved".
   if (p.menu) harvestMenu(h, h.path[h.path.length - 1] === label ? h.path : [...h.path, label], typeof p.menu === 'function' ? p.menu() : p.menu, p.disabled);
@@ -79,31 +79,40 @@ export interface BtnProps {
   keys?: string;
   /** Name in the command search, for buttons whose label shows a current value. */
   searchLabel?: string;
+  /**
+   * Why the button is greyed out (English key or translated text), added to its tooltip.
+   * Without it a disabled button names the usual cause: no document, read-only, or restricted.
+   */
+  why?: string | null;
 }
 
 export function Btn(props: BtnProps) {
   const { icon, label, onClick, active, disabled, title, menu, size = 'big', keys } = props;
   const t = useT();
+  const fallback = useStore((s) => (disabled && !props.why ? disabledReason(s) : null));
+  const why = disabled ? (props.why ? t(props.why) : fallback) : null;
   const ref = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const harvest = useContext(HarvestContext);
   const closeFold = useContext(FoldContext);
   if (harvest) {
-    harvestButton(harvest, props);
+    harvestButton(harvest, props, why ?? undefined);
     return null;
   }
   const text = t(label);
-  const tip = `${title ? t(title) : text}${keys ? ` (${keys})` : ''}`;
+  const name = tooltip(title ? t(title) : text, keys);
+  const tip = tooltip(title ? t(title) : text, keys, why);
   const open = () => setAnchor(anchor ? null : ref.current!.getBoundingClientRect());
   const split = !!menu && !!onClick;
   const caret = <ChevronDown className="caret" size={10} />;
   return (
-    <div ref={ref} className={`rbtn-wrap size-${size} ${split ? 'split' : ''} ${active ? 'active' : ''}`}>
+    // A disabled button gets no mouse events in some browsers: the wrapper shows its tooltip.
+    <div ref={ref} className={`rbtn-wrap size-${size} ${split ? 'split' : ''} ${active ? 'active' : ''}`} title={disabled ? tip : undefined}>
       <button
         className={`rbtn size-${size} ${active ? 'active' : ''}`}
         disabled={disabled}
         title={tip}
-        aria-label={size === 'icon' ? tip : undefined}
+        aria-label={size === 'icon' ? name : undefined}
         aria-pressed={active}
         aria-haspopup={menu && !onClick ? 'menu' : undefined}
         aria-expanded={menu && !onClick ? !!anchor : undefined}
@@ -114,7 +123,7 @@ export function Btn(props: BtnProps) {
         {size === 'icon' && menu && !onClick && caret}
       </button>
       {split && (
-        <button className="rbtn-caret" disabled={disabled} title={tip} aria-label={`${tip} – ${t('More')}`} aria-haspopup="menu" aria-expanded={!!anchor} onClick={open}>
+        <button className="rbtn-caret" disabled={disabled} title={tip} aria-label={`${name} – ${t('More')}`} aria-haspopup="menu" aria-expanded={!!anchor} onClick={open}>
           {size === 'big' && <span className="rlabel-hidden">{text}</span>}
           {caret}
         </button>
@@ -211,9 +220,11 @@ export function useToolState(tool: Tool) {
   const hasDoc = useStore((s) => !!s.pdf);
   const need = toolPermission(tool);
   const permitted = useStore((s) => need === null || allowed(s, need));
+  const why = useStore((s) => (need === null ? null : deniedReason(s, need)));
   return {
     active: current === tool,
     disabled: !hasDoc || !permitted,
+    why,
     activate: () => {
       const s = S();
       const sticky = need === null || tool === 'snapshot';
@@ -225,7 +236,7 @@ export function useToolState(tool: Tool) {
 
 export function ToolBtn({ tool, icon, label, size, menu, title, keys }: { tool: Tool; icon: ReactNode; label: string; size?: BtnProps['size']; menu?: BtnProps['menu']; title?: string; keys?: string }) {
   const st = useToolState(tool);
-  return <Btn icon={icon} label={label} size={size} menu={menu} title={title} keys={keys} active={st.active} disabled={st.disabled} onClick={st.activate} />;
+  return <Btn icon={icon} label={label} size={size} menu={menu} title={title} keys={keys} active={st.active} disabled={st.disabled} why={st.why} onClick={st.activate} />;
 }
 
 export function SidebarBtn({ tab, icon, label, size, keys, title }: { tab: SidebarTab; icon: ReactNode; label: string; size?: BtnProps['size']; keys?: string; title?: string }) {
