@@ -200,6 +200,15 @@ const DE: Record<string, string> = {
   '{n} referenced object(s) are not in the file; viewers show them as empty.': '{n} referenzierte(s) Objekt(e) fehlen in der Datei; Betrachter zeigen sie als leer an.',
   'This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.': 'Diese Datei war beschädigt und wurde repariert: {n} Seite(n) gerettet. Speichern Sie sie, um die Reparatur zu behalten.',
   'This document is damaged: it is open read-only. File › Repair can rebuild it.': 'Dieses Dokument ist beschädigt und daher schreibgeschützt geöffnet. Datei › Reparieren kann es neu aufbauen.',
+  // Save notices changes made to the file elsewhere
+  'File changed on disk': 'Datei wurde geändert',
+  '“{name}” was changed outside this window since you opened it (by another program, or in another PDF-Xploder window). Saving replaces those changes with your version. Use Save As to keep both.':
+    '„{name}“ wurde seit dem Öffnen außerhalb dieses Fensters geändert (von einem anderen Programm oder in einem anderen PDF-Xploder-Fenster). Speichern ersetzt diese Änderungen durch Ihre Fassung. Mit „Speichern unter“ behalten Sie beide.',
+  Overwrite: 'Überschreiben',
+  'File not found': 'Datei nicht gefunden',
+  '“{name}” was moved, renamed or deleted since you opened it. Save it under a name of your choice, or write it to its old place again.':
+    '„{name}“ wurde seit dem Öffnen verschoben, umbenannt oder gelöscht. Speichern Sie es unter einem Namen Ihrer Wahl oder wieder an seinem alten Ort.',
+  'Save in old place': 'Am alten Ort speichern',
 };
 
 export default DE;

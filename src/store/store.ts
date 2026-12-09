@@ -16,6 +16,7 @@ import { ask, askText } from '../lib/ask';
 import { openingZoom } from '../lib/prefs';
 import { stepName, type StepState } from '../lib/undoSteps';
 import { EMPTY_HISTORY, recordJump, viewerPlace, type ViewHistory } from '../lib/viewHistory';
+import type { FileStamp } from '../lib/fileAccess';
 
 let idCounter = 0;
 export const uid = (prefix = 'id') => `${prefix}-${Date.now().toString(36)}-${(idCounter++).toString(36)}`;
@@ -50,6 +51,8 @@ export interface OpenOptions {
   ownerPassword?: string;
   /** The file it was opened from, when the browser gives one (Save writes back to it). */
   handle?: FileSystemFileHandle | null;
+  /** Date and size of that file when it was read, so Save can tell when it changed on disk since. */
+  stamp?: FileStamp | null;
 }
 
 export type SidebarTab = 'pages' | 'outline' | 'comments' | 'attachments' | 'forms' | 'search' | 'spelling' | 'signatures';
@@ -165,6 +168,8 @@ interface State {
   xfaNoticeClosed: boolean;
   /** Where the document came from (File System Access API), so Save can write back to it. */
   fileHandle: FileSystemFileHandle | null;
+  /** Date and size of the file behind fileHandle when it was opened or last saved here. */
+  fileStamp: FileStamp | null;
   /** Saved at least once: the opened bytes no longer match what the user has on disk. */
   savedOnce: boolean;
   signatures: SignatureInfo[];
@@ -304,7 +309,7 @@ export function anyTabDirty(): boolean {
 
 /** What the session backup keeps of a document (enough to reopen it with its unsaved changes). */
 export const SESSION_KEYS = [
-  'fileName', 'bytes', 'originalBytes', 'pageIds', 'annotations', 'formValues', 'dirty', 'savedOnce', 'fileHandle',
+  'fileName', 'bytes', 'originalBytes', 'pageIds', 'annotations', 'formValues', 'dirty', 'savedOnce', 'fileHandle', 'fileStamp',
   'encryption', 'permissions', 'ownerAccess', 'restrictionsLifted', 'editable', 'signatures', 'viewRotation', 'currentPage', 'scale', 'fit', 'measureScale',
 ] as const satisfies readonly (keyof State)[];
 export type SessionDoc = Pick<State, (typeof SESSION_KEYS)[number]>;
@@ -353,6 +358,7 @@ const initialDoc = {
   pdfA: null as string | null,
   xfaNoticeClosed: false,
   fileHandle: null as FileSystemFileHandle | null,
+  fileStamp: null as FileStamp | null,
   savedOnce: false,
   fileName: '',
   bytes: null,
@@ -731,6 +737,7 @@ export const useStore = create<Store>()((set, get) => {
       originalBytes: original,
       fileName: name,
       fileHandle: opts.handle ?? null,
+      fileStamp: (opts.handle && opts.stamp) || null,
       pdf: loaded.pdf,
       geoms: loaded.geoms,
       pageIds,
