@@ -15,8 +15,8 @@ export interface RepairOutcome {
 /** Open `bytes` in place of the current document, as an unsaved change to the same file. */
 async function reopen(bytes: Uint8Array) {
   checkCancelled();
-  const { fileName, fileHandle } = S();
-  await S().openDocument(bytes, fileName, { handle: fileHandle });
+  const { fileName, fileHandle, fileStamp } = S();
+  await S().openDocument(bytes, fileName, { handle: fileHandle, stamp: fileStamp });
   if (S().bytes === bytes || S().originalBytes === bytes) useStore.setState({ dirty: true });
 }
 
@@ -30,7 +30,7 @@ export async function repairDocument(): Promise<RepairOutcome | undefined> {
   return S().run('Repairing document…', async () => {
     allowCancel();
     const { bytes, report } = await ops.repairPdf(S().bytes!);
-    if (!report.damaged) return { report, applied: false };
+    if (!report.damaged) return checkAsOpened(report);
     const s = S();
     if (s.editable && report.pages === s.pageIds.length) {
       await s.commitBytes(bytes);
@@ -44,4 +44,21 @@ export async function repairDocument(): Promise<RepairOutcome | undefined> {
     }
     return { report, applied: true };
   });
+}
+
+/**
+ * The working copy is intact, but it may be a rewrite of a damaged file (opening a file with
+ * comments or fields hands it to the editor, which rebuilds it). Save writes the opened file
+ * back unchanged while nothing was edited, damage included: check that file, and if it is
+ * damaged, mark the document changed so that Save writes the rebuilt copy instead.
+ */
+async function checkAsOpened(intact: RepairReport): Promise<RepairOutcome> {
+  const s = S();
+  const original = s.originalBytes;
+  if (!original || original === s.bytes || s.dirty || s.savedOnce || s.encryption?.encrypted) return { report: intact, applied: false };
+  const { report } = await ops.repairPdf(original).catch(() => ({ report: intact }));
+  checkCancelled();
+  if (!report.damaged || report.pages !== s.pageIds.length) return { report: intact, applied: false };
+  useStore.setState({ dirty: true });
+  return { report, applied: true };
 }

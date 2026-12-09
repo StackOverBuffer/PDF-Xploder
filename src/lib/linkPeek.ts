@@ -22,6 +22,11 @@ const DELAY = 350;
 
 let timer = 0;
 let token = 0;
+/** The link the preview shows the target of. */
+let anchor: HTMLElement | null = null;
+
+/** The link of the preview shown is no longer on screen (its page view went away). */
+export const peekAnchorGone = () => !!anchor && !anchor.isConnected;
 
 /** The pointer (or focus) came to a link: after a short rest, show where it goes. */
 export function peekLink(el: HTMLElement, target: () => Promise<LinkTarget | null>) {
@@ -31,6 +36,7 @@ export function peekLink(el: HTMLElement, target: () => Promise<LinkTarget | nul
     const t = await target().catch(() => null);
     if (mine !== token || !t || !el.isConnected) return;
     const r = el.getBoundingClientRect();
+    anchor = el;
     usePeek.setState({ peek: { ...t, at: { left: r.left, top: r.top, bottom: r.bottom, width: r.width } } });
   }, DELAY);
 }
@@ -39,5 +45,6 @@ export function peekLink(el: HTMLElement, target: () => Promise<LinkTarget | nul
 export function endPeek() {
   window.clearTimeout(timer);
   token++;
+  anchor = null;
   if (usePeek.getState().peek) usePeek.setState({ peek: null });
 }

@@ -11,7 +11,7 @@ import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { usePrefs } from '../lib/prefs';
 import { layoutNow, useReading } from '../store/reading';
 import { activatePane, setOtherView, usePanes, type Pane } from '../store/panes';
-import { computeLayout, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
+import { computeLayout, destinationScrollTop, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
 import type { TextMarkupKind } from '../lib/types';
 import { registerPlaceProbe } from '../lib/viewHistory';
 import { fingers, penState, pinchFrame, pinchScale } from '../lib/penInput';
@@ -267,7 +267,7 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
       target += frac * L.heights[page] - el.clientHeight / 3;
     } else if (uy !== undefined && g) {
       const v = pdfToView(g, { x: g.view[0], y: uy });
-      target += v.y * L.scale - el.clientHeight / 3;
+      target = destinationScrollTop(target, v.y * L.scale, el.clientHeight);
     } else {
       target -= GAP / 2;
     }

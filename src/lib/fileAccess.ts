@@ -101,3 +101,34 @@ export async function writeToHandle(handle: FileSystemFileHandle, data: Uint8Arr
   }
   await w.close();
 }
+
+/** What a file on disk looked like when it was opened or last saved, to notice changes made elsewhere. */
+export interface FileStamp {
+  lastModified: number;
+  size: number;
+}
+
+export const stampOf = (f: Pick<File, 'lastModified' | 'size'>): FileStamp => ({ lastModified: f.lastModified, size: f.size });
+
+/** How the file behind `handle` compares with `stamp`: unchanged, changed (by another program or window), or gone. */
+export type DiskState = 'same' | 'changed' | 'missing';
+
+export async function diskState(handle: FileSystemFileHandle, stamp: FileStamp | null): Promise<DiskState> {
+  // Nothing to compare with (a backup from an older version), or no way to look: write as before.
+  if (!stamp || typeof handle.getFile !== 'function') return 'same';
+  try {
+    const f = await handle.getFile();
+    return f.lastModified === stamp.lastModified && f.size === stamp.size ? 'same' : 'changed';
+  } catch (e) {
+    return (e as DOMException)?.name === 'NotFoundError' ? 'missing' : 'same';
+  }
+}
+
+/** The stamp of the file as it is now (after a save), or null when it cannot be read. */
+export async function currentStamp(handle: FileSystemFileHandle): Promise<FileStamp | null> {
+  try {
+    return typeof handle.getFile === 'function' ? stampOf(await handle.getFile()) : null;
+  } catch {
+    return null;
+  }
+}

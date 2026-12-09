@@ -65,6 +65,23 @@ describe('repair in the app', () => {
     expect(S().bytes).toBe(before);
   });
 
+  it('finds damage in the file as opened when the editor already rebuilt it', async () => {
+    // A comment hands the file to the editor, which rewrites it: the working copy is intact,
+    // but Save would write the damaged file back while nothing was edited.
+    const doc = await PDFDocument.load(await makeDoc(2));
+    doc.getPage(0).node.set(PDFName.of('Annots'), doc.context.obj([doc.context.obj({ Type: 'Annot', Subtype: 'Square', Rect: [10, 10, 60, 60], C: [1, 0, 0] })]));
+    const s = latin1(await doc.save({ useObjectStreams: false }));
+    const at = s.indexOf('4 0 obj');
+    await openFresh(bytesOf(s.slice(0, at) + '%%%%%%%%%%\n' + s.slice(at)));
+    expect(S().editable).toBe(true);
+    expect(S().bytes).not.toBe(S().originalBytes);
+    expect(S().dirty).toBe(false);
+    const outcome = await repairDocument();
+    expect(outcome).toMatchObject({ applied: true, report: { xrefBroken: true, pages: 2 } });
+    // Save now writes the rebuilt copy, not the damaged original.
+    expect(S().dirty).toBe(true);
+  });
+
   it('leaves an intact document alone', async () => {
     await openFresh(await makeDoc(2));
     const before = S().bytes;
