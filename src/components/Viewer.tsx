@@ -11,9 +11,10 @@ import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
 import { usePrefs } from '../lib/prefs';
 import { layoutNow, useReading } from '../store/reading';
 import { activatePane, setOtherView, usePanes, type Pane } from '../store/panes';
-import { computeLayout, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
+import { computeLayout, destinationScrollTop, GAP, isContinuous, PAD, rowAtY, rowOfPage, stepPage, type Layout } from '../lib/viewLayout';
 import type { TextMarkupKind } from '../lib/types';
 import { registerPlaceProbe } from '../lib/viewHistory';
+import { fingers, penState, pinchFrame, pinchScale } from '../lib/penInput';
 
 const MARKUP: TextMarkupKind[] = ['highlight', 'underline', 'strikeout'];
 
@@ -266,7 +267,7 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
       target += frac * L.heights[page] - el.clientHeight / 3;
     } else if (uy !== undefined && g) {
       const v = pdfToView(g, { x: g.view[0], y: uy });
-      target += v.y * L.scale - el.clientHeight / 3;
+      target = destinationScrollTop(target, v.y * L.scale, el.clientHeight);
     } else {
       target -= GAP / 2;
     }
@@ -336,6 +337,92 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
     };
   }, [pane, view, setView]);
 
+  // Touch: two fingers pinch to zoom at their midpoint and pan as they move (the browser's own
+  // pinch would zoom the whole app). Once a pen has been used, one finger on a drawing layer
+  // scrolls too: the layer takes no native touch scrolling, so the pen can draw on it.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let pinch: { dist: number; scale: number; x: number; y: number } | null = null;
+    let drag: { id: number; x: number; y: number } | null = null;
+    let target: { scale: number; x: number; y: number } | null = null;
+    let raf = 0;
+    const begin = (e: TouchEvent) => {
+      const f = fingers(e.touches);
+      if (f.length < 2) {
+        pinch = null;
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      drag = null;
+      if (!pinch) activatePane(pane);
+      const { x, y, dist } = pinchFrame(f[0], f[1]);
+      pinch = { dist, scale: target?.scale ?? view().scale, x, y };
+    };
+    const onStart = (e: TouchEvent) => {
+      begin(e);
+      const f = fingers(e.touches);
+      const t = f[0];
+      if (!pinch && f.length === 1 && penState.seen && (t.target as Element | null)?.closest?.('.annot-layer.drawing')) drag = { id: t.identifier, x: t.clientX, y: t.clientY };
+    };
+    const onMove = (e: TouchEvent) => {
+      if (drag) {
+        const t = Array.from(e.touches).find((x) => x.identifier === drag!.id);
+        if (!t) return;
+        el.scrollLeft += drag.x - t.clientX;
+        el.scrollTop += drag.y - t.clientY;
+        drag.x = t.clientX;
+        drag.y = t.clientY;
+        return;
+      }
+      const f = fingers(e.touches);
+      if (!pinch || f.length < 2) return;
+      const { x, y, dist } = pinchFrame(f[0], f[1]);
+      // Not cancelable: the browser is already scrolling with the first finger.
+      if (e.cancelable) {
+        e.preventDefault();
+        el.scrollLeft += pinch.x - x;
+        el.scrollTop += pinch.y - y;
+      }
+      pinch.x = x;
+      pinch.y = y;
+      const r = el.getBoundingClientRect();
+      target = { scale: pinchScale(pinch.scale, pinch.dist, dist), x: x - r.left, y: y - r.top };
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const t = target;
+        if (!t || Math.abs(t.scale - view().scale) < 0.002) return;
+        zoomAnchor.current = { x: t.x, y: t.y };
+        setView({ scale: t.scale });
+      });
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (drag && !Array.from(e.touches).some((x) => x.identifier === drag!.id)) drag = null;
+      // A finger lifted: go on with the two that are left, from where the zoom is now.
+      begin(e);
+      if (!pinch) target = null;
+    };
+    // Safari's own pinch gesture.
+    const onGesture = (e: Event) => e.preventDefault();
+    const active = { passive: false } as const;
+    el.addEventListener('touchstart', onStart, active);
+    el.addEventListener('touchmove', onMove, active);
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    el.addEventListener('gesturestart', onGesture, active);
+    el.addEventListener('gesturechange', onGesture, active);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+      el.removeEventListener('gesturestart', onGesture);
+      el.removeEventListener('gesturechange', onGesture);
+      cancelAnimationFrame(raf);
+    };
+  }, [pane, view, setView]);
+
   // Text markup: turn the current text selection into highlight/underline/strikeout annotations.
   const onMouseUp = () => {
     const s = useStore.getState();
@@ -374,6 +461,8 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const pan = useRef<{ x: number; y: number; left: number; top: number; captured: boolean } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (tool !== 'hand' && e.button !== 1) return;
+    // Fingers scroll natively (with momentum); dragging here would fight it.
+    if (e.pointerType === 'touch') return;
     const el = ref.current!;
     pan.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, captured: false };
     e.preventDefault();

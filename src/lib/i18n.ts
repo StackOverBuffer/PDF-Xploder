@@ -69,7 +69,14 @@ export function useT(): (s: string) => string {
   return (s) => translate(lang, s);
 }
 
-/** Format a zoom factor the way the language writes percentages. */
+/**
+ * A button's tooltip: its name, its shortcut, and on a second line why it is greyed out
+ * (all already translated).
+ */
+export function tooltip(text: string, keys?: string, why?: string | null | false): string {
+  return `${text}${keys ? ` (${keys})` : ''}${why ? `\n${why}` : ''}`;
+}
+
 /** A zoom level as shown: whole percents (one decimal below 10%), e.g. "138%". */
 export function formatPercent(lang: Lang, scale: number): string {
   const v = scale * 100;

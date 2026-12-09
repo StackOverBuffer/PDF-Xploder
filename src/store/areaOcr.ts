@@ -117,6 +117,12 @@ export async function readArea(page: number, box: VRect, current: () => boolean)
     return notify(tr('Copying is not allowed by this document’s security settings.'), 'error');
   }
   if (!s.pdf || !geom) return stop();
+  // Offline without the engine's files (and none running): say so instead of failing while loading.
+  const offline = cached ? null : await import('../lib/offline').then((m) => m.ocrOfflineProblem(storedLangs()));
+  if (offline) {
+    stop();
+    return notify(offline, 'error');
+  }
   try {
     const res = await recogniseArea(page, geom, box, (status) => {
       if (live()) useTextBox.setState((x) => ({ reading: x.reading && { ...x.reading, status } }));

@@ -18,10 +18,12 @@ export interface Question {
   value?: string;
   /** The text is a password (hidden while typing). */
   password?: boolean;
+  /** Only a message: one button that closes it (no Cancel). */
+  info?: boolean;
 }
 
 /** A question with a third button (English key): choose() answers 'ok', 'alt' or null. */
-export interface Choice extends Omit<Question, 'value' | 'password'> {
+export interface Choice extends Omit<Question, 'value' | 'password' | 'info'> {
   alt: string;
 }
 
@@ -51,6 +53,9 @@ export const ask = (q: Question | string) => enqueue(typeof q === 'string' ? { m
 
 /** Two ways forward and Cancel: 'ok', 'alt' or null when cancelled. */
 export const choose = (q: Choice) => enqueue(q, false).then((a) => (a === 'alt' ? 'alt' : a ? 'ok' : null));
+
+/** A message with one button to close it. */
+export const tell = (q: Omit<Question, 'value' | 'password' | 'danger' | 'info'>) => enqueue({ ...q, info: true }, false).then(() => undefined);
 
 /** A line of text, or null when cancelled. */
 export const askText = (q: Question) => enqueue(q, true) as Promise<string | null>;

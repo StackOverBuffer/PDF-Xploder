@@ -46,6 +46,22 @@ interface Props {
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
+/** The element that had focus when each open menu appeared (its button, or the parent menu's item). */
+const openers = new WeakMap<Element, Element>();
+
+/**
+ * Where focus should go back to after `el` goes away: `el` itself, or, for an item of a
+ * menu (which closes as its command runs), the button that opened the menu.
+ */
+export function focusReturnTarget(el: Element | null): HTMLElement | null {
+  for (let i = 0; el && i < 8; i++) {
+    const menu = el.closest('.rmenu');
+    if (!menu) return el instanceof HTMLElement ? el : null;
+    el = openers.get(menu) ?? null;
+  }
+  return null;
+}
+
 export function Menu({ anchor, items, onClose, side, root = true }: Props) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -99,9 +115,13 @@ export function Menu({ anchor, items, onClose, side, root = true }: Props) {
     };
   }, [root]);
 
+  // Captured while rendering, before this menu takes focus.
+  const [opener] = useState(() => document.activeElement);
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
-  }, []);
+    const el = ref.current;
+    if (el && opener) openers.set(el, opener);
+    el?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+  }, [opener]);
 
   const openSub = (i: number, el: HTMLElement) => setSub({ index: i, anchor: rectAnchor(el.getBoundingClientRect()) });
 

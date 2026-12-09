@@ -97,6 +97,12 @@ are left out of that first download and cached when spelling is first checked, s
 PDF-Xploder window has been closed. `public/manifest.webmanifest` makes the app installable and
 registers it as a handler for PDF files. The service worker is not used by `npm run dev`.
 
+Preferences › Offline use lists these on-demand parts (OCR engine and languages, the Chinese/Japanese
+and Korean fonts, the spelling dictionaries) and can download them ahead of time ("Make all available
+offline"). Every such file is checked against a pinned SHA-256 before it is used or cached: the jsDelivr
+files in `src/lib/offline/pinned.ts`, the spelling files in the build's `offline.json`. When the device is
+offline and a feature's files are missing, OCR and spelling say so before they start.
+
 ### Publishing to GitHub Pages
 
 `.github/workflows/pages.yml` deploys the released app (`main`) to the site's root and the
@@ -151,7 +157,8 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 - Split view (View → Split): the document in two panes, side by side or one above the other, each with its own zoom and position; the pane last clicked is the one commands, zoom and page navigation act on
 - Full screen (View → Full Screen, Ctrl+L): one page at a time fitted to the screen, arrow keys, Page Up/Down, Space or a click turn the page, Esc leaves; autoscroll (View → Autoscroll, Ctrl+Shift+H) with adjustable speed (+/−), Space pauses
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
-- Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom
+- Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom; on touch screens pinch to zoom and pan with two fingers
+- Pens on tablets and touch screens: the hand resting on the screen while the pen draws or hovers is ignored, and once a pen is used, fingers scroll and zoom instead of drawing
 - Hand (pan), Select Text and Edit Comments tools, text selection & copy
 - Snapshot tool: drag a box to copy that part of the page (with comments) to the clipboard as an image; copy/save a whole page as an image
 - Attachments pane: list, save, add and remove embedded files
@@ -282,7 +289,7 @@ How it works: tesseract.js 7 (LSTM engine, WebAssembly) is loaded on demand; its
 
 ## Notes
 
-- **Fonts.** Noto Sans, Noto Sans Symbols 2 (bundled in `public/fonts`) and Noto Sans SC/KR (fetched from jsDelivr only when text needs them) are licensed under the SIL Open Font License; see `public/fonts/OFL.txt`. Once loaded they are cached for offline use; offline before the first use, CJK characters fall back to `?`.
+- **Fonts.** Noto Sans, Noto Sans Symbols 2 (bundled in `public/fonts`) and Noto Sans SC/KR (fetched from jsDelivr only when text needs them) are licensed under the SIL Open Font License; see `public/fonts/OFL.txt`. Once loaded they are cached for offline use (or downloaded ahead in Preferences › Offline use); offline before the first use, CJK characters fall back to `?` and the app says why.
 - **node-forge.** `npm audit` flags node-forge for GHSA-86w9-cpqp-85rv, a flaw in its RSA signature *verification*. The app uses forge only to read .p12 files and create signatures; all verification goes through Web Crypto.
 - **Permissions.** PDF permissions are honoured by well-behaved software, not enforced cryptographically, and PDF has no permission that prevents saving a copy. To re-encrypt a restricted file without its owner password, the app derives the file key through an internal module of `@cantoo/pdf-lib` (aliased as `pdf-lib-internal/crypto` in `vite.config.ts`). For documents you are entitled to edit, *Protect → Unlock → Lift restrictions without the password…* lifts them for the session after you confirm that; saving keeps the original encryption and restrictions unless you change the security.
 - **Saving signed documents.** Edits to a signed document are saved by rewriting the file, which invalidates existing signatures (the app asks first). Sign again after editing.
