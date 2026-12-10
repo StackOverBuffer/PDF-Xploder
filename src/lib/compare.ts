@@ -279,12 +279,75 @@ export interface Change {
 const key = (w: Word) => w.text;
 
 /**
+ * Word diff of two documents, with each run of only deleted or only inserted words
+ * moved to where it fits the pages best. Text that repeats on every page (a letterhead,
+ * a footer) lets the diff place a removed page's words anywhere along the repeat: from
+ * the footer of the page before to just before the letterhead of the page after. Such a
+ * run is slid along the repeat to cover as few pages as it can, and to start a page.
+ */
+export function wordDiff(oldWords: Word[], newWords: Word[]): Op[] {
+  const ops = diffTokens(oldWords.map(key), newWords.map(key));
+  let k0 = 0;
+  while (k0 < ops.length) {
+    if (ops[k0].kind === 'equal') {
+      k0++;
+      continue;
+    }
+    let k1 = k0;
+    while (k1 < ops.length && ops[k1].kind !== 'equal') k1++;
+    const kind = ops[k0].kind;
+    if (ops.slice(k0, k1).every((o) => o.kind === kind)) slideRun(ops, k0, k1, kind === 'delete' ? oldWords : newWords, kind === 'delete' ? 'a' : 'b');
+    k0 = k1;
+  }
+  return ops;
+}
+
+/** Slide the run ops[k0..k1) (all deletions or all insertions of `words`, index field `side`) in place. */
+function slideRun(ops: Op[], k0: number, k1: number, words: Word[], side: 'a' | 'b'): void {
+  const other = side === 'a' ? 'b' : 'a';
+  const s = ops[k0][side];
+  const e = ops[k1 - 1][side] + 1;
+  // How far the run can move: the equal word that leaves one end must repeat the
+  // word that joins at the other.
+  let left = 0;
+  while (k0 - left - 1 >= 0 && ops[k0 - left - 1].kind === 'equal' && key(words[s - left - 1]) === key(words[e - left - 1])) left++;
+  let right = 0;
+  while (k1 + right < ops.length && ops[k1 + right].kind === 'equal' && key(words[s + right]) === key(words[e + right])) right++;
+  if (!left && !right) return;
+  const score = (d: number) => {
+    const first = s + d;
+    const last = e - 1 + d;
+    const span = words[last].page - words[first].page;
+    const startsPage = first === 0 || words[first - 1].page !== words[first].page ? 0 : 1;
+    return [span, startsPage, Math.abs(d)];
+  };
+  let best = 0;
+  let bestScore = score(0);
+  for (let d = -left; d <= right; d++) {
+    const sc = score(d);
+    if (sc[0] < bestScore[0] || (sc[0] === bestScore[0] && (sc[1] < bestScore[1] || (sc[1] === bestScore[1] && sc[2] < bestScore[2])))) [best, bestScore] = [d, sc];
+  }
+  if (!best) return;
+  // Rebuild the stretch: equal words, the run, equal words. The equal words take the
+  // other side's indices in order; the run sits at the other side's next index.
+  const from = k0 - left;
+  const to = k1 + right;
+  const len = e - s;
+  let o = ops[from][other];
+  const out: Op[] = [];
+  for (let i = s - left; i < s + best; i++) out.push(side === 'a' ? { kind: 'equal', a: i, b: o++ } : { kind: 'equal', a: o++, b: i });
+  for (let i = s + best; i < s + best + len; i++) out.push(side === 'a' ? { kind: 'delete', a: i, b: o } : { kind: 'insert', a: o, b: i });
+  for (let i = s + best + len; i < e + right; i++) out.push(side === 'a' ? { kind: 'equal', a: i, b: o++ } : { kind: 'equal', a: o++, b: i });
+  ops.splice(from, to - from, ...out);
+}
+
+/**
  * Group the word diff into changes: a run of deleted and inserted words between equal
  * words is one change. Runs separated by a single short word ("a", "of") are joined,
  * so a rewritten phrase reads as one change rather than several.
  */
 export function textChanges(oldWords: Word[], newWords: Word[]): Change[] {
-  const ops = diffTokens(oldWords.map(key), newWords.map(key));
+  const ops = wordDiff(oldWords, newWords);
   const groups: { del: number[]; ins: number[]; at: { a: number; b: number } }[] = [];
   let cur: (typeof groups)[number] | null = null;
   let lastEqual: Op | null = null;
@@ -347,7 +410,7 @@ export interface PagePair {
  * their position next to paired neighbours.
  */
 export function pairPages(oldWords: Word[], newWords: Word[], oldCount: number, newCount: number): PagePair[] {
-  const ops = diffTokens(oldWords.map(key), newWords.map(key));
+  const ops = wordDiff(oldWords, newWords);
   const votes = Array.from({ length: oldCount }, () => new Map<number, number>());
   for (const op of ops) {
     if (op.kind !== 'equal') continue;
@@ -361,6 +424,18 @@ export function pairPages(oldWords: Word[], newWords: Word[], oldCount: number, 
     for (const [p, c] of m) if (c > n || (c === n && best !== null && p < best)) [best, n] = [p, c];
     return best;
   });
+  // A new page pairs with one old page only: the one that shares the most words with it.
+  const owner = new Map<number, number>();
+  for (let i = 0; i < oldCount; i++) {
+    const p = match[i];
+    if (p === null) continue;
+    const j = owner.get(p);
+    if (j === undefined) owner.set(p, i);
+    else if (votes[i].get(p)! > votes[j].get(p)!) {
+      match[j] = null;
+      owner.set(p, i);
+    } else match[i] = null;
+  }
   const used = new Set(match.filter((p): p is number => p !== null));
   // Pages without a vote take the free page after their predecessor's partner, if it
   // comes before the partner of the next paired page.
