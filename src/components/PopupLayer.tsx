@@ -7,7 +7,7 @@ import { memo, useRef, useState, type PointerEvent as RPointerEvent } from 'reac
 import { X } from 'lucide-react';
 import { uid, useStore } from '../store/store';
 import { useCan } from '../store/permissions';
-import { ANNOT_LABELS, viewBounds } from '../lib/annotGeom';
+import { annotLabel, viewBounds } from '../lib/annotGeom';
 import { POPUP_MIN_H, POPUP_MIN_W, popupBox, popupText, toRect } from '../lib/popups';
 import { placePopup, setPopupOpen } from '../store/popups';
 import { formatDate, formatDateTime, useT } from '../lib/i18n';
@@ -129,7 +129,7 @@ function Popup({ a, pageId, geom, scale: S, selected, onHover }: { a: Annotation
       }}
     >
       <div className="popup-head" onPointerDown={start('move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-        <b className="popup-title">{a.subject ?? t(ANNOT_LABELS[a.type])}</b>
+        <b className="popup-title">{a.subject ?? t(annotLabel(a))}</b>
         <span className="popup-meta" title={formatDateTime(a.createdAt)}>{a.author || t('Unknown')} · {formatDate(a.createdAt)}</span>
         <button className="popup-close" title={t('Close popup')} aria-label={t('Close popup')} onClick={() => setPopupOpen(pageId, a.id, false)}><X size={12} /></button>
       </div>

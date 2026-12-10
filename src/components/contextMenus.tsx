@@ -28,7 +28,7 @@ import type { Annotation, PageGeom, Pt, Rect } from '../lib/types';
 import { annotationsAt } from '../lib/annotHit';
 import { hasPopup } from '../lib/popups';
 import { popupCounts, setAllPopups, setPopupOpen } from '../store/popups';
-import { ANNOT_LABELS, annotSummary, viewBounds } from '../lib/annotGeom';
+import { annotLabel, annotSummary, viewBounds } from '../lib/annotGeom';
 import { askText } from '../lib/ask';
 
 const S = () => useStore.getState();
@@ -297,7 +297,7 @@ function selectUnder(page: number, geom: PageGeom, at: Pt): MenuItem[] {
   return [
     {
       label: 'Select', icon: i(MousePointer2), submenu: under.map((a): MenuItem => ({
-        label: a.subject ?? ANNOT_LABELS[a.type],
+        label: a.subject ?? annotLabel(a),
         // Without text, the size tells otherwise equal entries apart.
         value: `– ${snippet(a) || size(a)}`,
         checked: s.selected?.id === a.id,

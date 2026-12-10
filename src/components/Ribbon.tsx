@@ -10,7 +10,7 @@ import {
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
-  Grid3x3, Magnet, Eraser,
+  Grid3x3, Magnet, Eraser, MessageSquareQuote,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
 import { useTabNumbers } from '../store/tabOrderView';
@@ -488,7 +488,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="strikeout" icon={<Strikethrough size={L} />} label="Strikeout" />
         </Group>
         <Group label="Drawing">
-          <ToolBtn tool="ink" icon={<Pencil size={L} />} label="Pencil" />
+          <Stack>
+            <ToolBtn size="small" tool="ink" icon={<Pencil size={I} />} label="Pencil" />
+            <ToolBtn size="small" tool="eraser" icon={<Eraser size={I} />} label="Eraser" title="Rub out parts of pencil drawings" />
+          </Stack>
           <ToolBtn tool="rect" icon={<Square size={L} />} label="Rectangle" />
           <ToolBtn tool="ellipse" icon={<Circle size={L} />} label="Ellipse" />
           <Stack>
@@ -503,6 +506,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Text">
           <ToolBtn tool="text" icon={<Type size={L} />} label="Text box" />
+          <ToolBtn tool="callout" icon={<MessageSquareQuote size={L} />} label="Callout" title="A text box with an arrow pointing at something" />
           <ToolBtn tool="note" icon={<StickyNote size={L} />} label="Note" />
         </Group>
         <Group label="Stamp">

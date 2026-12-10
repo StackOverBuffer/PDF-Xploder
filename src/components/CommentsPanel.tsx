@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { useCan, useDeniedReason } from '../store/permissions';
-import { ANNOT_LABELS, annotSummary } from '../lib/annotGeom';
+import { annotLabel, annotSummary } from '../lib/annotGeom';
 import { flattenAnnotations } from '../store/commands';
 import { formatDateTime, tf, tooltip, useT } from '../lib/i18n';
 import { hasPopup } from '../lib/popups';
@@ -76,7 +76,7 @@ export function CommentsPanel() {
                     <span className="swatch" style={{ background: a.type === 'redact' ? '#000' : a.color }} />
                     <div className="comment-body">
                       <div className="comment-head">
-                        <b>{a.subject ?? t(ANNOT_LABELS[a.type])}</b>
+                        <b>{a.subject ?? t(annotLabel(a))}</b>
                         <span className="muted small">{a.author} · {formatDateTime(a.createdAt)}</span>
                       </div>
                       {summary && <div className="comment-text">{a.type === 'image' ? t(summary) : summary}</div>}
