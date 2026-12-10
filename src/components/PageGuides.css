@@ -1,0 +1,15 @@
+/* View › Grid and guides (PageGuides.tsx, loaded with it): the grid under the comments, guides above everything to pick them up. */
+.guide-layer { position: absolute; inset: 0; pointer-events: none; --guide: #00a6c8; --grid-minor: rgba(0, 120, 200, 0.12); --grid-major: rgba(0, 120, 200, 0.28); }
+.page-grid { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.guide { position: absolute; z-index: 6; pointer-events: none; }
+.guide-x { top: 0; bottom: 0; width: 0; border-left: 1px solid var(--guide); margin-left: -0.5px; }
+.guide-y { left: 0; right: 0; height: 0; border-top: 1px solid var(--guide); margin-top: -0.5px; }
+/* A grip wider than the line. */
+.guide::before { content: ''; position: absolute; inset: -4px; }
+.viewer:is(.tool-select, .tool-hand, .tool-content) .guide:not(.snap-line, .dragging) { pointer-events: auto; }
+.viewer:is(.tool-select, .tool-hand, .tool-content) .guide-x:not(.snap-line, .dragging) { cursor: ew-resize; }
+.viewer:is(.tool-select, .tool-hand, .tool-content) .guide-y:not(.snap-line, .dragging) { cursor: ns-resize; }
+.guide.moving { visibility: hidden; }
+.guide.dragging { border-style: dashed; }
+.guide.snap-line { --guide: #e0168a; z-index: 7; }
+.guide-label { position: absolute; z-index: 7; padding: 1px 4px; border-radius: 3px; font-size: 10.5px; background: var(--guide); color: #fff; white-space: nowrap; pointer-events: none; }
