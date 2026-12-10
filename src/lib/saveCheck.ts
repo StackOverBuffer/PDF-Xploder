@@ -3,8 +3,11 @@
  * back with pdf.js (a different PDF reader than pdf-lib, which wrote it) and compare it with
  * the document in the editor. It must open, have the same number of pages, and keep the
  * comments and form fields. A file that fails is not written over the original.
+ *
+ * pdf.js reads the new file in pieces (openPdfInPieces): only what the check looks at, not a
+ * full copy. For a 300 MB scan a copy would be the biggest single cost of saving.
  */
-import { closePdf, openPdf, PasswordCancelled, type PDFDocumentProxy } from './pdfjs';
+import { closePdf, openPdfInPieces, PasswordCancelled, type PDFDocumentProxy } from './pdfjs';
 
 export interface SaveExpectation {
   /** Pages the document has in the editor. */
@@ -40,7 +43,7 @@ export async function checkSavedFile(bytes: Uint8Array, expect: SaveExpectation)
   let tried = 0;
   let pdf: PDFDocumentProxy;
   try {
-    ({ pdf } = await openPdf(bytes, () => passwords[tried++] ?? null, { handOver: false }));
+    ({ pdf } = await openPdfInPieces(bytes, () => passwords[tried++] ?? null));
   } catch (e) {
     if (e instanceof PasswordCancelled || (e as Error)?.name === 'PasswordException') {
       // Saved with a password the editor does not know (an encrypted file kept as it was):

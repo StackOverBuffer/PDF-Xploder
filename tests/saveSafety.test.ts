@@ -17,7 +17,7 @@ vi.mock('../src/lib/saveCheck', async (orig) => {
   return { ...real, checkSavedFile: (b: Uint8Array, e: import('../src/lib/saveCheck').SaveExpectation) => (forced.problem ? Promise.resolve(forced.problem) : real.checkSavedFile(b, e)) };
 });
 
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { useAsk, type Question } from '../src/lib/ask';
 import { tr } from '../src/lib/i18n';
 import DE from '../src/locales/de';
@@ -145,6 +145,34 @@ describe('checking the saved file', () => {
     const good = await makeDoc(2);
     expect((await checkSavedFile(good.slice(0, 40), expectation()))?.kind).toBe('unreadable');
     expect(await checkSavedFile(good, expectation({ pages: 3 }))).toEqual({ kind: 'pages', found: 2, expected: 3 });
+  });
+
+  it('reads only what it checks of a big file, not all of it', async () => {
+    // A page with a 4 MB picture: the check looks at the page tree and the comments, never at the picture.
+    const doc = await PDFDocument.load(await makeDoc(2));
+    const big = doc.context.flateStream(new Uint8Array(0));
+    big.contents = new Uint8Array(4 << 20).map((_, i) => (i * 7919) & 255);
+    big.dict.delete(PDFName.of('Filter'));
+    doc.getPage(1).node.setXObject(PDFName.of('Im1'), doc.context.register(big));
+    const bytes = await doc.save();
+    /** The saved bytes, counting what pdf.js asks for. */
+    class Counted extends Uint8Array {
+      static get [Symbol.species]() {
+        return Uint8Array;
+      }
+      read = 0;
+      slice(start?: number, end?: number) {
+        const piece = super.slice(start, end);
+        this.read += piece.byteLength;
+        return piece;
+      }
+    }
+    const counted = new Counted(bytes);
+    expect(await checkSavedFile(counted, expectation())).toBeNull();
+    expect(counted.read).toBeGreaterThan(0);
+    expect(counted.read).toBeLessThan(bytes.byteLength / 4);
+    // The caller's bytes are left as they were (none handed over to pdf.js).
+    expect(counted.byteLength).toBe(bytes.byteLength);
   });
 
   it('finds missing comments and form fields', async () => {
