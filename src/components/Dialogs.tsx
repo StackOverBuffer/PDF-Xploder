@@ -33,6 +33,7 @@ const OcrDialog = lazy(() => import('./OcrDialog').then((m) => ({ default: m.Ocr
 const ScaleDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.ScaleDialog })));
 const HiddenContentDialog = lazy(() => import('./HiddenContentDialog').then((m) => ({ default: m.HiddenContentDialog })));
 const CalibrateDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.CalibrateDialog })));
+const ImageUrlDialog = lazy(() => import('./ImageUrlDialog').then((m) => ({ default: m.ImageUrlDialog })));
 const BarcodeDialog = lazy(() => import('./BarcodeDialog').then((m) => ({ default: m.BarcodeDialog })));
 const OptimizeDialog = lazy(() => import('./OptimizeDialog').then((m) => ({ default: m.OptimizeDialog })));
 const RepairDialog = lazy(() => import('./RepairDialog').then((m) => ({ default: m.RepairDialog })));
@@ -47,7 +48,7 @@ const ScanCleanupDialog = lazy(() => import('./ScanCleanupDialog').then((m) => (
 const CompareDialog = lazy(() => import('./CompareDialog').then((m) => ({ default: m.CompareDialog })));
 const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m.PrefsDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | OrganizeDialogName | BookmarkDialogName;
 
 /**
  * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
@@ -524,6 +525,7 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'compare': return <CompareDialog close={close} />;
     case 'measureScale': return <ScaleDialog close={close} />;
     case 'insertBarcode': return <BarcodeDialog close={close} />;
+    case 'imageUrl': return <ImageUrlDialog close={close} />;
     case 'preferences': return <PrefsDialog close={close} />;
     case 'commentSummary': return <CommentSummaryDialog close={close} />;
     case 'calibrate': return <CalibrateDialog close={close} annotation={useDialog.getState().payload as Annotation} />;

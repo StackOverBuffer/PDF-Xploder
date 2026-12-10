@@ -1,6 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import {
-  MonitorDown, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
+  MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
   MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, RotateCcw, RotateCw,
   ImagePlus, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
@@ -503,7 +503,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             ];
           }} />
           <Stack>
-            <Btn size="small" icon={<ImagePlus size={I} />} label="Image" disabled={!canAnnotate} why={whyAnnotate} onClick={cmd.insertImageFromFile} />
+            <Btn size="small" icon={<ImagePlus size={I} />} label="Image" disabled={!canAnnotate} why={whyAnnotate} onClick={cmd.insertImageFromFile} menu={[
+              { label: 'Image from file…', icon: <FileImage size={14} />, onClick: cmd.insertImageFromFile },
+              { label: 'Image from web address…', icon: <Globe size={14} />, onClick: () => show('imageUrl') },
+            ]} />
             <Btn size="small" icon={<Signature size={I} />} label="Signature" disabled={!canAnnotate} why={whyAnnotate} onClick={() => show('signature')} />
             <Btn size="small" icon={<QrCode size={I} />} label="QR / Barcode" title="Insert a QR code or barcode (Code 128, EAN-13)" disabled={!canAnnotate} why={whyAnnotate} onClick={() => show('insertBarcode')} />
           </Stack>
