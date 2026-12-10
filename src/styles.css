@@ -371,9 +371,26 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .viewer { touch-action: pan-x pan-y; }
 .split { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .split-stacked { flex-direction: column; }
-.split > .viewer { min-width: 0; min-height: 0; flex-basis: 0; }
-.split-sideBySide > .viewer + .viewer { border-left: 4px solid var(--border); }
-.split-stacked > .viewer + .viewer { border-top: 4px solid var(--border); }
+.split > .viewer-frame { min-width: 0; min-height: 0; flex-basis: 0; }
+.split-sideBySide > .viewer-frame + .viewer-frame { border-left: 4px solid var(--border); }
+.split-stacked > .viewer-frame + .viewer-frame { border-top: 4px solid var(--border); }
+/* The viewer, and the rulers over its top and left edges (View › Rulers, Rulers.css). */
+.viewer-frame { flex: 1; display: flex; position: relative; min-width: 0; min-height: 0; }
+/* View › Grid and guides (GuideLayer.tsx): the grid under the comments, guides above everything to pick them up. */
+.guide-layer { position: absolute; inset: 0; pointer-events: none; --guide: #00a6c8; --grid-minor: rgba(0, 120, 200, 0.12); --grid-major: rgba(0, 120, 200, 0.28); }
+.page-grid { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.guide { position: absolute; z-index: 6; pointer-events: none; }
+.guide-x { top: 0; bottom: 0; width: 0; border-left: 1px solid var(--guide); margin-left: -0.5px; }
+.guide-y { left: 0; right: 0; height: 0; border-top: 1px solid var(--guide); margin-top: -0.5px; }
+/* A grip wider than the line. */
+.guide::before { content: ''; position: absolute; inset: -4px; }
+.viewer:is(.tool-select, .tool-hand, .tool-content) .guide:not(.snap-line, .dragging) { pointer-events: auto; }
+.viewer:is(.tool-select, .tool-hand, .tool-content) .guide-x:not(.snap-line, .dragging) { cursor: ew-resize; }
+.viewer:is(.tool-select, .tool-hand, .tool-content) .guide-y:not(.snap-line, .dragging) { cursor: ns-resize; }
+.guide.moving { visibility: hidden; }
+.guide.dragging { border-style: dashed; }
+.guide.snap-line { --guide: #e0168a; z-index: 7; }
+.guide-label { position: absolute; z-index: 7; padding: 1px 4px; border-radius: 3px; font-size: 10.5px; background: var(--guide); color: #fff; white-space: nowrap; pointer-events: none; }
 /* The pane commands act on. */
 .viewer.active { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -2px; }
 /* Files dragged over the viewer: the page that gets the images, or a line where pages go in, and a label at the pointer. */
@@ -599,7 +616,7 @@ select.widget { padding: 0; }
 /* View › Full Screen: the page alone on a dark screen; View › Autoscroll controls. */
 .app.full-screen :is(.ribbon, .tabbar, .statusbar, .sidebar-rail, .sidebar, .pane-resizer, .props, .doc-banner) { display: none; }
 .app.full-screen .viewer { background: #111; display: flex; flex-direction: column; cursor: default; }
-.app.full-screen .viewer.inactive { display: none; }
+.app.full-screen .viewer-frame:has(> .viewer.inactive) { display: none; }
 .app.full-screen .pages { margin: auto; }
 .reading-bar { position: fixed; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(0,0,0,0.3); font-size: 13px; transition: opacity 0.3s; }
 .reading-bar button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; }

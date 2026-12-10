@@ -67,6 +67,8 @@ describe('every translated string has a German entry', () => {
     ['src/components/CommentsPanel.tsx', /\bt\('([^']+)'/g],
     ['src/components/CompareDialog.tsx', /\b(?:t|tf|tr)\('([^']+)'|\], '([^']+)', 'cmp-/g],
     ['src/lib/compareDocs.ts', /\bt\('([^']+)'/g],
+    ['src/components/Rulers.tsx', /\bt\('([^']+)'|label: '([^']+)'|: '(\w+metres|Inches|Points)'|, '(Drag [^']+)'\)/g],
+    ['src/components/GuideLayer.tsx', /\bt\('([^']+)'|label: '([^']+)'|: '(\w+metres|Inches|Points)'|, '(Drag [^']+)'\)/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

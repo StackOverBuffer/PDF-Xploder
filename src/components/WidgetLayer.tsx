@@ -4,6 +4,7 @@ import { useCan } from '../store/permissions';
 import { pdfRectToView, viewRectToPdf, type VRect } from '../lib/geometry';
 import { Box, Lock } from 'lucide-react';
 import { moveFieldWidget } from '../store/commands';
+import { endSnap, snapMovedBox, snapPagePoint } from '../store/layoutAids';
 import { resolveDest, type PDFDocumentProxy } from '../lib/pdfjs';
 import type { FieldInfo, FieldValue } from '../lib/pdfOps';
 import type { PageGeom, Rect } from '../lib/types';
@@ -253,11 +254,27 @@ function DesignLayer({ index, geom, scale }: Props) {
   };
   const move = (e: React.PointerEvent) => {
     if (!drag) return;
-    const dx = (e.clientX - drag.x) / scale;
-    const dy = (e.clientY - drag.y) / scale;
-    setDrag({ ...drag, dx, dy, moved: drag.moved || Math.abs(dx) + Math.abs(dy) > 1 });
+    let dx = (e.clientX - drag.x) / scale;
+    let dy = (e.clientY - drag.y) / scale;
+    const moved = drag.moved || Math.abs(dx) + Math.abs(dy) > 1;
+    if (moved) {
+      // Line up with guides, the grid and other fields and comments (View › Snap).
+      const o = drag.orig;
+      const ctx = { field: { name: drag.name, widget: drag.widget } };
+      if (drag.mode === 'move') {
+        const shift = snapMovedBox(index, geom, { ...o, left: o.left + dx, top: o.top + dy }, scale, e, ctx);
+        dx += shift.x;
+        dy += shift.y;
+      } else {
+        const corner = snapPagePoint(index, geom, { x: o.left + o.width + dx, y: o.top + o.height + dy }, scale, e, ctx);
+        dx = corner.x - o.left - o.width;
+        dy = corner.y - o.top - o.height;
+      }
+    }
+    setDrag({ ...drag, dx, dy, moved });
   };
   const end = () => {
+    endSnap();
     if (!drag) return;
     setDrag(null);
     if (!drag.moved) return;
@@ -274,7 +291,7 @@ function DesignLayer({ index, geom, scale }: Props) {
   };
 
   return (
-    <div className="widget-layer design" onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}>
+    <div className="widget-layer design" onPointerMove={move} onPointerUp={end} onPointerCancel={() => (endSnap(), setDrag(null))}>
       {boxes.map(({ f, i, w }) => {
         const base = pdfRectToView(geom, w.rect);
         const live = drag && drag.name === f.name && drag.widget === i ? rectAfter(drag)
