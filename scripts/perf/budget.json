@@ -95,7 +95,7 @@
       "scrollSettleMs": 1000,
       "searchMs": 1000,
       "saveMs": 4500,
-      "peakMemoryMB": 5000
+      "peakMemoryMB": 4300
     }
   }
 }

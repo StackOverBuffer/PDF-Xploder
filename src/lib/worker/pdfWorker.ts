@@ -29,7 +29,7 @@ function hold(key: string, bytes: Uint8Array) {
 
 const post = (r: Reply, transfer: ArrayBuffer[] = []) => (self as unknown as Worker).postMessage(r, transfer);
 
-self.onmessage = async (e: MessageEvent<{ id: number; mod: WorkerModule; fn: string; args: unknown[]; keys: Record<number, string>; lang: Lang } | ShareRequest>) => {
+self.onmessage = async (e: MessageEvent<{ id: number; mod: WorkerModule; fn: string; args: unknown[]; keys: Record<number, string>; lang: Lang; keep?: false } | ShareRequest>) => {
   if ('share' in e.data) {
     // Another thread wants a copy of a document held here: made on this thread and handed
     // over (a plain postMessage would copy it again where it arrives).
@@ -67,6 +67,13 @@ self.onmessage = async (e: MessageEvent<{ id: number; mod: WorkerModule; fn: str
       hold(k, bytes.slice());
       resultKeys[path] = k;
     };
+    if (e.data.keep === false) {
+      // A file that only leaves the editor (see opsForOutput): nothing is kept. A held
+      // document returned as it is goes as a copy, so that it stays held here.
+      const mine = new Set([...held.values()].map((b) => b.buffer));
+      post({ id, ok: true, result, has: [...held.keys()] }, transferables(result).filter((b) => !mine.has(b)));
+      return;
+    }
     keep(result, '');
     if (result && typeof result === 'object' && !(result instanceof Uint8Array)) for (const [p, v] of Object.entries(result)) keep(v, p);
     post({ id, ok: true, result, has: [...held.keys()], resultKeys }, transferables(result));

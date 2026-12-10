@@ -5,7 +5,7 @@ import { annotationsByPage, hasSignatures, reportProgress, uid, useStore, whenId
 import { rememberRecent, type RecentFile } from './session';
 import { baseName, downloadBlob, fileBytes, pickFile, readAsDataUrl } from '../lib/download';
 import { viewRectToPdf, viewSize } from '../lib/geometry';
-import { ops, org, sec } from '../lib/worker';
+import { ops, opsForOutput, org, secForOutput } from '../lib/worker';
 import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../lib/textImport';
 import { requirePermission } from './permissions';
 import { tf, tr, useLang } from '../lib/i18n';
@@ -101,25 +101,31 @@ export async function currentBytes(): Promise<Uint8Array> {
 }
 
 /** The document with annotations and form values, unencrypted (for print, export, extract…). */
-export async function buildOutput(flatten = false): Promise<Uint8Array> {
-  return ops.exportWithAnnotations(await currentBytes(), annotationsByPage(S()), { flatten, author: S().author, privateData: S().privateData });
+export async function buildOutput(flatten = false, forOutput = false): Promise<Uint8Array> {
+  return (forOutput ? opsForOutput : ops).exportWithAnnotations(await currentBytes(), annotationsByPage(S()), { flatten, author: S().author, privateData: S().privateData });
 }
 
 /**
  * The bytes to write when saving. An unchanged document is written back
  * byte-for-byte, so signatures and encryption survive; otherwise the
  * document is rebuilt and the security settings applied.
+ *
+ * The last step runs with opsForOutput or secForOutput: the editing worker keeps no
+ * copy of a file that only leaves the editor. Steps before it keep theirs, so the next
+ * step finds the file in the worker instead of getting a copy.
  */
 export async function buildFileForSave(): Promise<Uint8Array> {
   const s = S();
   if (unchangedSinceOpen()) return s.originalBytes!;
-  let out = await buildOutput();
   // The user agreed to break the signatures (confirmBreakingSignatures): they are cleared
   // rather than left behind as broken ones.
-  if (await hasSignatures(s)) out = await ops.dropStaleSignatures(out);
-  if (s.securityChanged) return s.security ? sec.encrypt(out, s.security) : out;
+  const dropSignatures = await hasSignatures(s);
   // Untouched security: encrypt exactly like the opened file (works without the owner password).
-  if (s.keepEncryption && s.originalBytes) return sec.reencryptLike(out, s.originalBytes, s.keepEncryption.password);
+  const encrypt = s.securityChanged ? !!s.security : !!(s.keepEncryption && s.originalBytes);
+  let out = await buildOutput(false, !dropSignatures && !encrypt);
+  if (dropSignatures) out = await (encrypt ? ops : opsForOutput).dropStaleSignatures(out);
+  if (s.securityChanged) return s.security ? secForOutput.encrypt(out, s.security) : out;
+  if (s.keepEncryption && s.originalBytes) return secForOutput.reencryptLike(out, s.originalBytes, s.keepEncryption.password);
   return out;
 }
 
