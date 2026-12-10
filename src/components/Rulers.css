@@ -1,0 +1,8 @@
+/* View › Rulers (Rulers.tsx): over the viewer's top and left edges. */
+.viewer-frame.with-rulers { padding: 18px 0 0 18px; }
+.ruler, .ruler-corner { position: absolute; z-index: 6; --ruler-bg: var(--bg); --ruler-page: var(--panel); color: var(--muted); }
+.ruler-top { top: 0; left: 18px; right: 0; height: 18px; width: calc(100% - 18px); border-bottom: 1px solid var(--border); cursor: s-resize; }
+.ruler-left { top: 18px; left: 0; bottom: 0; width: 18px; height: calc(100% - 18px); border-right: 1px solid var(--border); cursor: e-resize; }
+.ruler-corner { top: 0; left: 0; width: 18px; height: 18px; padding: 0; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; background: var(--panel); font-size: 8px; line-height: 1; cursor: pointer; }
+.ruler-corner:hover { color: var(--text); }
+.ruler-corner:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

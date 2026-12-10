@@ -10,6 +10,7 @@ import {
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
+  Grid3x3, Magnet, Eraser,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
 import { useTabNumbers } from '../store/tabOrderView';
@@ -29,6 +30,8 @@ import { formatDate, tf, tooltip, tr, useLang, useT } from '../lib/i18n';
 import { installApp, usePwa } from '../lib/pwa';
 import { CommandSearch } from './CommandSearch';
 import { exportMeasurementsCsv } from '../store/measureCommands';
+import { clearGuides, toggleGrid, toggleRulers, toggleSnap, useGuides, useLayoutAids } from '../store/layoutAids';
+import { gridMenu } from './GuideLayer';
 import { forgetRecent, setSessionEnabled, useSession, type RecentFile } from '../store/session';
 import { Menu, rectAnchor } from './Menu';
 import { setTheme, useTheme } from '../lib/theme';
@@ -239,6 +242,9 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
   const coverPage = usePrefs((p) => p.coverPage);
   const split = usePanes((p) => p.split);
   const fullScreen = useReading((r) => r.full);
+  const aids = { rulers: useLayoutAids((a) => a.rulers), grid: useLayoutAids((a) => a.grid), snap: useLayoutAids((a) => a.snap) };
+  const guides = useGuides();
+  const guideCount = guides.x.length + guides.y.length;
   const autoscroll = useReading((r) => r.auto);
   const noDoc = !hasDoc;
   const installPrompt = usePwa((p) => !!p.prompt);
@@ -444,6 +450,14 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Rotate">
           <Btn icon={<RotateCcw size={L} />} label="Rotate view left" disabled={noDoc} onClick={() => S().rotateView(-90)} />
           <Btn icon={<RotateCw size={L} />} label="Rotate view right" disabled={noDoc} onClick={() => S().rotateView(90)} />
+        </Group>
+        <Group label="Guides">
+          <Btn icon={<Ruler size={L} />} label="Rulers" title="Rulers along the page; drag from a ruler to add a guide" active={aids.rulers} disabled={noDoc} onClick={toggleRulers} />
+          <Btn icon={<Grid3x3 size={L} />} label="Grid" title="A grid over the pages, to line things up" active={aids.grid} disabled={noDoc} onClick={toggleGrid} menu={gridMenu} />
+          <Stack>
+            <Btn size="small" icon={<Magnet size={I} />} label="Snap" title="Comments, fields, stamps and objects snap to guides, the grid, the page and each other; hold Ctrl to place freely" active={aids.snap} onClick={toggleSnap} />
+            <Btn size="small" icon={<Eraser size={I} />} label="Clear guides" disabled={noDoc || !guideCount} why={noDoc ? null : 'There are no guides'} onClick={clearGuides} />
+          </Stack>
         </Group>
         <Group label="Reading">
           <Btn icon={<Fullscreen size={L} />} label="Full screen" keys="Ctrl+L" title="One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves" active={fullScreen} disabled={noDoc} onClick={toggleFullScreen} />

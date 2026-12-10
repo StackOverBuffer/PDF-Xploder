@@ -73,7 +73,9 @@
     "src/components/ContentProperties",
     "src/components/FieldProperties",
     "src/components/OrganizeTab",
-    "src/components/BookmarksTab"
+    "src/components/BookmarksTab",
+    "src/components/Rulers",
+    "src/components/PageGuides"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"

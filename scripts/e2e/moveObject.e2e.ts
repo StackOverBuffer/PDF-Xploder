@@ -66,10 +66,14 @@ describe('moving a page object', () => {
 
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
+    // Ctrl held once dragging (not on the click, which would add to the selection): placed
+    // exactly, without snapping to the middle of the page on the way (View › Snap).
+    await page.keyboard.down('Control');
     for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + (dx * i) / 10, from.y);
     await page.waitForFunction(() => !!document.querySelector('.content-ghost'));
     const ghostAtDrop = (await page.locator('.content-ghost').boundingBox())!;
     await page.mouse.up();
+    await page.keyboard.up('Control');
     // The page drawn again with the moved square, and the ghost gone.
     await page.waitForFunction(() => {
       const f = (window as unknown as { __frames: Frame[] }).__frames;

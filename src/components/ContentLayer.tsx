@@ -13,6 +13,7 @@ import { objectMenu } from './contextMenus';
 import * as ca from '../store/contentActions';
 import type { PageGeom, Pt } from '../lib/types';
 import { tr } from '../lib/i18n';
+import { endSnap, snapMovedBox, snapPagePoint } from '../store/layoutAids';
 
 // The paragraph editor and its layout code load when first used.
 const ParagraphEditor = lazy(() => import('./ParagraphEditor'));
@@ -177,14 +178,17 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       if (!canEdit) return;
       // The click marks the top-left of the new line; the baseline sits one line lower.
       e.preventDefault();
-      const at = viewToPdf(geom, { x: p.x, y: p.y + useStore.getState().styles.text.fontSize });
+      const q = snapPagePoint(index, geom, p, S, e, { boxes: (objects ?? []).map(vbox) });
+      endSnap();
+      const at = viewToPdf(geom, { x: q.x, y: q.y + useStore.getState().styles.text.fontSize });
       useStore.setState({ contentEditing: { page: index, at } });
       return;
     }
     e.preventDefault();
     ref.current!.setPointerCapture(e.pointerId);
     if (tool !== 'content') {
-      setDrag({ mode: 'draw', start: p, end: p });
+      const q = snapPagePoint(index, geom, p, S, e, { boxes: (objects ?? []).map(vbox) });
+      setDrag({ mode: 'draw', start: q, end: q });
       return;
     }
     if (!objects) return;
@@ -226,7 +230,8 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       return;
     }
     if (isArea(drag)) {
-      setDrag({ ...drag, end: p });
+      // A shape being drawn snaps (View › Snap); a selection rectangle does not.
+      setDrag({ ...drag, end: drag.mode === 'draw' ? snapPagePoint(index, geom, p, S, e, { boxes: (objects ?? []).map(vbox) }) : p });
       return;
     }
     const td = drag;
@@ -236,6 +241,13 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       let dx = p.x - start.x;
       let dy = p.y - start.y;
       if (e.shiftKey) (Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0));
+      // Line up with guides, the grid, the page's other objects and the comments (View › Snap).
+      if (td.moved || Math.abs(dx) + Math.abs(dy) > 1) {
+        const others = (objects ?? []).filter((o) => !selection?.includes(o.id)).map(vbox);
+        const shift = snapMovedBox(index, geom, { ...box, left: box.left + dx, top: box.top + dy }, S, e, { boxes: others });
+        if (e.shiftKey) (dy === 0 ? (dx += shift.x) : (dy += shift.y));
+        else ((dx += shift.x), (dy += shift.y));
+      }
       t = translate(dx, dy);
     } else if (td.mode === 'rotate') {
       const c = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
@@ -263,6 +275,7 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
   };
 
   const onPointerUp = () => {
+    endSnap();
     const d = drag;
     setDrag(null);
     if (!d || !objects) return;
@@ -454,7 +467,7 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => setDrag(null)}
+      onPointerCancel={() => (endSnap(), setDrag(null))}
       onPointerLeave={() => setHover(null)}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}

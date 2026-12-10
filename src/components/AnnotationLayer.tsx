@@ -24,6 +24,7 @@ import { setPopupOpen } from '../store/popups';
 import { useSpell } from '../store/spellState';
 import { useDocLang } from '../lib/docLang';
 import { fingerMayDraw } from '../lib/penInput';
+import { endSnap, snapMovedBox, snapPagePoint } from '../store/layoutAids';
 
 interface Props {
   index: number;
@@ -41,6 +42,8 @@ const DRAW_TOOLS: Tool[] = ['zoom', 'snapshot', 'ink', 'rect', 'ellipse', 'line'
 const EMPTY: Annotation[] = [];
 /** Tools that collect clicked points (double-click to finish). */
 const PATH_TOOLS: Tool[] = ['polygon', 'polyline', 'cloud', 'measurePerimeter', 'measureArea'];
+/** Tools whose points do not snap to guides and the grid: free drawing, and picking an area to view or copy. */
+const FREE_TOOLS: Tool[] = ['ink', 'zoom', 'snapshot'];
 
 type Draft =
   | { kind: 'ink'; points: Pt[] }
@@ -82,6 +85,9 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     const r = svgRef.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
+  /** Pointer position for placing or drawing, snapped to guides, the grid and other objects (View › Snap). */
+  const placePt = (e: { clientX: number; clientY: number; ctrlKey?: boolean; metaKey?: boolean }): Pt =>
+    FREE_TOOLS.includes(tool) ? viewPt(e) : snapPagePoint(index, geom, viewPt(e), scale, e);
 
   // ------------------------------------------------------------ drawing
   /** Where the previous click of a polygon/polyline/cloud landed, to detect the closing double click. */
@@ -93,7 +99,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     if (!drawing || e.button !== 0 || !fingerMayDraw(e)) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    const p = viewPt(e);
+    const p = placePt(e);
     zoomOut.current = e.altKey;
     if (tool === 'stamp' && pending) {
       placePendingStamp(p);
@@ -120,9 +126,9 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (drag.current) return onDragMove(e);
-    if (tool === 'stamp' && drawing) setHover(viewPt(e));
+    if (tool === 'stamp' && drawing) setHover(placePt(e));
     if (!draft) return;
-    const p = viewPt(e);
+    const p = draft.kind === 'ink' ? viewPt(e) : placePt(e);
     if (draft.kind === 'ink') {
       // Collect every point, redraw once per frame.
       draft.points.push(p);
@@ -139,6 +145,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   };
 
   const onPointerUp = (e: RPointerEvent) => {
+    endSnap();
     if (drag.current) {
       // Apply the last position before letting go.
       cancelAnimationFrame(moveFrame.current);
@@ -401,11 +408,11 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   };
 
   // Pointer moves can come faster than frames: apply the latest one once per frame.
-  const pendingMove = useRef<{ clientX: number; clientY: number; shiftKey: boolean } | null>(null);
+  const pendingMove = useRef<{ clientX: number; clientY: number; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean } | null>(null);
   const moveFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(moveFrame.current), []);
   function onDragMove(e: RPointerEvent) {
-    pendingMove.current = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey };
+    pendingMove.current = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey };
     if (moveFrame.current) return;
     moveFrame.current = requestAnimationFrame(() => {
       moveFrame.current = 0;
@@ -414,7 +421,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     });
   }
 
-  function applyDragMove(e: { clientX: number; clientY: number; shiftKey: boolean }) {
+  function applyDragMove(e: { clientX: number; clientY: number; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
     const d = drag.current!;
     const p = viewPt(e);
     if (!d.moved) {
@@ -424,10 +431,19 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     }
     const store = useStore.getState();
     if (d.mode === 'move') {
+      // Its edges or middle line up with guides, the grid and other objects nearby.
+      const b = viewBounds(d.orig, geom);
+      const shift = snapMovedBox(index, geom, { ...b, left: b.left + p.x - d.start.x, top: b.top + p.y - d.start.y }, scale, e, { annotation: d.id });
+      p.x += shift.x;
+      p.y += shift.y;
       const a0 = viewToPdf(geom, d.start);
       const a1 = viewToPdf(geom, p);
       store.updateAnnotation(pageId, d.id, translatePatch(d.orig, a1.x - a0.x, a1.y - a0.y), { history: false });
     } else {
+      // The corner being dragged lines up with guides, the grid and other objects nearby.
+      const corner = snapPagePoint(index, geom, { x: d.orig.left + d.orig.width + p.x - d.start.x, y: d.orig.top + d.orig.height + p.y - d.start.y }, scale, e, { annotation: d.id });
+      p.x = corner.x - d.orig.left - d.orig.width + d.start.x;
+      p.y = corner.y - d.orig.top - d.orig.height + d.start.y;
       const v = { ...d.orig, width: d.orig.width + p.x - d.start.x, height: d.orig.height + p.y - d.start.y };
       // Pictures, signatures and stamps keep their proportions (Shift: freely); shapes and
       // text boxes the other way round, as usual.
@@ -471,6 +487,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     page.addEventListener('pointerdown', onDown);
     // Escape abandons a partly drawn polygon/polyline/cloud, or a move/resize in progress.
     const onCancel = () => {
+      endSnap();
       setDraft(null);
       lastClick.current = null;
       const d = drag.current;
@@ -511,7 +528,10 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        setHover(null);
+        if (!drag.current && !draft) endSnap();
+      }}
       onDoubleClick={(e) => {
         // Here, not on the comment: the layer holds the pointer from the first click (dragging).
         if (tool !== 'select') return;
