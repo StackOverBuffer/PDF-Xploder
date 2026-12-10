@@ -272,7 +272,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     const defaults: Record<string, [number, number]> = {
       text: [200, 40], stamp: [160, 50], rect: [100, 70], ellipse: [100, 70], redact: [120, 20], sign: [200, 60],
       fieldText: [180, 22], fieldCheckbox: [14, 14], fieldRadio: [14, 14], fieldDropdown: [140, 22], fieldList: [140, 60],
-      fieldDate: [100, 22], fieldImage: [120, 90],
+      fieldDate: [120, 22], fieldImage: [120, 90],
     };
     if (tool === 'zoom') {
       if (click) zoomAt(index, d.start, zoomOut.current ? 1 / 1.25 : 1.25);
