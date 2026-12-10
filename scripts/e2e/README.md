@@ -30,6 +30,10 @@ Playwright's Chromium is installed once with `npx playwright install chromium`.
 must stay where they are dropped, frame by frame, until the page shows them there (never jump back
 to where they came from meanwhile), and the saved file must hold them at their new place.
 
+`formScripts.e2e.ts`: a form with Acrobat-style scripts. Filling it in formats an amount, refuses a
+letter in a number field and calculates the total; the saved file holds the plain values; no request
+leaves the app; and a field whose script never ends is stopped with a message while the page keeps working.
+
 `renderSave.e2e.ts`: saving must not change how a document looks. Four documents (the app's
 sample, a file of drawings and pictures with an embedded font, a turned and a cropped page, a page
 of comments and filled fields written by another editor, and the form above; made by

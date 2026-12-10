@@ -9,7 +9,9 @@ import { CDN_PINS } from './src/lib/offline/pinned';
 
 /**
  * Serve pdf.js's character maps (CJK and other CID fonts) and standard font
- * data (non-embedded fonts like Arial) and the image decoders (wasm) under pdfjs/ in dev and the build.
+ * data (non-embedded fonts like Arial) and the image decoders (wasm) under pdfjs/ in dev and the build,
+ * and the interpreter for scripts in forms (QuickJS: quickjs-eval.js and .wasm), which the form script
+ * worker loads when a form with scripts is opened (src/lib/formScripts).
  */
 function pdfjsAssets(): Plugin {
   const root = fileURLToPath(new URL('./node_modules/pdfjs-dist/', import.meta.url));
@@ -21,7 +23,7 @@ function pdfjsAssets(): Plugin {
         const m = /\/pdfjs\/(cmaps|standard_fonts|wasm)\/([\w.-]+)$/.exec((req.url ?? '').split('?')[0]);
         if (!m) return next();
         try {
-          res.setHeader('Content-Type', m[2].endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream');
+          res.setHeader('Content-Type', m[2].endsWith('.wasm') ? 'application/wasm' : m[2].endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
           res.end(readFileSync(`${root}${m[1]}/${m[2]}`));
         } catch {
           next();
@@ -31,9 +33,7 @@ function pdfjsAssets(): Plugin {
     generateBundle() {
       for (const dir of dirs) {
         for (const f of readdirSync(root + dir)) {
-          // quickjs: pdf.js's engine for scripts in forms, which the app does not run.
-          if (f.includes('quickjs') || f.includes('QUICKJS')) continue;
-          if (/\.(bcmap|pfb|ttf|otf|wasm)$/.test(f) || f.startsWith('LICENSE')) this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${f}`, source: readFileSync(`${root}${dir}/${f}`) });
+          if (/\.(bcmap|pfb|ttf|otf|wasm)$/.test(f) || f === 'quickjs-eval.js' || f.startsWith('LICENSE')) this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${f}`, source: readFileSync(`${root}${dir}/${f}`) });
         }
       }
     },

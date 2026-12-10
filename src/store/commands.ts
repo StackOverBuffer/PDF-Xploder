@@ -8,6 +8,7 @@ import { viewRectToPdf, viewSize } from '../lib/geometry';
 import { ops, opsForOutput, org, secForOutput } from '../lib/worker';
 import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../lib/textImport';
 import { requirePermission } from './permissions';
+import { formDisplay } from './formScriptState';
 import { tf, tr, useLang } from '../lib/i18n';
 import { defaultDateFormat } from '../lib/formDates';
 import { ask, askText, choose } from '../lib/ask';
@@ -97,7 +98,7 @@ export async function newDocument() {
 /** The document bytes with pending form edits applied (annotations not included). */
 export async function currentBytes(): Promise<Uint8Array> {
   const s = S();
-  return Object.keys(s.formValues).length ? ops.setFormValues(s.bytes!, s.formValues) : s.bytes!;
+  return Object.keys(s.formValues).length ? ops.setFormValues(s.bytes!, s.formValues, { display: formDisplay(s.formValues) }) : s.bytes!;
 }
 
 /** The document with annotations and form values, unencrypted (for print, export, extract…). */
@@ -527,7 +528,7 @@ export async function setMetadata(m: OpsT.Metadata) {
 export async function fillForm(flatten = false) {
   if (!requirePermission(flatten ? 'modify' : 'fillForms')) return;
   await S().run(flatten ? 'Flattening form…' : 'Updating form…', async () =>
-    S().commitBytes(await ops.setFormValues(S().bytes!, S().formValues, { flatten }), undefined, undefined, {}),
+    S().commitBytes(await ops.setFormValues(S().bytes!, S().formValues, { flatten, display: formDisplay(S().formValues) }), undefined, undefined, {}),
   );
 }
 

@@ -248,6 +248,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 
 ### Forms
 - Fill text fields, checkboxes, radio buttons, dropdowns and list boxes directly on the page or in the Form fields pane (undoable, saved with the document; Unicode values supported)
+- Form calculations and checks: a form's scripts add up totals in the form's calculation order, format numbers, dates and currencies, refuse letters in number fields, check ranges, and show or hide fields, as in Acrobat. They run in a sandbox on the device (pdf.js's QuickJS interpreter in a worker, with no access to the page, the network or files), loaded only for forms that have scripts; a script that never ends is stopped. Saved files keep the plain values with the formatted text in the fields' appearances. Preferences › Documents can turn them off
 - Highlight fillable fields, flatten forms
 - Form design: create text fields, check boxes, radio buttons, dropdowns and list boxes; move, resize, rename and delete fields
 - Detect fields (Form › Detect fields): finds underscores, labelled lines, empty boxes and table cells, check boxes and signature lines on pages without fields, and proposes named text, date, check box, radio and signature fields to review and accept

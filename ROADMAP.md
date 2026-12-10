@@ -151,7 +151,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Rename Duplicated Form Fields | ⬜ |
 | Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | 🟡 FDF and XFDF (Review › Import data / Export data, together with the comments); not yet XML, CSV or filling forms from a CSV file |
 | Email Form Data | ⬜ |
-| Calculate / Validate Values (JavaScript) | ⬜ (run the form's scripts in a sandbox) |
+| Calculate / Validate Values (JavaScript) | ✅ the form's calculations (in its calculation order), formatting, keystroke checks and validation run as it is filled in, in pdf.js's sandbox (QuickJS in WebAssembly, in a worker; no access to the page, the network or files); a script that never ends is stopped; can be turned off in Preferences |
 | Field Tab Order | ⬜ |
 
 ## 8. User interface

@@ -26,10 +26,12 @@ export interface Prefs {
   coverPage: boolean;
   /** View › Autoscroll: screen pixels per second. */
   autoscrollSpeed: number;
+  /** Run forms' scripts (calculations, formatting, checks) in their sandbox (src/store/formScripts.ts). */
+  formScripts: boolean;
 }
 
 const KEY = 'pdf-xploder.prefs';
-export const DEFAULT_PREFS: Prefs = { defaultZoom: 'width', showProps: true, sidebarWidth: 240, propsWidth: 250, ribbonTab: 'Home', backgroundDrawing: 'auto', pageLayout: 'continuous', coverPage: false, autoscrollSpeed: 40 };
+export const DEFAULT_PREFS: Prefs = { defaultZoom: 'width', showProps: true, sidebarWidth: 240, propsWidth: 250, ribbonTab: 'Home', backgroundDrawing: 'auto', pageLayout: 'continuous', coverPage: false, autoscrollSpeed: 40, formScripts: true };
 
 export const PANE_MIN = 180;
 export const PANE_MAX = 520;
