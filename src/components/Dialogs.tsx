@@ -49,8 +49,9 @@ const CompareDialog = lazy(() => import('./CompareDialog').then((m) => ({ defaul
 const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m.PrefsDialog })));
 const StatisticsDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.StatisticsDialog })));
 const ExportTextDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.ExportTextDialog })));
+const TextLinksDialog = lazy(() => import('./TextLinksDialog').then((m) => ({ default: m.TextLinksDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | 'statistics' | 'exportText' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | 'statistics' | 'exportText' | 'textLinks' | OrganizeDialogName | BookmarkDialogName;
 
 /**
  * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
@@ -527,6 +528,7 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'compare': return <CompareDialog close={close} />;
     case 'statistics': return <StatisticsDialog close={close} />;
     case 'exportText': return <ExportTextDialog close={close} />;
+    case 'textLinks': return <TextLinksDialog close={close} />;
     case 'measureScale': return <ScaleDialog close={close} />;
     case 'insertBarcode': return <BarcodeDialog close={close} />;
     case 'imageUrl': return <ImageUrlDialog close={close} />;

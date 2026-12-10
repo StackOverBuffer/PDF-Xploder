@@ -1,6 +1,6 @@
 import {
   BookmarkPlus, ListTree, ListOrdered, FileText, FileType2, CaseSensitive, Replace, TextCursorInput, Combine, Unlink, ShieldCheck,
-  Download, ArrowDownWideNarrow, TableOfContents, Trash2, ChevronUp, ChevronDown, Heading,
+  Download, ArrowDownWideNarrow, TableOfContents, Trash2, ChevronUp, ChevronDown, Heading, Link2,
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { useCan, useDeniedReason } from '../store/permissions';
@@ -20,6 +20,8 @@ export function BookmarksTab() {
   const canAssemble = useCan('assemble');
   const whyAssemble = useDeniedReason('assemble');
   const noEdit = !canModify;
+  const canAnnotate = useCan('annotate');
+  const whyAnnotate = useDeniedReason('annotate');
   return (
     <>
       <Group label="Bookmarks">
@@ -56,6 +58,9 @@ export function BookmarksTab() {
           <Btn size="small" icon={<Unlink size={I} />} label="Remove actions" disabled={noEdit} why={whyModify} onClick={bc.removeActions} />
           <Btn size="small" icon={<Trash2 size={I} />} label="Delete all" disabled={noEdit} why={whyModify} onClick={bc.deleteAllBookmarks} />
         </Stack>
+      </Group>
+      <Group label="Links">
+        <Btn icon={<Link2 size={L} />} label="From web addresses" title="Turn the web and e-mail addresses written in the text into clickable links" disabled={!canAnnotate} why={whyAnnotate} onClick={() => show('textLinks')} />
       </Group>
       <Group label="Pages">
         <Btn icon={<ListOrdered size={L} />} label="Build table of contents" disabled={!canAssemble} why={whyAssemble} onClick={() => show('bmBuildToc')} />

@@ -78,6 +78,9 @@ describe('every translated string has a German entry', () => {
     ['src/components/Rulers.tsx', /\bt\('([^']+)'|label: '([^']+)'|: '(\w+metres|Inches|Points)'|, '(Drag [^']+)'\)/g],
     ['src/components/GuideLayer.tsx', /\bt\('([^']+)'|label: '([^']+)'|: '(\w+metres|Inches|Points)'|, '(Drag [^']+)'\)/g],
     ['src/components/PageGuides.tsx', /\bt\('([^']+)'|label: '([^']+)'|: '(\w+metres|Inches|Points)'|, '(Drag [^']+)'\)/g],
+    ['src/components/BookmarksTab.tsx', /\b(?:label|title)="([^"]+)"/g],
+    ['src/components/TextLinksDialog.tsx', /\bt\('([^']+)'/g],
+    ['src/store/textLinkCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {
