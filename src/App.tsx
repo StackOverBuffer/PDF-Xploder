@@ -1,7 +1,7 @@
 import { AskHost } from './components/AskHost';
 import { can } from './store/permissions';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
+import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck, Layers2 } from 'lucide-react';
 import { anyUnsavedUnprotected, useStore, type SidebarTab } from './store/store';
 import { useSession } from './store/session';
 import { backupIsWorking, useUpdate } from './store/appUpdate';
@@ -34,6 +34,7 @@ const CommentsPanel = lazy(() => import('./components/CommentsPanel').then((m) =
 const AttachmentsPanel = lazy(() => import('./components/AttachmentsPanel').then((m) => ({ default: m.AttachmentsPanel })));
 // The Properties pane loads with the first document; an empty pane holds its place until then.
 const PropertiesPanel = lazy(() => import('./components/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
+const LayersPanel = lazy(() => import('./components/LayersPanel').then((m) => ({ default: m.LayersPanel })));
 const FormsPanel = lazy(() => import('./components/FormsPanel').then((m) => ({ default: m.FormsPanel })));
 const SpellPanel = lazy(() => import('./components/SpellPanel').then((m) => ({ default: m.SpellPanel })));
 /** Full screen and autoscroll controls: loaded when first used. */
@@ -62,6 +63,7 @@ const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
   { tab: 'outline', icon: ListTree, label: 'Bookmarks' },
   { tab: 'comments', icon: MessageSquare, label: 'Comments' },
   { tab: 'attachments', icon: Paperclip, label: 'Attachments' },
+  { tab: 'layers', icon: Layers2, label: 'Layers' },
   { tab: 'forms', icon: FormInput, label: 'Form fields' },
   { tab: 'search', icon: Search, label: 'Search' },
   { tab: 'spelling', icon: SpellCheck, label: 'Spelling' },
@@ -426,6 +428,7 @@ export function App() {
               {sidebar === 'outline' && <Outline />}
               {sidebar === 'comments' && <CommentsPanel />}
               {sidebar === 'attachments' && <AttachmentsPanel />}
+              {sidebar === 'layers' && <LayersPanel />}
               {sidebar === 'forms' && <FormsPanel />}
               {sidebar === 'search' && <SearchPanel />}
               {sidebar === 'spelling' && <SpellPanel />}

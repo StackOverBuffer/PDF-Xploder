@@ -2,7 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import {
   MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
-  MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, RotateCcw, RotateCw,
+  MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, Layers2, RotateCcw, RotateCw,
   ImagePlus, ListOrdered, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
   Lock, LockOpen, PencilLine, ListChecks, SquareDashedMousePointer, TypeOutline, PencilRuler, TextCursorInput, SquareCheck,
   CircleDot, ChevronDownSquare, List, KeyRound, FileSignature, FileKey2, PanelLeft, PanelRight, Keyboard, Search, ListTree,
@@ -415,6 +415,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <SidebarBtn tab="outline" icon={<ListTree size={L} />} label="Bookmarks" />
           <SidebarBtn tab="comments" icon={<MessageSquare size={L} />} label="Comments" />
           <SidebarBtn tab="attachments" icon={<Paperclip size={L} />} label="Attachments" />
+          <SidebarBtn tab="layers" icon={<Layers2 size={L} />} label="Layers" />
           <SidebarBtn tab="search" icon={<Search size={L} />} label="Search" />
           <SidebarBtn tab="spelling" icon={<SpellCheck size={L} />} label="Spelling" />
           <Stack>
