@@ -16,7 +16,8 @@ import { TabBar } from './components/TabBar';
 import { FOCUS_COMMAND_SEARCH } from './components/CommandSearch';
 import { cancelReading, copyBoxText, selectAllText, useTextBox } from './components/TextBoxSelect';
 import { addBookmarkAt, takeObjectPaste } from './store/contentActions';
-import { imageFromClipboard, insertImageBlob } from './store/extras';
+import { imageFromClipboard, insertImageBlob, insertImageFromUrl } from './store/extras';
+import { imageUrlFromClipboard } from './lib/imageUrl';
 import { goToBookmark } from './store/bookmarkCommands';
 import { stepView, turnPage } from './store/viewActions';
 import { toggleAutoscroll, toggleFullScreen, useReading } from './store/reading';
@@ -184,12 +185,17 @@ function useShortcuts() {
       if (useDialog.getState().open || s.busy || !s.pdf) return;
       const objects = takeObjectPaste();
       const image = imageFromClipboard(e.clipboardData);
+      // Copied web content that is just a picture, or a copied image link: the image is downloaded.
+      const url = image || objects || !e.clipboardData ? null : imageUrlFromClipboard((type) => e.clipboardData!.getData(type));
       if (image) {
         e.preventDefault();
         void s.run('Pasting…', () => insertImageBlob(image));
       } else if (objects) {
         e.preventDefault();
         objects();
+      } else if (url) {
+        e.preventDefault();
+        void s.run('Loading image…', () => insertImageFromUrl(url));
       }
     };
     // The mouse's back and forward buttons over the document do the same (not leave the app).

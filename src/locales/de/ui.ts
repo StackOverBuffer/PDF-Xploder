@@ -725,6 +725,20 @@ const DE: Record<string, string> = {
   'Select two or more objects': 'Wählen Sie mindestens zwei Objekte aus',
   'Select three or more objects': 'Wählen Sie mindestens drei Objekte aus',
   'There are no comments yet': 'Es gibt noch keine Kommentare',
+  // Image from a web address
+  'Image from file…': 'Bild aus Datei…',
+  'Image from web address…': 'Bild aus Webadresse…',
+  'Insert image from web address': 'Bild aus Webadresse einfügen',
+  'Web address': 'Webadresse',
+  'Then click on the page to place the image.': 'Klicken Sie dann auf die Seite, um das Bild zu platzieren.',
+  'Only websites that allow it can be loaded from. If an image does not load, copy it in your browser (right-click › Copy image) and paste it here with Ctrl+V.': 'Bilder lassen sich nur von Websites laden, die das erlauben. Lädt ein Bild nicht, kopieren Sie es im Browser (Rechtsklick › Bild kopieren) und fügen Sie es hier mit Strg+V ein.',
+  'Enter a web address that starts with https://.': 'Geben Sie eine Webadresse ein, die mit https:// beginnt.',
+  'This address uses http://, which the browser does not allow here, and there is no https:// version. Copy the image in your browser and paste it with Ctrl+V instead.': 'Diese Adresse beginnt mit http://, was der Browser hier nicht erlaubt, und eine https://-Fassung gibt es nicht. Kopieren Sie das Bild stattdessen im Browser und fügen Sie es mit Strg+V ein.',
+  'You are offline. Connect to the internet to load an image from the web.': 'Sie sind offline. Stellen Sie eine Internetverbindung her, um ein Bild aus dem Web zu laden.',
+  'The server did not send the image (error {status}). Check the address.': 'Der Server hat das Bild nicht geliefert (Fehler {status}). Prüfen Sie die Adresse.',
+  'This address does not lead to an image. In your browser, right-click the image and choose “Copy image address”.': 'Diese Adresse führt nicht zu einem Bild. Klicken Sie im Browser mit der rechten Maustaste auf das Bild und wählen Sie „Bildadresse kopieren“.',
+  'The image is larger than 50 MB.': 'Das Bild ist größer als 50 MB.',
+  'The website does not allow other pages to load this image, or it could not be reached. Open the image in your browser, right-click it, choose “Copy image” and paste it here with Ctrl+V.': 'Die Website erlaubt anderen Seiten nicht, dieses Bild zu laden, oder sie ist nicht erreichbar. Öffnen Sie das Bild im Browser, klicken Sie mit der rechten Maustaste darauf, wählen Sie „Bild kopieren“ und fügen Sie es hier mit Strg+V ein.',
 };
 
 export default DE;
