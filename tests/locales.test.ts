@@ -69,6 +69,10 @@ describe('every translated string has a German entry', () => {
     ['src/components/CommentsPanel.tsx', /\bt\('([^']+)'/g],
     ['src/components/CompareDialog.tsx', /\b(?:t|tf|tr)\('([^']+)'|\], '([^']+)', 'cmp-/g],
     ['src/lib/compareDocs.ts', /\bt\('([^']+)'/g],
+    ['src/components/TabOrderPanel.tsx', /\b(?:t|tf)\('([^']+)'|\['\w+', '([^']+)'\]/g],
+    ['src/components/WidgetLayer.tsx', /\bt\('([^']+)'|\? '(Click[^']+)' : '([^']+)'/g],
+    ['src/components/FieldProperties.tsx', /\bt\('([^']+)'|\? '([^']+…)' : '([^']+…)'/g],
+    ['src/components/FormsPanel.tsx', /\bt\('([^']+)'|\? '([^']+…)' : '([^']+…)'/g],
     ['src/components/StatisticsDialog.tsx', /\b(?:t|tf)\('([^']+)'|\['([^']+)', (?:num|stats)/g],
     ['src/store/statsCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
   ];

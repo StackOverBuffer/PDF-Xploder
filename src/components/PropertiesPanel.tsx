@@ -7,6 +7,7 @@ import { uid, useStore, type ToolStyle } from '../store/store';
 import { useCan } from '../store/permissions';
 import { ANNOT_LABELS } from '../lib/annotGeom';
 import { FieldProperties } from './FieldProperties';
+import { TabOrderPanel } from './TabOrderPanel';
 import { ContentProperties } from './ContentProperties';
 import { makeAllFieldsEditable, setAllFieldsLocked } from '../store/commands';
 import { formatDateTime, tf, useLang, useT } from '../lib/i18n';
@@ -40,6 +41,7 @@ function FormDesignHelp() {
           {locked > 0 && <button disabled={!canDesign} onClick={() => setAllFieldsLocked(false)}>{t('Only unlock (keep read-only)')}</button>}
         </div>
       )}
+      <TabOrderPanel />
     </div>
   );
 }
@@ -284,7 +286,7 @@ function Replies({ a, pageId }: { a: Annotation; pageId: string }) {
 
 const TOOL_NAMES: Record<string, string> = {
   highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikeout', ink: 'Pencil', rect: 'Rectangle', ellipse: 'Ellipse',
-  line: 'Line', arrow: 'Arrow', polygon: 'Polygon', polyline: 'Polyline', cloud: 'Cloud', text: 'Text box', note: 'Note', stamp: 'Stamp', redact: 'Redact', sign: 'Signature', fieldText: 'Text field', fieldCheckbox: 'Check box', fieldDropdown: 'Dropdown', fieldList: 'List box', fieldRadio: 'Radio button',
+  line: 'Line', arrow: 'Arrow', polygon: 'Polygon', polyline: 'Polyline', cloud: 'Cloud', text: 'Text box', note: 'Note', stamp: 'Stamp', redact: 'Redact', sign: 'Signature', fieldText: 'Text field', fieldCheckbox: 'Check box', fieldDropdown: 'Dropdown', fieldList: 'List box', fieldRadio: 'Radio button', fieldDate: 'Date field', fieldImage: 'Image field',
   signCheck: 'Check mark', signCross: 'Cross', signDate: 'Date', signInitials: 'Initials',
 };
 
@@ -308,6 +310,8 @@ const TOOL_HINTS: Record<string, string> = {
   fieldDropdown: 'Drag a box for the new dropdown.',
   fieldList: 'Drag a box for the new list box.',
   fieldRadio: 'Click to place a radio button; add more from its properties.',
+  fieldDate: 'Drag a box for the new date field.',
+  fieldImage: 'Drag a box for the new image field.',
   sign: 'Drag a box where the signature should appear.',
   redact: 'Drag over content to mark it for redaction.',
 };

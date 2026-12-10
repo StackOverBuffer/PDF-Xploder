@@ -3,7 +3,7 @@ import {
   MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
   MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, RotateCcw, RotateCw,
-  ImagePlus, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
+  ImagePlus, ListOrdered, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
   Lock, LockOpen, PencilLine, ListChecks, SquareDashedMousePointer, TypeOutline, PencilRuler, TextCursorInput, SquareCheck,
   CircleDot, ChevronDownSquare, List, KeyRound, FileSignature, FileKey2, PanelLeft, PanelRight, Keyboard, Search, ListTree,
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
@@ -12,6 +12,7 @@ import {
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
+import { useTabNumbers } from '../store/tabOrderView';
 import { setAllPopups } from '../store/popups';
 import { setSplit, usePanes } from '../store/panes';
 import { isFacing } from '../lib/viewLayout';
@@ -573,6 +574,11 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Stack>
             <ToolBtn size="small" tool="fieldDropdown" icon={<ChevronDownSquare size={I} />} label="Dropdown" />
             <ToolBtn size="small" tool="fieldList" icon={<List size={I} />} label="List box" />
+          </Stack>
+          <Stack>
+            <ToolBtn size="small" tool="fieldDate" icon={<CalendarDays size={I} />} label="Date field" title="A text field with a date picker" />
+            <ToolBtn size="small" tool="fieldImage" icon={<ImagePlus size={I} />} label="Image field" title="A field that people fill in with a picture" />
+            <Btn size="small" icon={<ListOrdered size={I} />} label="Tab order" disabled={!canDesign} why={whyDesign} title="Set the order the Tab key moves through the fields" onClick={() => { useStore.setState({ formDesign: true, selectedField: null }); useTabNumbers.getState().set(true); }} />
           </Stack>
         </Group>
         <Group label="Lock">

@@ -35,7 +35,7 @@ interface Props {
 }
 
 const FIELD_TOOLS: Partial<Record<Tool, NewFieldKind>> = {
-  fieldText: 'text', fieldCheckbox: 'checkbox', fieldDropdown: 'dropdown', fieldList: 'list', fieldRadio: 'radio',
+  fieldText: 'text', fieldCheckbox: 'checkbox', fieldDropdown: 'dropdown', fieldList: 'list', fieldRadio: 'radio', fieldDate: 'date', fieldImage: 'image',
 };
 const DRAW_TOOLS: Tool[] = ['zoom', 'snapshot', 'ink', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'measureDistance', 'measurePerimeter', 'measureArea', 'text', 'note', 'stamp', 'signCheck', 'signCross', 'signDate', 'signInitials', 'redact', 'sign', ...(Object.keys(FIELD_TOOLS) as Tool[])];
 const EMPTY: Annotation[] = [];
@@ -272,6 +272,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     const defaults: Record<string, [number, number]> = {
       text: [200, 40], stamp: [160, 50], rect: [100, 70], ellipse: [100, 70], redact: [120, 20], sign: [200, 60],
       fieldText: [180, 22], fieldCheckbox: [14, 14], fieldRadio: [14, 14], fieldDropdown: [140, 22], fieldList: [140, 60],
+      fieldDate: [120, 22], fieldImage: [120, 90],
     };
     if (tool === 'zoom') {
       if (click) zoomAt(index, d.start, zoomOut.current ? 1 / 1.25 : 1.25);

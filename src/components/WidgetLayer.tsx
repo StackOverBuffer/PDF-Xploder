@@ -1,13 +1,15 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import { pdfRectToView, viewRectToPdf, type VRect } from '../lib/geometry';
-import { Box, Lock } from 'lucide-react';
-import { moveFieldWidget } from '../store/commands';
+import { Box, Calendar, ImagePlus, Lock } from 'lucide-react';
+import { chooseFieldImage, moveFieldWidget } from '../store/commands';
 import { resolveDest, type PDFDocumentProxy } from '../lib/pdfjs';
 import type { FieldInfo, FieldValue } from '../lib/pdfOps';
 import type { PageGeom, Rect } from '../lib/types';
-import { fieldValue, fillBlockers, KIND_LABEL } from '../lib/forms';
+import { fieldValue, fillBlockers, kindLabel, tabSequence } from '../lib/forms';
+import { formatDate, fromIso, normaliseDate, parseDate, pickerFits, toIso } from '../lib/formDates';
+import { useTabNumbers } from '../store/tabOrderView';
 import { tf, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
 import { openLinkAfterAsking, safeLinkUrl } from '../lib/ask';
@@ -118,10 +120,14 @@ export const WidgetLayer = memo(function WidgetLayer({ index, geom, scale }: Pro
   if (design) return <DesignLayer index={index} geom={geom} scale={scale} />;
   if (!items.length) return null;
   const byName = new Map(fields.map((f) => [f.name, f]));
+  // Tab goes through the fields in the page's tab order (rows, columns or as listed),
+  // then through the links.
+  const rank = new Map(tabSequence(fields, index, (r) => pdfRectToView(geom, r)).map((s, i) => [s.id, i]));
+  const ordered = items.map((a, i) => ({ a, k: rank.get(a.id) ?? rank.size + i })).sort((x, y) => x.k - y.k).map((x) => x.a);
 
   return (
     <div className={`widget-layer ${highlight ? 'highlight-fields' : ''}`}>
-      {items.map((a) => {
+      {ordered.map((a) => {
         const v = pdfRectToView(geom, toRect(a.rect));
         const style = { left: v.left * scale, top: v.top * scale, width: v.width * scale, height: v.height * scale };
         if (a.subtype === 'Link') {
@@ -162,7 +168,7 @@ export const WidgetLayer = memo(function WidgetLayer({ index, geom, scale }: Pro
           );
         }
         const f = a.fieldName ? byName.get(a.fieldName) : undefined;
-        if (!f || a.pushButton || a.fieldType === 'Sig') return null;
+        if (!f || (a.pushButton && f.kind !== 'image') || a.fieldType === 'Sig') return null;
         const why = [...(editable ? [] : ['the document’s security settings do not allow filling in forms']), ...fillBlockers(f), ...(a.readOnly && !f.props.readOnly ? ['it is marked read-only'] : [])];
         return <Widget key={a.id} a={a} f={f} value={fieldValue(f, edits)} disabled={why.length > 0} reason={why.length ? tf('{name}: cannot be filled in because {reasons}.', { name: f.name, reasons: why.map(t).join(` ${t('and')} `) }) : undefined} style={style} scale={scale} />;
       })}
@@ -171,6 +177,7 @@ export const WidgetLayer = memo(function WidgetLayer({ index, geom, scale }: Pro
 });
 
 function Widget({ a, f, value, disabled, reason, style, scale }: { a: AnnotData; f: FieldInfo; value: FieldValue | undefined; disabled: boolean; reason?: string; style: React.CSSProperties; scale: number }) {
+  const t = useT();
   const set = (v: FieldValue, history = true) => useStore.getState().setFormValue(f.name, v, { history });
   const checkpoint = () => useStore.getState().armCheckpoint();
   const h = Number(style.height);
@@ -185,6 +192,16 @@ function Widget({ a, f, value, disabled, reason, style, scale }: { a: AnnotData;
   const spellCheck = !((a.fieldFlags ?? 0) & (1 << 22));
   const common = { className: 'widget', disabled, title: reason ?? f.name, onPointerDown: (e: React.PointerEvent) => e.stopPropagation() };
 
+  if (f.kind === 'text' && f.props.dateFormat && pickerFits(f.props.dateFormat) && !a.multiLine) {
+    return <DateWidget common={common} style={textStyle} lang={lang ?? ''} value={String(value ?? '')} fmt={f.props.dateFormat} set={set} checkpoint={checkpoint} disabled={disabled} scale={scale} />;
+  }
+  if (f.kind === 'image') {
+    return (
+      <button type="button" className={`widget widget-image ${f.hasImage ? 'has-image' : ''}`} style={style} disabled={disabled} title={reason ?? `${f.name}: ${t(f.hasImage ? 'Click to replace the image' : 'Click to choose an image')}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => chooseFieldImage(f.name)}>
+        {!f.hasImage && <ImagePlus size={Math.min(24 * scale, h * 0.6)} aria-hidden />}
+      </button>
+    );
+  }
   if (f.kind === 'text') {
     return a.multiLine ? (
       <textarea {...common} spellCheck={spellCheck} lang={lang} style={textStyle} value={String(value ?? '')} maxLength={a.maxLen || undefined} onFocus={checkpoint} onChange={(e) => set(e.target.value, false)} />
@@ -225,6 +242,77 @@ function Widget({ a, f, value, disabled, reason, style, scale }: { a: AnnotData;
   return null;
 }
 
+/**
+ * A date field: type the date (it is rewritten in the field's format when you leave the
+ * field), or pick it from the calendar (the button, or Alt+↓).
+ */
+function DateWidget({ common, style, lang, value, fmt, set, checkpoint, disabled, scale }: {
+  common: { className: string; disabled: boolean; title: string; onPointerDown: (e: React.PointerEvent) => void };
+  style: React.CSSProperties; lang: string; value: string; fmt: string; set: (v: FieldValue, history?: boolean) => void; checkpoint: () => void; disabled: boolean; scale: number;
+}) {
+  const t = useT();
+  const picker = useRef<HTMLInputElement>(null);
+  const h = Number(style.height);
+  const size = Math.min(h, 20 * scale);
+  const left = Number(style.left) + Number(style.width) - size;
+  const parsed = parseDate(value, fmt);
+  const open = () => {
+    const p = picker.current;
+    if (!p) return;
+    try {
+      p.showPicker();
+    } catch {
+      p.focus();
+    }
+  };
+  return (
+    <>
+      <input
+        {...common}
+        lang={lang}
+        style={{ ...style, paddingRight: disabled ? undefined : size }}
+        value={value}
+        placeholder={fmt}
+        title={`${common.title} (${fmt})`}
+        onFocus={checkpoint}
+        onChange={(e) => set(e.target.value, false)}
+        onBlur={(e) => {
+          const n = normaliseDate(e.target.value, fmt);
+          if (n !== e.target.value) set(n, false);
+        }}
+        onKeyDown={(e) => {
+          if (e.altKey && e.key === 'ArrowDown') {
+            e.preventDefault();
+            open();
+          }
+        }}
+      />
+      {!disabled && (
+        <button type="button" className="widget-date-btn" tabIndex={-1} style={{ left, top: style.top, width: size, height: h }} title={t('Choose a date')} aria-label={t('Choose a date')} onPointerDown={(e) => e.stopPropagation()} onClick={open}>
+          <Calendar size={Math.max(10, size * 0.65)} aria-hidden />
+        </button>
+      )}
+      {/* The browser's own calendar, opened by the button; it sits under the field so it opens there. */}
+      <input
+        ref={picker}
+        type="date"
+        className="widget-date-picker"
+        tabIndex={-1}
+        aria-hidden
+        disabled={disabled}
+        style={{ left: style.left, top: Number(style.top) + h, width: style.width }}
+        value={parsed ? toIso(parsed) : ''}
+        onChange={(e) => {
+          const d = fromIso(e.target.value);
+          if (!d) return;
+          checkpoint();
+          set(formatDate(d, fmt));
+        }}
+      />
+    </>
+  );
+}
+
 type DragState = { name: string; widget: number; mode: 'move' | 'resize'; x: number; y: number; orig: VRect; dx: number; dy: number; moved: boolean };
 
 /** Form design: every field widget on the page as a selectable, movable box. */
@@ -241,6 +329,8 @@ function DesignLayer({ index, geom, scale }: Props) {
   const t = useT();
 
   const boxes = fields.flatMap((f) => f.widgets.map((w, i) => ({ f, i, w })).filter(({ w }) => w.page === index));
+  const showTabs = useTabNumbers((s) => s.show);
+  const tabNo = showTabs ? new Map(tabSequence(fields, index, (r) => pdfRectToView(geom, r)).map((s, i) => [`${s.name}#${s.widget}`, i + 1])) : null;
 
   const start = (e: React.PointerEvent, name: string, widget: number, orig: VRect, mode: 'move' | 'resize', locked: boolean) => {
     if (e.button !== 0) return;
@@ -287,10 +377,10 @@ function DesignLayer({ index, geom, scale }: Props) {
             key={`${f.name}#${i}`}
             className={`field-box kind-${f.kind} ${isSel ? 'selected' : ''} ${locked ? 'locked' : ''} ${f.readOnly ? 'readonly' : ''}`}
             style={{ left: live.left * scale, top: live.top * scale, width: live.width * scale, height: live.height * scale }}
-            title={`${f.name} (${t(KIND_LABEL[f.kind])})${locked ? ` · ${t('locked')}` : ''}${f.props.readOnly ? ` · ${t('read-only')}` : ''}${f.props.required ? ` · ${t('required')}` : ''}`}
+            title={`${f.name} (${t(kindLabel(f))})${locked ? ` · ${t('locked')}` : ''}${f.props.readOnly ? ` · ${t('read-only')}` : ''}${f.props.required ? ` · ${t('required')}` : ''}`}
             onPointerDown={(e) => start(e, f.name, i, base, 'move', locked)}
           >
-            <span className="field-label">{locked && <Lock size={9} />}{f.name}{f.props.required ? ' *' : ''}</span>
+            <span className="field-label">{tabNo && <b className="tab-no" title={t('Tab order')}>{tabNo.get(`${f.name}#${i}`)}</b>}{locked && <Lock size={9} />}{f.name}{f.props.required ? ' *' : ''}</span>
             {isSel && canDesign && !locked && (
               <span className="field-handle" onPointerDown={(e) => start(e, f.name, i, base, 'resize', locked)} />
             )}
