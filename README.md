@@ -231,6 +231,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Shapes: fill and stroke colour (or none), line width; images: replace (scaled to the original's size), export any selection as a 300 dpi PNG; remove clipping paths; duplicate (Ctrl+D) and delete
 - Add text, images, rectangles, ellipses and lines to the page content itself
 - Paste an image from the clipboard with Ctrl+V (a screenshot, a picture copied in another app, or an image file copied in the file manager): it lands centred on the current page, selected for moving and resizing. With the Edit objects tool it becomes page content, otherwise an image comment
+- Insert an image from a web address (Comment › Image › Image from web address), or paste a copied image link or a picture copied from a web page. Your browser downloads it directly; this works for sites that allow other pages to load their images (CORS), and the app says when a site does not
 - Add text boxes, images and signatures as comments; watermarks; headers/footers with page numbers, dates, title and Bates numbering
 - Unicode text: Latin, Greek, Cyrillic, symbols and, when online, Chinese, Japanese and Korean
 

@@ -12,6 +12,7 @@ import DE_SAVING from './saving';
 import DE_COMPARE from './compare';
 import DE_CONSISTENCY from './consistency';
 import DE_FORMS from './forms';
+import DE_STATISTICS from './statistics';
 
 export const DE_MAIN: Record<string, string> = {
   // tabs
@@ -66,11 +67,11 @@ export const DE_MAIN: Record<string, string> = {
   // Share
   Send: 'Senden', 'Share file': 'Datei teilen', Download: 'Herunterladen', 'Attach file': 'Datei anhängen',
   // Review
-  'Comments list': 'Kommentarliste', Validate: 'Prüfen', 'Document properties': 'Dokumenteigenschaften',
+  'Comments list': 'Kommentarliste', Validate: 'Prüfen', 'Document properties': 'Dokument\u00adeigenschaften',
   // Accessibility
   Check: 'Prüfen', 'Accessibility check': 'Barrierefreiheit prüfen', Reading: 'Lesen', 'Read aloud': 'Vorlesen',
   'Stop reading': 'Vorlesen beenden', Display: 'Anzeige', 'Invert colours': 'Farben umkehren',
 };
 
-const DE: Record<string, string> = { ...DE_FORMS, ...DE_CONSISTENCY, ...DE_COMPARE, ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
+const DE: Record<string, string> = { ...DE_FORMS, ...DE_STATISTICS, ...DE_CONSISTENCY, ...DE_COMPARE, ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
 export default DE;

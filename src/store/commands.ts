@@ -689,14 +689,16 @@ export async function insertImageFromFile() {
   if (!requirePermission('annotate')) return;
   const [f] = await pickFile('image/*');
   if (!f) return;
-  await S().run('Loading image…', async () => {
-    const img = await normaliseImage(await readAsDataUrl(f));
-    // Like a stamp: it hangs on the pointer until a click places it (at most 60% of the page).
-    const vs = viewSizeOf(S().currentPage);
-    const k = Math.min(0.75, (vs.width * 0.6) / img.width, (vs.height * 0.6) / img.height);
-    const { placeCustomStamp } = await import('./contentActions');
-    placeCustomStamp({ id: uid('image'), name: f.name, src: img.src, width: img.width * k, height: img.height * k });
-  });
+  await S().run('Loading image…', () => holdImage(f, f.name));
+}
+
+/** An image that hangs on the pointer like a stamp until a click places it (at most 60% of the page). */
+export async function holdImage(blob: Blob, name: string) {
+  const img = await normaliseImage(await readAsDataUrl(blob));
+  const vs = viewSizeOf(S().currentPage);
+  const k = Math.min(0.75, (vs.width * 0.6) / img.width, (vs.height * 0.6) / img.height);
+  const { placeCustomStamp } = await import('./contentActions');
+  placeCustomStamp({ id: uid('image'), name, src: img.src, width: img.width * k, height: img.height * k });
 }
 
 // ---------------------------------------------------------------- security

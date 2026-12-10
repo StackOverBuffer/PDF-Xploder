@@ -129,6 +129,24 @@ export function imageFromClipboard(data: DataTransfer | null): File | null {
   return null;
 }
 
+/** A pasted image address (copied image link or web content): the image is downloaded and inserted like a pasted picture. */
+export async function insertImageFromUrl(url: URL) {
+  const content = S().tool === 'content';
+  if (!requirePermission(content ? 'modify' : 'annotate')) return;
+  const { fetchImageFromUrl, imageUrlMessage, ImageUrlError } = await import('../lib/imageUrl');
+  let blob: Blob;
+  try {
+    blob = await fetchImageFromUrl(url);
+  } catch (e) {
+    return S().notify(tf(imageUrlMessage(e), { status: e instanceof ImageUrlError ? (e.status ?? '') : '' }), 'error');
+  }
+  try {
+    await insertImageBlob(blob);
+  } catch {
+    S().notify('This address does not lead to an image. In your browser, right-click the image and choose “Copy image address”.', 'error');
+  }
+}
+
 /**
  * Put an image on the current page, centred and selected so it can be moved
  * and resized: as page content with the Edit Content tool (or `as: 'content'`),

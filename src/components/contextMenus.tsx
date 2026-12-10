@@ -6,6 +6,7 @@ import {
   ImageUp, Images, FileArchive, Download, Stamp, ScanText, ScanBarcode, BookmarkPlus, Link2, Layers, Hand, Camera, TextSelect,
   ZoomIn, Scissors, Copy, ClipboardPaste, Trash2, BringToFront, BoxSelect, SquareX, LayoutGrid, FilePlus2, FileOutput, Settings2,
   Pencil, Highlighter, Underline, Strikethrough, Search, MousePointer2, Type, MessageSquareText, MessageSquareOff, Ungroup, Pilcrow,
+  ChartColumn,
 } from 'lucide-react';
 import type { MenuItem } from './Menu';
 import { tr } from '../lib/i18n';
@@ -337,6 +338,7 @@ export function pageMenu(page: number, geom: PageGeom, at: Pt): MenuItem[] {
     ...selectUnder(page, geom, at),
     ...popupItems(page, geom, at),
     { label: 'Copy', icon: i(Copy), hint: 'Ctrl+C', unavailable: selected ? why('copy') : 'Select text first', onClick: () => navigator.clipboard?.writeText(selected) },
+    ...(selected.trim() ? [{ label: 'Word count', icon: i(ChartColumn), onClick: () => useDialog.getState().show('statistics', selected) }] : []),
     { label: 'Add bookmark', icon: i(BookmarkPlus), hint: 'Ctrl+Shift+B', unavailable: deniedReason(S(), 'modify') ?? undefined, onClick: () => ca.addBookmarkAt(page, userAt.y, selected) },
     null,
     ...toolItems(),
