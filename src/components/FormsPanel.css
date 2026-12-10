@@ -1,0 +1,4 @@
+/* Forms pane (FormsPanel.tsx): date fields with a calendar button, image fields with their buttons. Loaded with the pane. */
+.field-date, .field-image { display: flex; gap: 4px; }
+.field-date input:first-child { flex: 1; min-width: 0; }
+.field-date input[type=date] { width: 2.4em; flex: none; }

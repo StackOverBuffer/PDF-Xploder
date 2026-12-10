@@ -1,18 +1,19 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import {
-  MonitorDown, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
+  MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
   MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, RotateCcw, RotateCw,
-  ImagePlus, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
+  ImagePlus, ListOrdered, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
   Lock, LockOpen, PencilLine, ListChecks, SquareDashedMousePointer, TypeOutline, PencilRuler, TextCursorInput, SquareCheck,
   CircleDot, ChevronDownSquare, List, KeyRound, FileSignature, FileKey2, PanelLeft, PanelRight, Keyboard, Search, ListTree,
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
-  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows,
+  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
   Grid3x3, Magnet, Eraser,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
+import { useTabNumbers } from '../store/tabOrderView';
 import { setAllPopups } from '../store/popups';
 import { setSplit, usePanes } from '../store/panes';
 import { isFacing } from '../lib/viewLayout';
@@ -330,6 +331,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Info">
           <Btn icon={<Info size={L} />} label="Document properties" disabled={noDoc} onClick={() => show('metadata')} />
+          <Btn icon={<ChartColumn size={L} />} label="Statistics" title="Count the words, characters, pages and images of the document or of selected text" disabled={noDoc} onClick={() => show('statistics')} />
           <Btn icon={<Settings size={L} />} label="Preferences" title="Theme, language, zoom when opening, author name…" onClick={() => show('preferences')} />
         </Group>
         {!installed && (
@@ -517,7 +519,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             ];
           }} />
           <Stack>
-            <Btn size="small" icon={<ImagePlus size={I} />} label="Image" disabled={!canAnnotate} why={whyAnnotate} onClick={cmd.insertImageFromFile} />
+            <Btn size="small" icon={<ImagePlus size={I} />} label="Image" disabled={!canAnnotate} why={whyAnnotate} onClick={cmd.insertImageFromFile} menu={[
+              { label: 'Image from file…', icon: <FileImage size={14} />, onClick: cmd.insertImageFromFile },
+              { label: 'Image from web address…', icon: <Globe size={14} />, onClick: () => show('imageUrl') },
+            ]} />
             <Btn size="small" icon={<Signature size={I} />} label="Signature" disabled={!canAnnotate} why={whyAnnotate} onClick={() => show('signature')} />
             <Btn size="small" icon={<QrCode size={I} />} label="QR / Barcode" title="Insert a QR code or barcode (Code 128, EAN-13)" disabled={!canAnnotate} why={whyAnnotate} onClick={() => show('insertBarcode')} />
           </Stack>
@@ -584,6 +589,11 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             <ToolBtn size="small" tool="fieldDropdown" icon={<ChevronDownSquare size={I} />} label="Dropdown" />
             <ToolBtn size="small" tool="fieldList" icon={<List size={I} />} label="List box" />
           </Stack>
+          <Stack>
+            <ToolBtn size="small" tool="fieldDate" icon={<CalendarDays size={I} />} label="Date field" title="A text field with a date picker" />
+            <ToolBtn size="small" tool="fieldImage" icon={<ImagePlus size={I} />} label="Image field" title="A field that people fill in with a picture" />
+            <Btn size="small" icon={<ListOrdered size={I} />} label="Tab order" disabled={!canDesign} why={whyDesign} title="Set the order the Tab key moves through the fields" onClick={() => { useStore.setState({ formDesign: true, selectedField: null }); useTabNumbers.getState().set(true); }} />
+          </Stack>
         </Group>
         <Group label="Lock">
           <Btn icon={<PencilLine size={L} />} label="Make editable" disabled={!canDesign} why={whyDesign} title="Clear read-only, value locks and Locked on every field" onClick={() => cmd.makeAllFieldsEditable()} />
@@ -628,6 +638,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Convert">
           <Btn icon={<FileImage size={L} />} label="To image" title="Save pages as PNG, JPEG, WebP or TIFF images" disabled={!canCopy} why={whyCopy} onClick={() => show('exportImage')} />
+          <Btn icon={<FileType size={L} />} label="To text" title="Save the text of the pages as a plain text file" disabled={!canCopy} why={whyCopy} onClick={() => show('exportText')} />
           <ToolBtn tool="snapshot" icon={<Camera size={L} />} label="Region to image" title="Drag a box to copy that part of the page as an image" />
           <Btn icon={<Images size={L} />} label="Extract images" title="Save every image of the document in a ZIP file (JPEGs unchanged, others as PNG)" disabled={!canCopy} why={whyCopy} onClick={cleanup.extractAllImages} />
           <Btn icon={<Frame size={L} />} label="Rasterize" title="Turn the selected pages into images (text, fields and comments become part of the picture)" disabled={!canModify} why={whyModify} onClick={() => cmd.rasterizePages()} />
@@ -681,6 +692,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Document">
           <SidebarBtn tab="search" icon={<Search size={L} />} label="Search" />
           <Btn icon={<Info size={L} />} label="Document properties" disabled={noDoc} onClick={() => show('metadata')} />
+          <Btn icon={<ChartColumn size={L} />} label="Statistics" title="Count the words, characters, pages and images of the document or of selected text" disabled={noDoc} onClick={() => show('statistics')} />
         </Group>
       </>
     )}

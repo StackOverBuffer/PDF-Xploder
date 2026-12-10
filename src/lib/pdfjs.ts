@@ -37,6 +37,44 @@ const ASSETS =
         canvasMaxAreaInBytes: IMAGE_MAX_AREA_BYTES,
       };
 
+/** Bytes pdf.js asks for at a time when it reads a document in pieces (openPdfInPieces). */
+const PIECE_BYTES = 256 * 1024;
+
+/**
+ * Open a document with pdf.js reading `bytes` in pieces, as it would read a file from a
+ * server: it asks for the parts it needs (the cross-reference table, the page tree, the
+ * objects it is asked about) and the rest stays where it is. For a quick look at a big file
+ * that the caller keeps anyway, such as the check of a file about to be saved: opening a
+ * 300 MB scan this way reads a few hundred kilobytes instead of copying all of it to the
+ * pdf.js worker. Not for drawing pages: every picture would be fetched piece by piece.
+ * The caller must not change `bytes` until the document is closed.
+ */
+export async function openPdfInPieces(
+  bytes: Uint8Array,
+  askPassword: (retry: boolean) => string | null | Promise<string | null>,
+): Promise<{ pdf: PDFDocumentProxy; password?: string }> {
+  const range = new pdfjs.PDFDataRangeTransport(bytes.byteLength, null);
+  // Each piece is copied as it is sent (a slice), so the caller's buffer is never handed over.
+  range.requestDataRange = (begin: number, end: number) => range.onDataRange(begin, bytes.slice(begin, end));
+  let password: string | undefined;
+  const task = pdfjs.getDocument({ range, rangeChunkSize: PIECE_BYTES, disableAutoFetch: true, disableStream: true, worker: worker(), ...ASSETS });
+  task.onPassword = async (update: (pw: string) => void, reason: number) => {
+    const pw = await askPassword(reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD);
+    if (pw === null) {
+      task.destroy();
+      return;
+    }
+    password = pw;
+    update(pw);
+  };
+  try {
+    return { pdf: await task.promise, password };
+  } catch (e) {
+    if (password === undefined && (e as Error)?.name === 'PasswordException') throw new PasswordCancelled();
+    throw e;
+  }
+}
+
 /**
  * Open a document with pdf.js. pdf.js transfers the buffer it is given to its
  * worker, so always hand it a copy and keep the original for pdf-lib.

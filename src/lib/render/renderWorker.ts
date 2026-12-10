@@ -13,6 +13,7 @@ import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { IMAGE_MAX_AREA_BYTES, type RenderReply, type RenderRequest } from './protocol';
+import { pageBuffer } from './pageBuffer';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 /**
@@ -124,6 +125,8 @@ function open(m: Extract<RenderRequest, { type: 'open' }>, data: Uint8Array): Pr
 }
 
 const fonts = (self as unknown as { fonts?: FontFaceSet }).fonts;
+/** Pages drawn here last keep what pdf.js decoded for them; older ones let go of it (see pageBuffer.ts). */
+const decoded = pageBuffer();
 const running = new Map<number, { cancel(): void }>();
 /** Renders cancelled before they started (the request was still waiting for its document). */
 const cancelledEarly = new Set<number>();
@@ -171,6 +174,7 @@ self.onmessage = async (e: MessageEvent<RenderRequest>) => {
       await task.promise;
     } finally {
       running.delete(m.id);
+      decoded.drawn(page);
     }
     if (cancelled) throw new Error('cancelled');
     if (d.needsDom) throw new Error('fallback');
