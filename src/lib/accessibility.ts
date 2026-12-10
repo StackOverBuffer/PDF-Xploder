@@ -54,7 +54,7 @@ export async function checkAccessibility(bytes: Uint8Array, pageText: number[], 
     out.push({
       id: 'fields', label: tr('Form field descriptions'), status: fieldsWithoutTooltip.length ? 'warn' : 'pass',
       detail: fieldsWithoutTooltip.length
-        ? tf('{n} field(s) have no tooltip: {names}.', { n: fieldsWithoutTooltip.length, names: `${fieldsWithoutTooltip.slice(0, 5).join(', ')}${fieldsWithoutTooltip.length > 5 ? ', …' : ''}` })
+        ? tf('{n} field(s) [has|have] no tooltip: {names}.', { n: fieldsWithoutTooltip.length, names: `${fieldsWithoutTooltip.slice(0, 5).join(', ')}${fieldsWithoutTooltip.length > 5 ? ', …' : ''}` })
         : tr('Every form field has a tooltip.'),
     });
   }

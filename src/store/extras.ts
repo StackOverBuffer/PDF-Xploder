@@ -144,7 +144,7 @@ export async function insertImageBlob(blob: Blob, as: 'auto' | 'comment' | 'cont
 
 // ---------------------------------------------------------------- comments
 
-/** The comments as a generated PDF document (Review → Summarize comments). */
+/** The comments as a generated PDF document (Review › Summarize comments). */
 export async function summarizeComments(o: { includeReplies: boolean }) {
   const s = S();
   const byPage = s.pageIds.flatMap((id, i) => (s.annotations[id]?.length ? [{ page: i + 1, list: s.annotations[id] }] : []));
@@ -157,7 +157,7 @@ export async function summarizeComments(o: { includeReplies: boolean }) {
   });
 }
 
-/** The comments as a CSV file for spreadsheets (Review → Export comments CSV). */
+/** The comments as a CSV file for spreadsheets (Review › Export comments CSV). */
 export async function exportCommentsCsv() {
   const s = S();
   const { commentBody, commentsCsv } = await import('../lib/commentSummary');
@@ -221,7 +221,7 @@ export async function attachFiles() {
 }
 
 export async function deleteAttachment(a: att.AttachmentInfo) {
-  if (!requirePermission('modify') || !(await ask({ message: tf('Remove the attachment “{name}”?', { name: a.fileName }), ok: 'Remove', danger: true }))) return;
+  if (!requirePermission('modify') || !(await ask({ title: 'Remove attachment', message: tf('Remove the attachment “{name}”?', { name: a.fileName }), ok: 'Remove', danger: true }))) return;
   await S().run('Removing attachment…', async () => {
     await S().commitBytes(await att.removeAttachment(S().bytes!, a.key));
     useExtras.setState((x) => ({ attachmentsVersion: x.attachmentsVersion + 1 }));

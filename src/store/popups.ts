@@ -38,7 +38,7 @@ export function placePopup(pageId: string, id: string, rect: Rect, opts: { histo
   if (hit) S().updateAnnotation(pageId, id, { popup: { open: hit.a.popup?.open ?? true, rect } }, opts);
 }
 
-/** Open the popups of every comment with text ("Open All Popups"), or close them all; in one update. */
+/** Open the popups of every comment with text ("Open all popups"), or close them all; in one update. */
 export function setAllPopups(open: boolean) {
   const s = S();
   const annotations = { ...s.annotations };

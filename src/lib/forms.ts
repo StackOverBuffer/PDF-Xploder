@@ -436,7 +436,7 @@ export function fillBlockers(f: FieldInfo): string[] {
   const out: string[] = [];
   if (f.props.readOnly) out.push('it is marked read-only');
   if (f.props.lockedContents) out.push('its value is locked');
-  if (f.kind === 'signature') out.push('it is a signature field (use Protect → Sign)');
+  if (f.kind === 'signature') out.push('it is a signature field (use Protect › Sign)');
   if (f.kind === 'button' || f.kind === 'other') out.push('this field type cannot be filled in here');
   return out;
 }

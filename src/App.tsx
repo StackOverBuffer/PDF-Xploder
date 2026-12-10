@@ -45,7 +45,7 @@ import { countFields } from './lib/pdfjs';
 import type { FieldInfo } from './lib/pdfOps';
 import { ops as opsW } from './lib/worker';
 import type { Tool } from './lib/types';
-import { useLang, useT } from './lib/i18n';
+import { formatDate, useLang, useT } from './lib/i18n';
 import { setPrefs, usePrefs } from './lib/prefs';
 import { PaneResizer } from './components/PaneResizer';
 import { LICENSE_URL, SOURCE_URL } from './lib/project';
@@ -57,7 +57,7 @@ import { onOfflineNotice } from './lib/offline/notice';
 onOfflineNotice((message) => useStore.getState().notify(message, 'error'));
 
 const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
-  { tab: 'pages', icon: LayoutGrid, label: 'Pages' },
+  { tab: 'pages', icon: LayoutGrid, label: 'Thumbnails' },
   { tab: 'outline', icon: ListTree, label: 'Bookmarks' },
   { tab: 'comments', icon: MessageSquare, label: 'Comments' },
   { tab: 'attachments', icon: Paperclip, label: 'Attachments' },
@@ -210,7 +210,7 @@ function useShortcuts() {
   }, []);
 }
 
-/** The viewer, or two of the same document (View → Split). The pane that stays on its own keeps its position. */
+/** The viewer, or two of the same document (View › Split). The pane that stays on its own keeps its position. */
 function ViewerPanes() {
   const split = usePanes((p) => p.split);
   const active = usePanes((p) => p.active);
@@ -259,7 +259,7 @@ function Welcome() {
                 <li key={r.name}>
                   <button onClick={() => cmd.openRecent(r)} title={r.handle ? r.name : t('This browser asks you to choose the file again')}>
                     <FileText size={16} /> <span className="welcome-recent-name">{r.name}</span>
-                    <span className="muted small">{new Date(r.openedAt).toLocaleDateString()}</span>
+                    <span className="muted small">{formatDate(r.openedAt)}</span>
                   </button>
                 </li>
               ))}

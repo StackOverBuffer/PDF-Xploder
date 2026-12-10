@@ -44,7 +44,7 @@ const DE: Record<string, string> = {
   'Removing hidden text…': 'Versteckter Text wird entfernt…',
   'No hidden text found.': 'Kein versteckter Text gefunden.',
   'Removed {n} piece(s) of hidden text.': '{n} versteckte Textstelle(n) entfernt.',
-  'Marked for redaction. Check the marks, then use Protect → Apply.': 'Zum Schwärzen markiert. Prüfen Sie die Markierungen und wählen Sie dann Schützen → Anwenden.',
+  'Marked for redaction. Check the marks, then use Protect › Apply.': 'Zum Schwärzen markiert. Prüfen Sie die Markierungen und wählen Sie dann Schützen › Anwenden.',
   'Removing older versions…': 'Ältere Versionen werden entfernt…',
   'Older versions removed. Save the document to write the change to the file.':
     'Ältere Versionen entfernt. Speichern Sie das Dokument, um die Änderung in die Datei zu schreiben.',

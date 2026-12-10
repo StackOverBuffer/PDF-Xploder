@@ -18,7 +18,7 @@ const S = () => useStore.getState();
 /** Rewriting the file breaks digital signatures: ask first. */
 export async function okToRewrite(): Promise<boolean> {
   if (!hasSignature(S().bytes!)) return true;
-  return ask({ message: tr('This document is digitally signed. Changing it this way invalidates the signatures.'), ok: 'Continue', danger: true });
+  return ask({ title: 'Signed document', message: tr('This document is digitally signed. Changing it this way invalidates the signatures.'), ok: 'Continue', danger: true });
 }
 
 /** A comment with its colours in grey (pictures in comments keep theirs). */

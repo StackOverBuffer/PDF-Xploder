@@ -54,7 +54,7 @@ function Headings({ close }: { close: () => void }) {
   const t = useT();
   const ps = usePageScope('document');
   const [levels, setLevels] = useState(3);
-  const [mode, setMode] = useState<bc.GenerateMode>('replace');
+  const [mode, setMode] = useState<bc.GenerateMode>('append');
   return (
     <Modal title={t('Generate bookmarks from page text')} onClose={close} footer={<Footer close={close} disabled={!ps.pages.length} ok={() => bc.bookmarksFromHeadings(ps.pages, levels, mode)} label="Generate" />}>
       <p className="muted small">{t('Lines set in a larger font than the body text become bookmarks; the largest size is the top level.')}</p>
@@ -69,7 +69,7 @@ function FromToc({ close }: { close: () => void }) {
   const t = useT();
   const ps = usePageScope('target');
   const [offset, setOffset] = useState(0);
-  const [mode, setMode] = useState<bc.GenerateMode>('replace');
+  const [mode, setMode] = useState<bc.GenerateMode>('append');
   return (
     <Modal title={t('Generate bookmarks from table of contents')} onClose={close} footer={<Footer close={close} disabled={!ps.pages.length} ok={() => bc.bookmarksFromToc(ps.pages, offset, mode)} label="Generate" />}>
       <p className="muted small">{t('Reads entries like “2.1 Title ........ 17”; numbering or indentation sets the level.')}</p>
@@ -84,7 +84,7 @@ function FromToc({ close }: { close: () => void }) {
 function FromText({ close }: { close: () => void }) {
   const t = useT();
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<bc.GenerateMode>('replace');
+  const [mode, setMode] = useState<bc.GenerateMode>('append');
   const load = async () => {
     const [f] = await pickFile('.txt,text/plain');
     if (f) setText(await f.text());
@@ -93,7 +93,7 @@ function FromText({ close }: { close: () => void }) {
     <Modal wide title={t('Generate bookmarks from a text file')} onClose={close} footer={<Footer close={close} ok={() => bc.bookmarksFromText(text, mode)} label="Generate" disabled={!text.trim()} />}>
       <p className="muted small">{t('One bookmark per line; indent with tabs for sub-bookmarks; put the page number at the end after a tab or “|”.')}</p>
       <div className="row"><span /><button onClick={load}>{t('Open text file…')}</button></div>
-      <textarea className="mono" rows={12} style={{ width: '100%', boxSizing: 'border-box' }} value={text} placeholder={'Kapitel 1\t1\n\tAbschnitt 1.1\t2\nKapitel 2\t5'} onChange={(e) => setText(e.target.value)} />
+      <textarea className="mono" rows={12} style={{ width: '100%', boxSizing: 'border-box' }} value={text} placeholder={t('Chapter 1\t1\n\tSection 1.1\t2\nChapter 2\t5')} onChange={(e) => setText(e.target.value)} />
       <ModeChoice mode={mode} setMode={setMode} />
     </Modal>
   );
@@ -142,7 +142,7 @@ function AddText({ close }: { close: () => void }) {
   return (
     <Modal title={t('Add text to bookmark titles')} onClose={close} footer={<Footer close={close} ok={() => bc.addText(prefix, suffix)} label="Apply" disabled={!prefix && !suffix} />}>
       <Row label="Before the title"><input value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="{n}. " /></Row>
-      <Row label="After the title"><input value={suffix} onChange={(e) => setSuffix(e.target.value)} placeholder=" (S. {page})" /></Row>
+      <Row label="After the title"><input value={suffix} onChange={(e) => setSuffix(e.target.value)} placeholder={` ${t('(p. {page})')}`} /></Row>
       <p className="muted small">{t('{page} is replaced by the page number, {n} by a running number.')}</p>
     </Modal>
   );

@@ -12,7 +12,7 @@ const DE_SPELLING: Record<string, string> = {
   'Loading the dictionary and checking…': 'Wörterbuch wird geladen und geprüft…',
   'Checking…': 'Wird geprüft…',
   'No spelling mistakes found.': 'Keine Rechtschreibfehler gefunden.',
-  '{n} unknown word(s)': '{n} unbekannte(s) Wort/Wörter',
+  '{n} unknown word(s)': '{n} unbekannte[s Wort|Wörter]',
   'in a comment': 'in einem Kommentar',
   Suggestions: 'Vorschläge',
   'Looking for suggestions…': 'Vorschläge werden gesucht…',

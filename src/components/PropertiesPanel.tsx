@@ -9,7 +9,7 @@ import { ANNOT_LABELS } from '../lib/annotGeom';
 import { FieldProperties } from './FieldProperties';
 import { ContentProperties } from './ContentProperties';
 import { makeAllFieldsEditable, setAllFieldsLocked } from '../store/commands';
-import { tf, useLang, useT } from '../lib/i18n';
+import { formatDateTime, tf, useLang, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
 
 /** `t(key)`, or `en` while `key` has no translation: for words whose plain key ("Fill") means something else in the ribbon. */
@@ -27,7 +27,7 @@ function FormDesignHelp() {
     <div className="props-body">
       <div className="props-head"><b>{t('Edit form')}</b></div>
       <p className="muted small">{t('Click a field to change its properties; drag it to move it, or use the field tools to add new ones.')}</p>
-      {!canDesign && <p className="error-text small">{t(canFill ? 'This document’s security settings do not allow changing form fields. Unlock it with the permissions password (Protect → Permissions).' : 'This document’s security settings do not allow changing form fields or filling them in. Unlock it with the permissions password (Protect → Permissions).')}</p>}
+      {!canDesign && <p className="error-text small">{t(canFill ? 'This document’s security settings do not allow changing form fields. Unlock it with the permissions password (Protect › Permissions).' : 'This document’s security settings do not allow changing form fields or filling them in. Unlock it with the permissions password (Protect › Permissions).')}</p>}
       {(locked > 0 || readOnly > 0 || valueLocked > 0) && (
         <div className="notice">
           <p className="small"><b>{t('Some fields are protected by the document:')}</b></p>
@@ -212,7 +212,7 @@ function AnnotationProps({ pageId, a }: { pageId: string; a: Annotation }) {
     <fieldset disabled={!editable} className="props-body">
       <div className="props-head">
         <b>{a.subject ?? t(measureOf(a) ? MEASURE_LABELS[measureOf(a)!.kind] : ANNOT_LABELS[a.type])}</b>
-        <span className="muted small">{a.author} · {new Date(a.createdAt).toLocaleString()}</span>
+        <span className="muted small">{a.author} · {formatDateTime(a.createdAt)}</span>
       </div>
       {/* Another program's stamp keeps its own drawing: no colour or label to choose. */}
       {!(a.type === 'stamp' && a.appearance) && <StyleEditor type={a.type} style={style} onChange={onStyle} />}
@@ -239,7 +239,7 @@ function AnnotationProps({ pageId, a }: { pageId: string; a: Annotation }) {
         </label>
       )}
       <Replies a={a} pageId={pageId} />
-      {a.type === 'redact' && <p className="muted small">{t('Redaction marks are only previews. Use')} <b>{t('Protect → Apply redactions')}</b> {t('to permanently remove the content underneath.')}</p>}
+      {a.type === 'redact' && <p className="muted small">{t('Redaction marks are only previews. Use')} <b>{t('Protect › Apply redactions')}</b> {t('to permanently remove the content underneath.')}</p>}
       <button className="danger" onClick={() => useStore.getState().deleteAnnotation(pageId, a.id)}><Trash2 size={14} /> {t('Delete')}</button>
     </fieldset>
   );
@@ -265,7 +265,7 @@ function Replies({ a, pageId }: { a: Annotation; pageId: string }) {
         <div key={r.id} className="reply-item">
           <div className="reply-head">
             <b>{r.author || t('Unknown')}</b>
-            <span className="muted small">{new Date(r.createdAt).toLocaleString()}</span>
+            <span className="muted small">{formatDateTime(r.createdAt)}</span>
             <button className="icon-btn" title={t('Delete reply')} aria-label={t('Delete reply')} onClick={() => useStore.getState().updateAnnotation(pageId, a.id, { replies: replies.filter((x) => x.id !== r.id) })}><Trash2 size={12} /></button>
           </div>
           <div className="reply-text">{r.text}</div>
@@ -284,8 +284,8 @@ function Replies({ a, pageId }: { a: Annotation; pageId: string }) {
 
 const TOOL_NAMES: Record<string, string> = {
   highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikeout', ink: 'Pencil', rect: 'Rectangle', ellipse: 'Ellipse',
-  line: 'Line', arrow: 'Arrow', polygon: 'Polygon', polyline: 'Polyline', cloud: 'Cloud', text: 'Text box', note: 'Sticky note', stamp: 'Stamp', redact: 'Redact', sign: 'Signature', fieldText: 'Text field', fieldCheckbox: 'Check box', fieldDropdown: 'Dropdown', fieldList: 'List box', fieldRadio: 'Radio button',
-  signCheck: 'Check', signCross: 'Cross', signDate: 'Date', signInitials: 'Initials',
+  line: 'Line', arrow: 'Arrow', polygon: 'Polygon', polyline: 'Polyline', cloud: 'Cloud', text: 'Text box', note: 'Note', stamp: 'Stamp', redact: 'Redact', sign: 'Signature', fieldText: 'Text field', fieldCheckbox: 'Check box', fieldDropdown: 'Dropdown', fieldList: 'List box', fieldRadio: 'Radio button',
+  signCheck: 'Check mark', signCross: 'Cross', signDate: 'Date', signInitials: 'Initials',
 };
 
 const TOOL_HINTS: Record<string, string> = {

@@ -24,7 +24,7 @@ import { useDialog } from './Dialogs';
 import { STAMPS } from '../lib/fillSign';
 import { goToHit, openSearch } from './SearchPanel';
 import { customStamps, deleteCustomStamp, placeCustomStamp, usePendingStamp } from '../store/contentActions';
-import { tf, tooltip, tr, useLang, useT } from '../lib/i18n';
+import { formatDate, tf, tooltip, tr, useLang, useT } from '../lib/i18n';
 import { installApp, usePwa } from '../lib/pwa';
 import { CommandSearch } from './CommandSearch';
 import { exportMeasurementsCsv } from '../store/measureCommands';
@@ -97,7 +97,13 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => ro.disconnect();
+    // Organize and Bookmarks load lazily: fit again once their groups are in.
+    const mo = new MutationObserver(fit);
+    mo.observe(el, { childList: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [tab, lang]);
   // Tabs that do not fit are reachable from a list at the end of the row.
   const tabsRef = useRef<HTMLElement>(null);
@@ -134,12 +140,12 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
           <span className="channel-badge" title={t('Development version, built from the dev branch')}>DEV</span>
         )}
         <div className="quick">
-          <button title={`${t('Open')} (Ctrl+O)`} onClick={cmd.openFromDialog}><FolderOpen size={16} /></button>
+          <button title={tooltip(t('Open'), 'Ctrl+O')} onClick={cmd.openFromDialog}><FolderOpen size={16} /></button>
           <button title={tooltip(t('Save'), 'Ctrl+S', noDoc && t('Open a document first'))} disabled={noDoc} onClick={cmd.save}><Save size={16} /></button>
           <button title={tooltip(t('Print'), 'Ctrl+P', whyPrint)} disabled={!canPrint} onClick={cmd.print}><Printer size={16} /></button>
-          <button title={tooltip(t('Undo (Ctrl+Z)'), undefined, !canUndo && t(noDoc ? 'Open a document first' : 'Nothing to undo'))} disabled={!canUndo} onClick={() => S().run('Undoing…', () => S().undo())}><Undo2 size={16} /></button>
+          <button title={tooltip(t('Undo'), 'Ctrl+Z', !canUndo && t(noDoc ? 'Open a document first' : 'Nothing to undo'))} disabled={!canUndo} onClick={() => S().run('Undoing…', () => S().undo())}><Undo2 size={16} /></button>
           <UndoHistory disabled={!canUndo} />
-          <button title={tooltip(t('Redo (Ctrl+Y)'), undefined, !canRedo && t(noDoc ? 'Open a document first' : 'Nothing to redo'))} disabled={!canRedo} onClick={() => S().run('Redoing…', () => S().redo())}><Redo2 size={16} /></button>
+          <button title={tooltip(t('Redo'), 'Ctrl+Y', !canRedo && t(noDoc ? 'Open a document first' : 'Nothing to redo'))} disabled={!canRedo} onClick={() => S().run('Redoing…', () => S().redo())}><Redo2 size={16} /></button>
         </div>
         <div className="doc-title">{fileName ? `${fileName}${dirty ? ' •' : ''}` : ''}{hasDoc && !editable ? ' (read-only)' : ''}</div>
       </div>
@@ -199,7 +205,7 @@ export function Ribbon({ showProps, toggleProps }: { showProps: boolean; toggleP
 export function recentMenu(recent: RecentFile[]): MenuItem[] {
   if (!recent.length) return [{ label: 'No recent files', disabled: true }];
   return [
-    ...recent.map((r): MenuItem => ({ label: r.name, value: '', hint: new Date(r.openedAt).toLocaleDateString(), icon: <FileText size={14} />, onClick: () => cmd.openRecent(r) })),
+    ...recent.map((r): MenuItem => ({ label: r.name, value: '', hint: formatDate(r.openedAt), icon: <FileText size={14} />, onClick: () => cmd.openRecent(r) })),
     null,
     { label: 'Clear list', icon: <Trash2 size={14} />, onClick: () => forgetRecent() },
   ];
@@ -290,9 +296,9 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
       <>
         <Group label="Document">
           <Btn icon={<FilePlus size={L} />} label="New" onClick={cmd.newDocument} menu={[
-            { label: 'Blank Document', icon: <FilePlus size={14} />, onClick: cmd.newDocument },
-            { label: 'From Markdown or Text File…', icon: <FileText size={14} />, onClick: cmd.newFromTextFiles },
-            { label: 'From Images…', icon: <ImagePlus size={14} />, onClick: newFromImages },
+            { label: 'Blank document', icon: <FilePlus size={14} />, onClick: cmd.newDocument },
+            { label: 'From Markdown or text file…', icon: <FileText size={14} />, onClick: cmd.newFromTextFiles },
+            { label: 'From images…', icon: <ImagePlus size={14} />, onClick: newFromImages },
           ]} />
           <Btn icon={<FolderOpen size={L} />} label="Open" onClick={cmd.openFromDialog} />
           <Btn icon={<Save size={L} />} label="Save" disabled={noDoc} onClick={cmd.save} />
@@ -303,7 +309,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<History size={L} />} label="Recent" menu={() => recentMenu(recent)} />
           <Btn
             icon={<ArchiveRestore size={L} />}
-            label="Restore session"
+            label="Remember documents"
             active={sessionOn}
             title="Keep the open documents, with unsaved changes, in this browser and reopen them at the next start (password-protected documents are not kept)"
             onClick={() => setSessionEnabled(!sessionOn)}
@@ -317,7 +323,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<Files size={L} />} label="Batch" title="Process many PDF files at once: OCR, compress, watermark, Bates numbers" onClick={() => show('batch')} />
         </Group>
         <Group label="Info">
-          <Btn icon={<Info size={L} />} label="Properties" disabled={noDoc} onClick={() => show('metadata')} />
+          <Btn icon={<Info size={L} />} label="Document properties" disabled={noDoc} onClick={() => show('metadata')} />
           <Btn icon={<Settings size={L} />} label="Preferences" title="Theme, language, zoom when opening, author name…" onClick={() => show('preferences')} />
         </Group>
         {!installed && (
@@ -338,8 +344,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
       <>
         <Group label="Tools">
           <ToolBtn tool="hand" icon={<Hand size={L} />} label="Hand" keys="H" />
-          <ToolBtn tool="selectText" icon={<TextSelect size={L} />} label="Select Text" keys="X" title="Drag a box to select text. On a scan the text in the box is recognised (OCR) and copied; hold Alt to recognise any area." />
-          <ToolBtn tool="select" icon={<MousePointer2 size={L} />} label="Edit Comments" keys="V" />
+          <ToolBtn tool="selectText" icon={<TextSelect size={L} />} label="Select text" keys="X" title="Drag a box to select text. On a scan the text in the box is recognised (OCR) and copied; hold Alt to recognise any area." />
+          <ToolBtn tool="select" icon={<MousePointer2 size={L} />} label="Edit comments" keys="V" />
           <Stack>
             <ToolBtn tool="snapshot" size="small" icon={<Camera size={I} />} label="Snapshot" keys="G" menu={[
               { label: 'Snapshot tool', icon: <Camera size={14} />, hint: 'G', disabled: !canCopy, unavailable: whyCopy ?? undefined, onClick: () => S().setTool('snapshot') },
@@ -384,8 +390,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           </Stack>
         </Group>
         <Group label="Objects">
-          <Btn icon={<Type size={L} />} label="Edit Text" active={contentTool && contentFilter === 'text'} disabled={noDoc} onClick={() => editObjects('text')} />
-          <Btn icon={<SquareDashedMousePointer size={L} />} label="Edit Objects" active={contentTool && contentFilter !== 'text'} disabled={noDoc} onClick={() => editObjects(contentFilter === 'text' ? 'all' : contentFilter)} menu={objectMenu} />
+          <Btn icon={<Type size={L} />} label="Edit text" active={contentTool && contentFilter === 'text'} disabled={noDoc} onClick={() => editObjects('text')} />
+          <Btn icon={<SquareDashedMousePointer size={L} />} label="Edit objects" active={contentTool && contentFilter !== 'text'} disabled={noDoc} onClick={() => editObjects(contentFilter === 'text' ? 'all' : contentFilter)} menu={objectMenu} />
           <Btn icon={<SquarePlus size={L} />} label="Add" active={tool === 'contentText' || tool === 'contentRect' || tool === 'contentEllipse' || tool === 'contentLine'} disabled={!canModify} why={whyModify} menu={addMenu} />
           <Btn icon={<BoxSelect size={L} />} label="Select" disabled={noDoc} menu={selectMenu} />
         </Group>
@@ -427,7 +433,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             <Btn size="small" icon={<BookOpenText size={I} />} label="Continuous facing" title="Two pages side by side, all spreads one below the other" active={pageLayout === 'continuousFacing'} disabled={noDoc} onClick={() => setPrefs({ pageLayout: 'continuousFacing' })} />
             <Btn size="small" icon={<Book size={I} />} label="Cover page" title="In the facing layouts, show the first page on its own, as a book's cover" active={coverPage} disabled={noDoc || !isFacing(pageLayout)} why={noDoc ? null : 'Only in the facing layouts'} onClick={() => setPrefs({ coverPage: !coverPage })} />
           </Stack>
-          <Btn icon={<Columns2 size={L} />} label="Split" title="The document in two panes, each with its own zoom and position" active={split !== 'none'} disabled={noDoc} menu={[
+          <Btn icon={<Columns2 size={L} />} label="Split view" title="The document in two panes, each with its own zoom and position" active={split !== 'none'} disabled={noDoc} menu={[
             { label: 'No split', checked: split === 'none', onClick: () => setSplit('none') },
             { label: 'Side by side', checked: split === 'sideBySide', onClick: () => setSplit('sideBySide') },
             { label: 'One above the other', checked: split === 'stacked', onClick: () => setSplit('stacked') },
@@ -438,7 +444,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<RotateCw size={L} />} label="Rotate view right" disabled={noDoc} onClick={() => S().rotateView(90)} />
         </Group>
         <Group label="Reading">
-          <Btn icon={<Fullscreen size={L} />} label="Full Screen" keys="Ctrl+L" title="One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves" active={fullScreen} disabled={noDoc} onClick={toggleFullScreen} />
+          <Btn icon={<Fullscreen size={L} />} label="Full screen" keys="Ctrl+L" title="One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves" active={fullScreen} disabled={noDoc} onClick={toggleFullScreen} />
           <Btn icon={<ChevronsDown size={L} />} label="Autoscroll" keys="Ctrl+Shift+H" title="Scroll through the document by itself; Space pauses, + and − change the speed" active={autoscroll} disabled={noDoc} onClick={toggleAutoscroll} />
         </Group>
         <Group label="Interface">
@@ -492,8 +498,8 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
               null,
               ...(custom.length
                 ? custom.map((c): MenuItem => ({ label: c.name, icon: <img className="stamp-thumb" src={c.src} alt="" />, disabled: !canAnnotate, unavailable: whyAnnotate ?? undefined, onClick: () => placeCustomStamp(c) }))
-                : [{ label: 'No custom stamps yet', disabled: true, hint: 'Right-click objects → New Stamp from Selection' } as MenuItem]),
-              ...(custom.length ? [{ label: 'Delete custom stamp', submenu: custom.map((c): MenuItem => ({ label: c.name, onClick: async () => (await ask({ message: `${tr('Delete')} “${c.name}”?`, ok: 'Delete', danger: true })) && deleteCustomStamp(c.id) })) } as MenuItem] : []),
+                : [{ label: 'No custom stamps yet', disabled: true, hint: 'Right-click objects › New Stamp from Selection' } as MenuItem]),
+              ...(custom.length ? [{ label: 'Delete custom stamp', submenu: custom.map((c): MenuItem => ({ label: c.name, onClick: async () => (await ask({ title: 'Delete custom stamp', message: `${tr('Delete')} “${c.name}”?`, ok: 'Delete', danger: true })) && deleteCustomStamp(c.id) })) } as MenuItem] : []),
             ];
           }} />
           <Stack>
@@ -503,7 +509,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           </Stack>
         </Group>
         <Group label="Fill & Sign">
-          <ToolBtn tool="signCheck" icon={<Check size={L} />} label="Check" />
+          <ToolBtn tool="signCheck" icon={<Check size={L} />} label="Check mark" />
           <ToolBtn tool="signCross" icon={<X size={L} />} label="Cross" />
           <ToolBtn tool="signDate" icon={<CalendarDays size={L} />} label="Date" />
           <ToolBtn tool="signInitials" icon={<PenLine size={L} />} label="Initials" />
@@ -523,7 +529,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             <Btn size="small" icon={<MessageSquareText size={I} />} label="Open all popups" title="Open the popups of all comments that contain text" disabled={noDoc} onClick={() => setAllPopups(true)} />
             <Btn size="small" icon={<MessageSquareOff size={I} />} label="Close all popups" disabled={noDoc} onClick={() => setAllPopups(false)} />
           </Stack>
-          <Btn icon={<Layers size={L} />} label="Flatten" disabled={!canModify} why={whyModify} onClick={cmd.flattenAnnotations} />
+          <Btn icon={<Layers size={L} />} label="Flatten comments" disabled={!canModify} why={whyModify} onClick={cmd.flattenAnnotations} />
         </Group>
       </>
     )}
@@ -573,7 +579,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           </Stack>
         </Group>
         <Group label="Finish">
-          <Btn icon={<Layers size={L} />} label="Flatten form" disabled={!canModify} why={whyModify} onClick={async () => (await ask({ message: tr('Flatten the form? Fields will no longer be editable.'), ok: 'Flatten form' })) && cmd.fillForm(true)} />
+          <Btn icon={<Layers size={L} />} label="Flatten form" disabled={!canModify} why={whyModify} onClick={async () => (await ask({ title: 'Flatten form', message: tr('Flatten the form? Fields will no longer be editable.'), ok: 'Flatten form', danger: true })) && cmd.fillForm(true)} />
         </Group>
       </>
     )}
@@ -616,7 +622,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Flatten">
           <Btn icon={<Layers size={L} />} label="Flatten comments" disabled={!canModify} why={whyModify} onClick={cmd.flattenAnnotations} />
-          <Btn icon={<FormInput size={L} />} label="Flatten form" disabled={!canModify} why={whyModify} onClick={async () => (await ask({ message: tr('Flatten the form? Fields will no longer be editable.'), ok: 'Flatten form' })) && cmd.fillForm(true)} />
+          <Btn icon={<FormInput size={L} />} label="Flatten form" disabled={!canModify} why={whyModify} onClick={async () => (await ask({ title: 'Flatten form', message: tr('Flatten the form? Fields will no longer be editable.'), ok: 'Flatten form', danger: true })) && cmd.fillForm(true)} />
           <Btn icon={<SaveAll size={L} />} label="Flattened copy" title="Save a copy with comments burnt into the pages" disabled={noDoc} onClick={cmd.saveFlattenedCopy} />
         </Group>
       </>
@@ -627,7 +633,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<Share2 size={L} />} label="Share file" title="Send the PDF with another app (mail, messenger…)" disabled={noDoc} onClick={extra.shareFile} />
           <Btn icon={<ScanEye size={L} />} label="Hidden content" title="Find text the pages do not show (under boxes, white, tiny, off the page) and older versions left in the file" disabled={noDoc} onClick={() => show('hiddenContent')} />
           <Btn icon={<FileArchive size={L} />} label="Compress" title="Make the file smaller: recompress images, remove unused objects" disabled={!canModify} why={whyModify} onClick={() => show('optimize')} />
-          <Btn icon={<SaveAll size={L} />} label="Download" disabled={noDoc} onClick={cmd.saveAs} />
+          <Btn icon={<SaveAll size={L} />} label="Save as" disabled={noDoc} onClick={cmd.saveAs} />
           <Btn icon={<Printer size={L} />} label="Print" disabled={!canPrint} why={whyPrint} onClick={cmd.print} />
         </Group>
         <Group label="Attachments">

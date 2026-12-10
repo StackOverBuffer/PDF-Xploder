@@ -2,13 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as Reac
 import { userMessage } from '../lib/errors';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
-import { uid, useStore } from '../store/store';
+import { isDefaultAuthor, uid, useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import * as cmd from '../store/commands';
 import { getMetadata, type Metadata } from '../lib/pdfOps';
 import { fixAccessibility, runAccessibilityCheck, saveInitials, summarizeComments } from '../store/extras';
 import type { CheckResult } from '../lib/accessibility';
-import { tf, useLang, useT } from '../lib/i18n';
+import { keyLabel, tf, useLang, useT } from '../lib/i18n';
+import { pickFile } from '../lib/download';
 import type { SignPlacement } from './SecurityDialogs';
 import type { Annotation } from '../lib/types';
 import type { OrganizeDialogName } from './OrganizeDialogs';
@@ -289,7 +290,7 @@ interface Box {
 
 function SignatureDialog({ close }: { close: () => void }) {
   const [mode, setMode] = useState<'draw' | 'type' | 'upload'>('draw');
-  const [typed, setTyped] = useState(useStore.getState().author === 'Guest' ? '' : useStore.getState().author);
+  const [typed, setTyped] = useState(isDefaultAuthor(useStore.getState().author) ? '' : useStore.getState().author);
   const [font, setFont] = useState(SIG_FONTS[0]);
   const [color, setColor] = useState('#0d47a1');
   const [upload, setUpload] = useState<string | null>(null);
@@ -401,7 +402,7 @@ function SignatureDialog({ close }: { close: () => void }) {
             onPointerMove={(e) => { if (!drawing.current) return; const c = ctx(); c.lineTo(...pos(e)); c.stroke(); grow(...pos(e)); setHasInk(true); }}
             onPointerUp={() => (drawing.current = false)}
           />
-          <div className="row"><span className="muted small">{t('Sign above with your mouse, pen or finger.')}</span><span className="spacer" /><button disabled={!hasInk} onClick={() => { const c = canvas.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); inkBox.current = null; setHasInk(false); }}>{t('Clear')}</button></div>
+          <div className="row sig-draw-foot"><span className="muted small">{t('Sign above with your mouse, pen or finger.')}</span><span className="spacer" /><button disabled={!hasInk} onClick={() => { const c = canvas.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); inkBox.current = null; setHasInk(false); }}>{t('Clear')}</button></div>
         </>
       )}
       {mode === 'type' && (
@@ -412,34 +413,34 @@ function SignatureDialog({ close }: { close: () => void }) {
       )}
       {mode === 'upload' && (
         <div className="sig-upload">
-          <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setUpload(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(f); })); }} />
+          <div className="file-pick">
+            <button onClick={async () => { const [f] = await pickFile('image/*'); if (f) setUpload(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(f); })); }}>{t('Choose file…')}</button>
+            {!upload && <span className="muted small">{t('No file chosen')}</span>}
+          </div>
           {upload && <img src={upload} alt={t('Signature preview')} />}
         </div>
       )}
-      <p className="muted small">{t('This places an image of your signature. For a certificate-based digital signature use Protect → Sign.')}</p>
+      <p className="muted small">{t('This places an image of your signature. For a certificate-based digital signature use Protect › Sign.')}</p>
       <CheckRow indent={false} checked={keepInitials} onChange={setKeepInitials}>{t('Keep as initials')}</CheckRow>
     </Modal>
   );
 }
 
 const SHORTCUTS: [string, string][] = [
-  ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+P', 'Print'], ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'], ['Ctrl+F', 'Find'], ['F7', 'Spelling'], ['Ctrl+K', 'Search commands'], ['Ctrl+G', 'Go to page'],
+  ['Ctrl+N', 'New blank document'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+P', 'Print'], ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'], ['Ctrl+F', 'Find'], ['F7', 'Spelling'], ['Ctrl+K', 'Search commands'], ['Ctrl+G', 'Go to page'],
   ['Ctrl + / Ctrl −', 'Zoom in / out'], ['Ctrl+0', 'Fit width'], ['Delete', 'Delete selected annotation'], ['Esc', 'Select tool / deselect'],
-  ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['R', 'Rectangle'], ['O', 'Ellipse'],
-  ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Sticky note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'], ['Alt+← / Alt+→', 'Back / forward'],
+  ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Z', 'Zoom tool'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['R', 'Rectangle'], ['O', 'Ellipse'],
+  ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'], ['Alt+← / Alt+→', 'Back / forward'],
   ['← / →, Home / End', 'Ribbon tabs (when a tab has focus)'],
-  ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
+  ['Ctrl+Shift+B', 'Add bookmark'], ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
 ];
-
-/** German keyboards label the keys differently. */
-const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓'], [/^Space$/, 'Leertaste'], [/Home \/ End/, 'Pos1 / Ende']];
 
 function ShortcutsDialog({ close }: { close: () => void }) {
   const t = useT();
   const lang = useLang((l) => l.lang);
-  const keys = (k: string) => (lang === 'de' ? DE_KEYS.reduce((s, [re, to]) => s.replace(re, to), k) : k);
+  const keys = (k: string) => keyLabel(k, lang);
   return (
-    <Modal title={t('Keyboard shortcuts')} onClose={close}>
+    <Modal title={t('Keyboard shortcuts')} onClose={close} footer={<button className="primary" onClick={close}>{t('Close')}</button>}>
       <table className="shortcuts"><tbody>{SHORTCUTS.map(([k, v]) => <tr key={k}><td><kbd>{keys(k)}</kbd></td><td>{t(v)}</td></tr>)}</tbody></table>
     </Modal>
   );

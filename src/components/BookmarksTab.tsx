@@ -24,7 +24,7 @@ export function BookmarksTab() {
     <>
       <Group label="Bookmarks">
         <SidebarBtn tab="outline" icon={<ListTree size={L} />} label="Bookmarks" />
-        <Btn icon={<BookmarkPlus size={L} />} label="Add" title="Add a bookmark for the current view (Ctrl+Shift+B)" disabled={noEdit} why={whyModify} onClick={() => {
+        <Btn icon={<BookmarkPlus size={L} />} label="Add" title="Add a bookmark for the current view" keys="Ctrl+Shift+B" disabled={noEdit} why={whyModify} onClick={() => {
           const s = useStore.getState();
           s.setSidebar('outline');
           addBookmarkAt(s.currentPage, currentViewTarget().y, useTextBox.getState().sel?.text.split('\n')[0] ?? '');
@@ -38,7 +38,7 @@ export function BookmarksTab() {
         <Btn icon={<Heading size={L} />} label="From page text" title="Generate bookmarks from headings" disabled={noEdit} why={whyModify} onClick={() => show('bmHeadings')} />
         <Btn icon={<TableOfContents size={L} />} label="From table of contents" disabled={noEdit} why={whyModify} onClick={() => show('bmToc')} />
         <Stack>
-          <Btn size="small" icon={<ListOrdered size={I} />} label="Every Nth page" disabled={noEdit} why={whyModify} onClick={() => show('bmEveryNth')} />
+          <Btn size="small" icon={<ListOrdered size={I} />} label="Every nth page" disabled={noEdit} why={whyModify} onClick={() => show('bmEveryNth')} />
           <Btn size="small" icon={<FileText size={I} />} label="From text file" disabled={noEdit} why={whyModify} onClick={() => show('bmText')} />
         </Stack>
       </Group>

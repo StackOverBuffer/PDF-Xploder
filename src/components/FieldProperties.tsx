@@ -48,7 +48,7 @@ export function FieldProperties({ field }: { field: FieldInfo }) {
 
       <div className="prop-group">
         <Check label={t('Locked')} checked={p.locked} disabled={!canDesign} onChange={(locked) => set({ locked })} hint={t('The field cannot be moved, resized, deleted or changed until it is unlocked')} />
-        {p.locked && <p className="muted small"><Lock size={11} /> {t('This field has the PDF “Locked” flag: it cannot be moved, resized, deleted or changed until you untick Locked (or use Form → Unlock all). Filling it in still works.')}</p>}
+        {p.locked && <p className="muted small"><Lock size={11} /> {t('This field has the PDF “Locked” flag: it cannot be moved, resized, deleted or changed until you untick Locked (or use Form › Unlock all). Filling it in still works.')}</p>}
       </div>
 
       <Committed label={t('Name')} value={shortName} disabled={disabled} onCommit={(name) => set({ name })} />

@@ -37,7 +37,7 @@ describe('moving a page object', () => {
     const { page } = app;
     await openFile(page, { name: 'square.pdf', buffer: Buffer.from(await squarePdf()) });
     await ribbonTab(page, 'Home');
-    await page.locator('button.rbtn[title^="Edit Objects"]').click();
+    await page.locator('button.rbtn[title^="Edit objects"]').click();
     await page.locator('.content-layer').waitFor();
     await page.locator('.content-loading').waitFor({ state: 'detached' });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import DE_UI from '../src/locales/de/ui';
 import DE from '../src/locales/de';
-import { translate } from '../src/lib/i18n';
+import { fill, keyLabel, translate } from '../src/lib/i18n';
 
 describe('German UI strings', () => {
   it('maps trimmed English keys to non-empty strings', () => {
@@ -79,4 +79,55 @@ describe('every translated string has a German entry', () => {
       }
     });
   }
+});
+
+describe('one German translation per English string', () => {
+  // The German tables are merged into one; a key in two files with different translations
+  // silently loses one of them (Check became "Prüfen" for the check mark tool, for example).
+  it('no two German files translate the same key differently', async () => {
+    const files = import.meta.glob('../src/locales/de/*.ts', { eager: true }) as Record<string, { default: Record<string, string>; DE_MAIN?: Record<string, string> }>;
+    const seen = new Map<string, [file: string, value: string]>();
+    const conflicts: string[] = [];
+    for (const [file, mod] of Object.entries(files)) {
+      // index.ts merges the others and adds its own table (DE_MAIN).
+      const table = file.endsWith('/index.ts') ? mod.DE_MAIN! : mod.default;
+      for (const [key, value] of Object.entries(table)) {
+        const before = seen.get(key);
+        if (before && before[1] !== value) conflicts.push(`${JSON.stringify(key)}: ${before[0]} “${before[1]}” vs ${file} “${value}”`);
+        else seen.set(key, [file, value]);
+      }
+    }
+    expect(conflicts).toEqual([]);
+  });
+
+  it('keeps distinct German labels for commands that do different things', () => {
+    const de = (s: string) => translate('de', s);
+    // The check mark tool, validating signatures and the accessibility check group.
+    expect(de('Check mark')).not.toBe(de('Validate'));
+    // Share (tab), Split view and Divide pages.
+    expect(new Set([de('Share'), de('Split view'), de('Divide pages'), de('Split document')]).size).toBe(4);
+    // Exporting pages as pictures and turning pages into pictures in the document.
+    expect(de('To image')).not.toBe(de('Rasterize'));
+    // Flattening comments and collapsing the bookmark tree.
+    expect(de('Flatten all')).not.toBe(de('Collapse all'));
+  });
+});
+
+describe('counts in messages', () => {
+  it('settles page(s) and [singular|plural] by the number before them', () => {
+    expect(fill('{n} page(s) recovered.', { n: 1 })).toBe('1 page recovered.');
+    expect(fill('{n} page(s) recovered.', { n: 3 })).toBe('3 pages recovered.');
+    expect(fill('{n} object(s) could not be read and [was|were] left out.', { n: 1 })).toBe('1 object could not be read and was left out.');
+    expect(fill('{n} object(s) could not be read and [was|were] left out.', { n: 2 })).toBe('2 objects could not be read and were left out.');
+    expect(fill('{n} Datei(en), {m} Seite(n)', { n: 1, m: 4 })).toBe('1 Datei, 4 Seiten');
+    expect(fill('{n} versteckte[s|] Element(e)', { n: 1 })).toBe('1 verstecktes Element');
+    expect(fill('{n} versteckte[s|] Element(e)', { n: 5 })).toBe('5 versteckte Elemente');
+    // No number before it: left as written.
+    expect(fill('Delete page(s) {from}–{to}?', { from: 2, to: 4 })).toBe('Delete page(s) 2–4?');
+  });
+
+  it('writes shortcuts the way German keyboards label them', () => {
+    expect(keyLabel('Ctrl+Shift+B', 'de')).toBe('Strg+Umschalt+B');
+    expect(keyLabel('Ctrl+Shift+B', 'en')).toBe('Ctrl+Shift+B');
+  });
 });

@@ -117,7 +117,7 @@ export async function removeActions() {
 }
 
 export async function deleteAllBookmarks() {
-  if (!(await ask({ message: tr('Delete all bookmarks?'), ok: 'Delete', danger: true }))) return;
+  if (!(await ask({ title: 'Delete all bookmarks', message: tr('Delete all bookmarks?'), ok: 'Delete', danger: true }))) return;
   await editOutline('Deleting bookmarks…', () => []);
 }
 
@@ -146,7 +146,7 @@ export async function deleteBookmarkPages(id: string) {
   const starts = [...new Set(flatten(tree, () => true).map((r) => r.node.page).filter((p): p is number => p !== undefined))].sort((a, b) => a - b);
   const end = starts.find((p) => p > node.page!) ?? S().pageIds.length;
   const pages = Array.from({ length: end - node.page }, (_, i) => node.page! + i);
-  if (!(await ask({ message: tf('Delete page(s) {from}–{to} that “{title}” points to?', { from: node.page + 1, to: end, title: node.title }), ok: 'Delete', danger: true }))) return;
+  if (!(await ask({ title: 'Delete pages', message: tf('Delete page(s) {from}–{to} that “{title}” points to?', { from: node.page + 1, to: end, title: node.title }), ok: 'Delete', danger: true }))) return;
   await deletePageList(pages);
 }
 

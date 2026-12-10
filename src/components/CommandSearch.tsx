@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Search } from 'lucide-react';
-import { loadLanguage, useT } from '../lib/i18n';
+import { keyLabel, loadLanguage, useT } from '../lib/i18n';
 import { dedupe, recentCommands, rememberCommand, searchCommands, type CommandEntry } from '../lib/commandSearch';
 import { HarvestContext, type Harvest } from './ribbonParts';
 import { RibbonTab, TABS, type RibbonTabProps } from './Ribbon';
@@ -97,7 +97,7 @@ export function CommandSearch(props: TabProps) {
         aria-controls="cmdsearch-list"
         aria-activedescendant={open && results[sel] ? `cmd-${sel}` : undefined}
         aria-label={t('Search commands')}
-        placeholder={`${t('Search commands')} (Ctrl+K)`}
+        placeholder={`${t('Search commands')} (${keyLabel('Ctrl+K')})`}
         value={query}
         onFocus={show}
         onBlur={close}

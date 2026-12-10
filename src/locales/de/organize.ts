@@ -1,15 +1,15 @@
 /** German strings: Document organisation: Organize tab, its menus and dialogs. Keys are the English text. */
 const DE: Record<string, string> = {
   // ribbon: groups and buttons
-  'Page Shape': 'Form der Seite ändern', 'Other Tools': 'Andere Werkzeuge',
-  'Blank Pages…': 'Leere Seiten…', 'Pages from File…': 'Seiten aus Datei…', 'Images as Pages…': 'Bilder als Seiten…',
-  'Page from Clipboard Image': 'Seite aus Bild in der Zwischenablage', 'Delete Pages…': 'Seiten löschen…', 'Delete Blank Pages': 'Leere Seiten löschen',
-  'Extract Pages': 'Seiten extrahieren', 'Move Pages': 'Seiten verschieben', 'Merge Pages': 'Seiten zusammenführen', 'Split Document': 'Aufteilen',
-  'Interleave Pages': 'Seiten abwechselnd mischen', 'Interleave with file': 'Abwechselnd mit Datei mischen',
-  'By Number of Pages…': 'Nach Seitenanzahl…', 'Into Single Pages…': 'In einzelne Seiten…', 'By Page Ranges…': 'Nach Seitenbereichen…',
-  'By Bookmarks…': 'Nach Lesezeichen…', 'By File Size…': 'Nach Dateigröße…', 'Duplicate Pages': 'Seiten duplizieren',
-  'Replace Pages': 'Seiten ersetzen', 'Swap Pages': 'Seiten austauschen', 'Overlay Pages': 'Überlagern', 'Normalize Pages': 'Seiten normalisieren',
-  'Find Duplicates': 'Duplikate finden', 'Reverse Order': 'Seitenreihenfolge umkehren',
+  'Page shape': 'Seitenform', 'Other tools': 'Andere Werkzeuge',
+  'Blank pages…': 'Leere Seiten…', 'Pages from file…': 'Seiten aus Datei…', 'Images as pages…': 'Bilder als Seiten…',
+  'Page from clipboard image': 'Seite aus Bild in der Zwischenablage', 'Delete pages…': 'Seiten löschen…', 'Delete blank pages': 'Leere Seiten löschen',
+  'Extract pages': 'Seiten extrahieren', 'Move pages': 'Seiten verschieben', 'Merge files': 'Dateien zusammenführen', 'Split document': 'Dokument aufteilen',
+  'Interleave pages': 'Seiten abwechselnd mischen', 'Interleave with file': 'Abwechselnd mit Datei mischen',
+  'By number of pages…': 'Nach Seitenanzahl…', 'Into single pages…': 'In einzelne Seiten…', 'By page ranges…': 'Nach Seitenbereichen…',
+  'By bookmarks…': 'Nach Lesezeichen…', 'By file size…': 'Nach Dateigröße…', 'Duplicate pages': 'Seiten duplizieren',
+  'Replace pages': 'Seiten ersetzen', 'Swap pages': 'Seiten austauschen', 'Overlay pages': 'Seiten überlagern', 'Normalize pages': 'Seiten normalisieren',
+  'Find duplicates': 'Duplikate finden', 'Reverse page order': 'Reihenfolge umkehren',
   'Reverse the order of the selected pages (or of all pages)': 'Reihenfolge der markierten Seiten (oder aller Seiten) umkehren',
   'Insert all pages of other PDF files into this document': 'Alle Seiten anderer PDF-Dateien in dieses Dokument einfügen',
   'Save parts of this document as separate PDF files': 'Teile dieses Dokuments als eigene PDF-Dateien speichern',
@@ -23,14 +23,14 @@ const DE: Record<string, string> = {
   'Tidy up page geometry: page boxes, page rotation and, optionally, one common page size':
     'Seitengeometrie bereinigen: Seitenrahmen, Seitendrehung und auf Wunsch eine einheitliche Seitengröße',
   'Find identical or similar-looking pages and delete them if you like': 'Identische oder ähnlich aussehende Seiten finden und auf Wunsch löschen',
-  'Rotate 180°': 'Um 180° drehen', 'Rotate Pages…': 'Seiten drehen…', 'Crop Pages…': 'Seiten zuschneiden…',
-  'Remove White Margins…': 'Weiße Ränder entfernen…', 'Resize Pages': 'Größe ändern', Margins: 'Ränder', 'Add page margins': 'Seitenränder hinzufügen',
-  Background: 'Hintergrund', 'Headers & Footers': 'Kopf- und Fußzeilen', 'Bates Numbering': 'Paginierung', 'Number Pages': 'Seiten nummerieren',
+  'Rotate 180°': 'Um 180° drehen', 'Rotate pages…': 'Seiten drehen…', 'Crop pages…': 'Seiten zuschneiden…',
+  'Remove white margins…': 'Weiße Ränder entfernen…', 'Resize pages': 'Seitengröße ändern', Margins: 'Ränder', 'Add page margins': 'Seitenränder hinzufügen',
+  Background: 'Hintergrund', 'Headers & footers': 'Kopf- und Fußzeilen', 'Bates numbering': 'Bates-Nummerierung', 'Number pages': 'Seiten nummerieren',
   'Page labels: the page numbers viewers show': 'Seitenbeschriftungen: die Seitenzahlen, die Anzeigeprogramme zeigen',
-  'Add Watermark…': 'Wasserzeichen hinzufügen…', 'Remove Watermarks': 'Wasserzeichen entfernen',
-  'Add Background…': 'Hintergrund hinzufügen…', 'Remove Backgrounds': 'Hintergrund entfernen',
-  'Add Headers & Footers…': 'Kopf- und Fußzeilen hinzufügen…', 'Remove Headers & Footers': 'Kopf- und Fußzeilen entfernen',
-  'Add Bates Numbering…': 'Paginierung hinzufügen…', 'Remove Bates Numbering': 'Paginierung entfernen',
+  'Add watermark…': 'Wasserzeichen hinzufügen…', 'Remove watermarks': 'Wasserzeichen entfernen',
+  'Add background…': 'Hintergrund hinzufügen…', 'Remove backgrounds': 'Hintergrund entfernen',
+  'Add headers & footers…': 'Kopf- und Fußzeilen hinzufügen…', 'Remove headers & footers': 'Kopf- und Fußzeilen entfernen',
+  'Add Bates numbering…': 'Bates-Nummerierung hinzufügen…', 'Remove Bates numbering': 'Bates-Nummerierung entfernen',
 
   // dialog building blocks
   all: 'alle', 'all, or e.g. 1-3, 5': 'alle, oder z. B. 1-3, 5', Cancel: 'Abbrechen', OK: 'OK', 'Choose…': 'Auswählen…',
@@ -48,7 +48,7 @@ const DE: Record<string, string> = {
 
   // inserting
   'Insert blank pages': 'Leere Seiten einfügen', 'Number of pages': 'Anzahl der Seiten', 'Same size as the neighbouring page': 'Gleiche Größe wie die benachbarte Seite',
-  'Merge files': 'Dateien zusammenführen', 'Insert pages from file': 'Seiten aus Datei einfügen', Merge: 'Zusammenführen',
+  'Insert pages from file': 'Seiten aus Datei einfügen', Merge: 'Zusammenführen',
   'All pages of these PDF files are inserted into this document, in this order.': 'Alle Seiten dieser PDF-Dateien werden in dieser Reihenfolge in dieses Dokument eingefügt.',
   Interleave: 'Mischen', 'First page from': 'Erste Seite von', 'This document (front sides)': 'Dieses Dokument (Vorderseiten)', 'The chosen file': 'Die gewählte Datei',
   "The file's pages are in reverse order (typical when the stack was re-fed for the back sides)": 'Die Seiten der Datei liegen in umgekehrter Reihenfolge vor (üblich, wenn der Stapel für die Rückseiten erneut eingezogen wurde)',
@@ -58,10 +58,10 @@ const DE: Record<string, string> = {
   "Each image is fitted and centred on its own page, turned to match the image's orientation.": 'Jedes Bild wird auf eine eigene Seite eingepasst und zentriert; die Seite folgt der Ausrichtung des Bildes.',
 
   // deleting, extracting, moving, splitting
-  'Delete pages': 'Seiten löschen', 'Extract pages': 'Seiten extrahieren', Extract: 'Extrahieren', 'One file per page': 'Eine Datei pro Seite',
+  'Delete pages': 'Seiten löschen', Extract: 'Extrahieren', 'One file per page': 'Eine Datei pro Seite',
   'Delete the pages after extracting': 'Seiten nach dem Extrahieren löschen',
   'The extracted pages are downloaded as new PDF files, with their comments.': 'Die extrahierten Seiten werden mit ihren Kommentaren als neue PDF-Dateien heruntergeladen.',
-  'Move pages': 'Seiten verschieben', Move: 'Verschieben', 'Move to': 'Verschieben nach', 'Split document': 'Dokument aufteilen', Split: 'Teilen',
+  Move: 'Verschieben', 'Move to': 'Verschieben nach', Split: 'Aufteilen',
   'Split by': 'Aufteilen nach', 'Single pages': 'Einzelne Seiten', 'Page ranges': 'Seitenbereiche', 'Top-level bookmarks': 'Lesezeichen der obersten Ebene',
   'File size': 'Dateigröße', 'Pages per file': 'Seiten pro Datei', 'Creates {n} file(s).': 'Erstellt {n} Datei(en).', Ranges: 'Bereiche',
   'Separate the files with semicolons.': 'Trennen Sie die Dateien durch Semikolons.',
@@ -69,17 +69,17 @@ const DE: Record<string, string> = {
   'Maximum size (MB)': 'Maximale Größe (MB)', 'Your browser may ask permission to download multiple files.': 'Ihr Browser fragt eventuell nach der Erlaubnis, mehrere Dateien herunterzuladen.',
 
   // duplicating, replacing, swapping, overlaying
-  'Duplicate pages': 'Seiten duplizieren', Duplicate: 'Duplizieren', Copies: 'Kopien', 'Insert copies': 'Kopien einfügen', 'After each page': 'Nach jeder Seite',
+  Duplicate: 'Duplizieren', Copies: 'Kopien', 'Insert copies': 'Kopien einfügen', 'After each page': 'Nach jeder Seite',
   'After the last page of the range': 'Nach der letzten Seite des Bereichs', 'Collate (1, 2, 1, 2 instead of 1, 1, 2, 2)': 'Sortieren (1, 2, 1, 2 statt 1, 1, 2, 2)',
-  'Replace pages': 'Seiten ersetzen', Replace: 'Ersetzen', 'With pages from': 'Durch Seiten aus',
+  Replace: 'Ersetzen', 'With pages from': 'Durch Seiten aus',
   'The replaced pages and their comments are removed; the new pages take the place of the first one.': 'Die ersetzten Seiten und ihre Kommentare werden entfernt; die neuen Seiten treten an die Stelle der ersten.',
-  'Swap pages': 'Seiten austauschen', Swap: 'Austauschen', 'Swap with': 'Austauschen mit', 'Each group of pages takes the place of the other.': 'Jede Seitengruppe nimmt den Platz der anderen ein.',
-  'Overlay pages': 'Seiten überlagern', 'Overlay file': 'Überlagerungsdatei', 'On pages': 'Auf Seiten', 'Pages to use': 'Zu verwendende Seiten',
+  Swap: 'Austauschen', 'Swap with': 'Austauschen mit', 'Each group of pages takes the place of the other.': 'Jede Seitengruppe nimmt den Platz der anderen ein.',
+  'Overlay file': 'Überlagerungsdatei', 'On pages': 'Auf Seiten', 'Pages to use': 'Zu verwendende Seiten',
   'First page on every page': 'Erste Seite auf jeder Seite', 'Page by page, then stop': 'Seite für Seite, dann aufhören', 'Page by page, repeating': 'Seite für Seite, wiederholend',
   'Scale to fit the page': 'An Seite anpassen',
 
   // normalising, duplicates
-  'Normalize pages': 'Seiten normalisieren', 'Normalize page boxes (media box = crop box, origin at 0,0)': 'Seitenrahmen normalisieren (Medienrahmen = Beschnittrahmen, Ursprung bei 0,0)',
+  'Normalize page boxes (media box = crop box, origin at 0,0)': 'Seitenrahmen normalisieren (Medienrahmen = Beschnittrahmen, Ursprung bei 0,0)',
   "Remove page rotation (keep the pages' appearance)": 'Seitendrehung entfernen (Aussehen der Seiten bleibt erhalten)', Keep: 'Beibehalten',
   'Same as the first page': 'Wie die erste Seite', 'Same as the largest page': 'Wie die größte Seite', 'Same as the smallest page': 'Wie die kleinste Seite',
   'Find duplicate pages': 'Doppelte Seiten finden', 'Start search': 'Suche starten', Compare: 'Vergleichen', 'Page content (identical pages)': 'Seiteninhalt (identische Seiten)',
@@ -92,7 +92,7 @@ const DE: Record<string, string> = {
   Orientation: 'Ausrichtung', 'Portrait and landscape pages': 'Hoch- und Querformatseiten', 'Portrait pages only': 'Nur Hochformatseiten', 'Landscape pages only': 'Nur Querformatseiten',
   'Crop pages': 'Seiten zuschneiden', 'Margins to cut off, measured on the page as displayed.': 'Abzuschneidende Ränder, gemessen an der angezeigten Seite.',
   'Remove white margins': 'Weiße Ränder entfernen', 'Crops each page to the area that has visible content.': 'Schneidet jede Seite auf den Bereich mit sichtbarem Inhalt zu.',
-  'Keep a margin of (mm)': 'Rand beibehalten (mm)', 'Resize pages': 'Seitengröße ändern', Resize: 'Größe ändern', Content: 'Inhalt',
+  'Keep a margin of (mm)': 'Rand beibehalten (mm)', Resize: 'Größe ändern', Content: 'Inhalt',
   'Scale to fit the new size': 'An die neue Größe anpassen', 'Keep its size (change the page box only)': 'Größe beibehalten (nur Seitenrahmen ändern)',
   'Enlarges the pages on each side; the content keeps its size and place.': 'Vergrößert die Seiten an jeder Seite; der Inhalt behält Größe und Position.',
 
@@ -102,9 +102,9 @@ const DE: Record<string, string> = {
   'The background is drawn behind the page content. Pages with an opaque white background of their own hide it.': 'Der Hintergrund wird hinter dem Seiteninhalt gezeichnet. Seiten mit eigenem deckend weißem Hintergrund verdecken ihn.',
   'Add headers and footers': 'Kopf- und Fußzeilen hinzufügen', 'Header left': 'Kopfzeile links', 'Header centre': 'Kopfzeile Mitte', 'Header right': 'Kopfzeile rechts',
   'Footer left': 'Fußzeile links', 'Footer centre': 'Fußzeile Mitte', 'Footer right': 'Fußzeile rechts', 'Page {page} of {pages}': 'Seite {page} von {pages}',
-  'Placeholders:': 'Platzhalter:', 'First page number': 'Erste Seitenzahl', 'Bates numbering': 'Paginierung (Bates-Nummerierung)', Prefix: 'Präfix',
+  'Placeholders:': 'Platzhalter:', 'First page number': 'Erste Seitenzahl', Prefix: 'Präfix',
   'Start number': 'Startnummer', Digits: 'Stellen', Suffix: 'Suffix',
-  'Number pages': 'Seiten nummerieren', 'Remove page labels': 'Seitenbeschriftungen entfernen',
+  'Remove page labels': 'Seitenbeschriftungen entfernen',
   'Page labels are the page numbers viewers show, e.g. i–iv for the front matter, then 1, 2, 3.': 'Seitenbeschriftungen sind die Seitenzahlen, die Anzeigeprogramme zeigen, z. B. i–iv für die Einleitung, dann 1, 2, 3.',
   'From page': 'Ab Seite', Style: 'Stil', 'Start at': 'Beginnen bei', 'Add range': 'Bereich hinzufügen', 'None (prefix only)': 'Keine (nur Präfix)',
 
@@ -117,7 +117,7 @@ const DE: Record<string, string> = {
   'Normalizing pages…': 'Seiten werden normalisiert…', 'Resizing pages…': 'Seitengröße wird geändert…', 'Adding margins…': 'Ränder werden hinzugefügt…',
   'Removing white margins…': 'Weiße Ränder werden entfernt…', 'Removing…': 'Wird entfernt…', 'Adding watermark…': 'Wasserzeichen wird hinzugefügt…',
   'Adding background…': 'Hintergrund wird hinzugefügt…', 'Adding header/footer…': 'Kopf-/Fußzeile wird hinzugefügt…',
-  'Adding Bates numbers…': 'Paginierung wird hinzugefügt…', 'Numbering pages…': 'Seiten werden nummeriert…',
+  'Adding Bates numbers…': 'Bates-Nummerierung wird hinzugefügt…', 'Numbering pages…': 'Seiten werden nummeriert…',
   'The clipboard could not be read. Allow clipboard access and try again.': 'Die Zwischenablage konnte nicht gelesen werden. Erlauben Sie den Zugriff und versuchen Sie es erneut.',
   'There is no image on the clipboard.': 'In der Zwischenablage ist kein Bild.', 'No pages match.': 'Keine passenden Seiten.',
   'The file could not be read.': 'Die Datei konnte nicht gelesen werden.',
@@ -125,7 +125,7 @@ const DE: Record<string, string> = {
   'Delete {n} blank page(s): {pages}?': '{n} leere Seite(n) löschen: {pages}?', 'Deleted {n} blank page(s).': '{n} leere Seite(n) gelöscht.',
   'Created {n} file(s).': '{n} Datei(en) erstellt.', 'Deleted {n} duplicate page(s).': '{n} doppelte Seite(n) gelöscht.',
   'No white margins found.': 'Keine weißen Ränder gefunden.', 'Cropped {n} page(s).': '{n} Seite(n) zugeschnitten.',
-  watermarks: 'Wasserzeichen', backgrounds: 'Hintergründe', 'headers and footers': 'Kopf- und Fußzeilen', 'Bates numbers': 'Paginierungen',
+  watermarks: 'Wasserzeichen', backgrounds: 'Hintergründe', 'headers and footers': 'Kopf- und Fußzeilen', 'Bates numbers': 'Bates-Nummern',
   'There are no {what} to remove.': 'Es gibt keine {what} zum Entfernen.', 'Removed {what} from the pages.': '{what} wurden von den Seiten entfernt.',
   'Enter the text for at least one position.': 'Geben Sie für mindestens eine Position einen Text ein.',
   // errors from the organize library

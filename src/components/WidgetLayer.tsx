@@ -11,7 +11,7 @@ import { fieldValue, fillBlockers, KIND_LABEL } from '../lib/forms';
 import { tf, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
 import { openLinkAfterAsking, safeLinkUrl } from '../lib/ask';
-import { endPeek, peekLink } from '../lib/linkPeek';
+import { endPeek, peekLink, peekLinkOnMove } from '../lib/linkPeek';
 
 /** The subset of pdf.js annotation data used here. */
 interface AnnotData {
@@ -137,7 +137,7 @@ export const WidgetLayer = memo(function WidgetLayer({ index, geom, scale }: Pro
               // A link into the document shows a preview of its target instead of a tooltip.
               title={target}
               aria-label={target ? undefined : t('Go to destination')}
-              onMouseEnter={target ? undefined : (e) => peekLink(e.currentTarget, () => linkTarget(a))}
+              onMouseMove={target ? undefined : (e) => peekLinkOnMove(e.currentTarget, () => linkTarget(a))}
               onFocus={target ? undefined : (e) => peekLink(e.currentTarget, () => linkTarget(a))}
               onMouseLeave={endPeek}
               onBlur={endPeek}

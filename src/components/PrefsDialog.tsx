@@ -45,7 +45,7 @@ export function PrefsDialog({ close }: { close: () => void }) {
       <label className="row"><span>{t('Author name')}</span>
         <input value={author} onChange={(e) => useStore.getState().setAuthor(e.target.value)} />
       </label>
-      <CheckRow checked={session} onChange={(v) => void setSessionEnabled(v)}>{t('Restore open documents at the next start')}</CheckRow>
+      <CheckRow checked={session} onChange={(v) => void setSessionEnabled(v)}>{t('Remember documents: reopen them at the next start')}</CheckRow>
       <CheckRow title={t('Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth. Uses more memory.')} checked={background !== 'off'} onChange={(v) => setPrefs({ backgroundDrawing: v ? 'auto' : 'off' })}>
         {t('Draw complex pages in the background (experimental)')}
       </CheckRow>

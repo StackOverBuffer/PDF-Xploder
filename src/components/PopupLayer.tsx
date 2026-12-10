@@ -10,7 +10,7 @@ import { useCan } from '../store/permissions';
 import { ANNOT_LABELS, viewBounds } from '../lib/annotGeom';
 import { POPUP_MIN_H, POPUP_MIN_W, popupBox, popupText, toRect } from '../lib/popups';
 import { placePopup, setPopupOpen } from '../store/popups';
-import { useT } from '../lib/i18n';
+import { formatDate, formatDateTime, useT } from '../lib/i18n';
 import { useDocLang } from '../lib/docLang';
 import type { Annotation, PageGeom } from '../lib/types';
 
@@ -130,7 +130,7 @@ function Popup({ a, pageId, geom, scale: S, selected, onHover }: { a: Annotation
     >
       <div className="popup-head" onPointerDown={start('move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
         <b className="popup-title">{a.subject ?? t(ANNOT_LABELS[a.type])}</b>
-        <span className="popup-meta" title={new Date(a.createdAt).toLocaleString()}>{a.author || t('Unknown')} · {new Date(a.createdAt).toLocaleDateString()}</span>
+        <span className="popup-meta" title={formatDateTime(a.createdAt)}>{a.author || t('Unknown')} · {formatDate(a.createdAt)}</span>
         <button className="popup-close" title={t('Close popup')} aria-label={t('Close popup')} onClick={() => setPopupOpen(pageId, a.id, false)}><X size={12} /></button>
       </div>
       <textarea
@@ -151,7 +151,7 @@ function Popup({ a, pageId, geom, scale: S, selected, onHover }: { a: Annotation
         <div className="popup-replies">
           {a.replies.map((r) => (
             <div key={r.id} className="popup-reply">
-              <span className="muted small">{r.author || t('Unknown')} · {new Date(r.createdAt).toLocaleDateString()}</span>
+              <span className="muted small">{r.author || t('Unknown')} · {formatDate(r.createdAt)}</span>
               <div>{r.text}</div>
             </div>
           ))}

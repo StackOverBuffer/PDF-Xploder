@@ -11,14 +11,14 @@ import { baseName, downloadBlob, fileBytes, readAsDataUrl } from '../lib/downloa
 import { zip, type ZipEntry } from '../lib/zip';
 import { renderToCanvas } from '../lib/pdfjs';
 import { viewSize } from '../lib/geometry';
-import { tr } from '../lib/i18n';
+import { fill, tr } from '../lib/i18n';
 import type { Annotation } from '../lib/types';
 
 const S = () => useStore.getState();
 
 /** Translate a message and fill in {placeholders}. */
 export function trf(s: string, vars: Record<string, string | number> = {}): string {
-  return tr(s).replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+  return fill(tr(s), vars);
 }
 
 /** store.run with a translated label; errors thrown by the library are translated too. */

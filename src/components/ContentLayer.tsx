@@ -12,6 +12,7 @@ import { MousePointer2 } from 'lucide-react';
 import { objectMenu } from './contextMenus';
 import * as ca from '../store/contentActions';
 import type { PageGeom, Pt } from '../lib/types';
+import { tr } from '../lib/i18n';
 
 // The paragraph editor and its layout code load when first used.
 const ParagraphEditor = lazy(() => import('./ParagraphEditor'));
@@ -475,7 +476,7 @@ export const ContentLayer = memo(function ContentLayer({ index, geom, scale: S, 
         />
       )}
       <svg width={width} height={height}>
-        {tool === 'content' && objects === null && <text x={8} y={16} className="content-loading">Reading page…</text>}
+        {tool === 'content' && objects === null && <text x={8} y={16} className="content-loading">{tr('Reading page…')}</text>}
         {hovered && <polygon className="obj-hover" points={poly(vbox(hovered), IDENTITY)} />}
         {selected.map((o) => <polygon key={o.id} className="obj-selected" points={poly(vbox(o), dragT)} />)}
         {/* Right after a drop the page's objects are being read again: the box goes with the picture. */}

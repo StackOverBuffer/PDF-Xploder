@@ -102,7 +102,7 @@ export const ANNOT_LABELS: Record<Annotation['type'], string> = {
   polyline: 'Polyline',
   cloud: 'Cloud',
   text: 'Text box',
-  note: 'Sticky note',
+  note: 'Note',
   image: 'Image',
   stamp: 'Stamp',
   redact: 'Redaction mark',

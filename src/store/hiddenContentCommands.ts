@@ -83,7 +83,7 @@ export function markHidden(items: HiddenText[]) {
     annotations[id] = [...(annotations[id] ?? []), ...marks];
   }
   useStore.setState({ annotations, dirty: true });
-  s.notify(tr('Marked for redaction. Check the marks, then use Protect → Apply.'));
+  s.notify(tr('Marked for redaction. Check the marks, then use Protect › Apply.'));
 }
 
 /** Rewrite the file without the older versions an incremental save left in it. */

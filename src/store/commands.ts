@@ -555,7 +555,7 @@ export async function applyRedactions() {
   const s = S();
   const byPage = annotationsByPage(s);
   const pages = byPage.flatMap((l, i) => (l.some((a) => a.type === 'redact') ? [i] : []));
-  if (!pages.length) return s.notify('Mark areas with the Redact tool first.');
+  if (!pages.length) return s.notify('Mark the areas to redact first: Protect › Mark area.');
   if (!(await ask({ title: 'Apply redactions', message: tf('Apply redactions on {n} page(s)? Those pages will be converted to images: their text will no longer be selectable or searchable.', { n: pages.length }), ok: 'Apply', danger: true }))) return;
   await s.run('Applying redactions…', async () => {
     const flat = await ops.exportWithAnnotations(await currentBytes(), byPage.map((l, i) => (pages.includes(i) ? l : [])), { flatten: true, burnRedactions: true });
@@ -748,7 +748,7 @@ export async function updateFieldProps(name: string, patch: forms.FieldPatch) {
 
 export async function deleteField(name: string) {
   if (!requirePermission('designForms')) return;
-  if (!(await ask({ message: tf('Delete the form field “{name}”?', { name }), ok: 'Delete', danger: true }))) return;
+  if (!(await ask({ title: 'Delete form field', message: tf('Delete the form field “{name}”?', { name }), ok: 'Delete', danger: true }))) return;
   await S().run('Deleting field…', async () => {
     await S().commitBytes(await forms.deleteField(S().bytes!, name), undefined, undefined, moveFormValue(name, null));
     useStore.setState({ selectedField: null });
