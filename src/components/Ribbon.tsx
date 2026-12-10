@@ -9,7 +9,7 @@ import {
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
-  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows,
+  Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
 import { setAllPopups } from '../store/popups';
@@ -324,6 +324,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Info">
           <Btn icon={<Info size={L} />} label="Document properties" disabled={noDoc} onClick={() => show('metadata')} />
+          <Btn icon={<ChartColumn size={L} />} label="Statistics" title="Count the words, characters, pages and images of the document or of selected text" disabled={noDoc} onClick={() => show('statistics')} />
           <Btn icon={<Settings size={L} />} label="Preferences" title="Theme, language, zoom when opening, author name…" onClick={() => show('preferences')} />
         </Group>
         {!installed && (
@@ -617,6 +618,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Convert">
           <Btn icon={<FileImage size={L} />} label="To image" title="Save pages as PNG, JPEG, WebP or TIFF images" disabled={!canCopy} why={whyCopy} onClick={() => show('exportImage')} />
+          <Btn icon={<FileType size={L} />} label="To text" title="Save the text of the pages as a plain text file" disabled={!canCopy} why={whyCopy} onClick={() => show('exportText')} />
           <ToolBtn tool="snapshot" icon={<Camera size={L} />} label="Region to image" title="Drag a box to copy that part of the page as an image" />
           <Btn icon={<Images size={L} />} label="Extract images" title="Save every image of the document in a ZIP file (JPEGs unchanged, others as PNG)" disabled={!canCopy} why={whyCopy} onClick={cleanup.extractAllImages} />
           <Btn icon={<Frame size={L} />} label="Rasterize" title="Turn the selected pages into images (text, fields and comments become part of the picture)" disabled={!canModify} why={whyModify} onClick={() => cmd.rasterizePages()} />
@@ -670,6 +672,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Document">
           <SidebarBtn tab="search" icon={<Search size={L} />} label="Search" />
           <Btn icon={<Info size={L} />} label="Document properties" disabled={noDoc} onClick={() => show('metadata')} />
+          <Btn icon={<ChartColumn size={L} />} label="Statistics" title="Count the words, characters, pages and images of the document or of selected text" disabled={noDoc} onClick={() => show('statistics')} />
         </Group>
       </>
     )}

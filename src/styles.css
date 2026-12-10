@@ -519,6 +519,7 @@ select.widget { padding: 0; }
 .perm-summary td.ok { color: var(--ok); white-space: nowrap; }
 .perm-summary td.bad { color: var(--danger); white-space: nowrap; }
 .perm-summary th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.doc-stats .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .font-list { max-height: 320px; overflow: auto; }
 .perm-summary svg { vertical-align: -2px; }
 .perm-editor { display: flex; flex-direction: column; gap: 6px; }

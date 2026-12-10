@@ -241,7 +241,7 @@ const DE: Record<string, string> = {
     'Ränder in Punkt (72 pt = 1 Zoll), gemessen an der angezeigten Seite.',
   'Split document': 'Dokument aufteilen', Split: 'Aufteilen', 'Pages per file': 'Seiten pro Datei',
   'Creates {n} file(s). Your browser may ask permission to download multiple files.': 'Erstellt {n} Datei(en). Ihr Browser fragt eventuell nach der Erlaubnis, mehrere Dateien herunterzuladen.',
-  'Document properties': 'Dokumenteigenschaften', Title: 'Titel', Author: 'Autor', Subject: 'Thema', Keywords: 'Stichwörter', Creator: 'Anwendung', Producer: 'PDF-Erzeuger',
+  'Document properties': 'Dokument\u00adeigenschaften', Title: 'Titel', Author: 'Autor', Subject: 'Thema', Keywords: 'Stichwörter', Creator: 'Anwendung', Producer: 'PDF-Erzeuger',
   'Go to page': 'Gehe zu Seite', Go: 'Gehe zu', 'Page (1–{count})': 'Seite (1–{count})',
   'Add signature': 'Unterschrift hinzufügen', 'Place signature': 'Unterschrift platzieren', Draw: 'Zeichnen', Type: 'Eingeben', Upload: 'Hochladen', Ink: 'Tinte',
   'Sign above with your mouse, pen or finger.': 'Unterschreiben Sie oben mit Maus, Stift oder Finger.', Clear: 'Löschen', 'Your name': 'Ihr Name',
