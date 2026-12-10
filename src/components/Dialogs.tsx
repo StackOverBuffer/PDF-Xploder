@@ -34,6 +34,7 @@ const ScaleDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default
 const HiddenContentDialog = lazy(() => import('./HiddenContentDialog').then((m) => ({ default: m.HiddenContentDialog })));
 const CalibrateDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.CalibrateDialog })));
 const ImageUrlDialog = lazy(() => import('./ImageUrlDialog').then((m) => ({ default: m.ImageUrlDialog })));
+const OpenUrlDialog = lazy(() => import('./OpenUrlDialog').then((m) => ({ default: m.OpenUrlDialog })));
 const BarcodeDialog = lazy(() => import('./BarcodeDialog').then((m) => ({ default: m.BarcodeDialog })));
 const OptimizeDialog = lazy(() => import('./OptimizeDialog').then((m) => ({ default: m.OptimizeDialog })));
 const RepairDialog = lazy(() => import('./RepairDialog').then((m) => ({ default: m.RepairDialog })));
@@ -50,7 +51,7 @@ const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m
 const StatisticsDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.StatisticsDialog })));
 const ExportTextDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.ExportTextDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | 'statistics' | 'exportText' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'openUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | 'statistics' | 'exportText' | OrganizeDialogName | BookmarkDialogName;
 
 /**
  * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
@@ -530,6 +531,7 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'measureScale': return <ScaleDialog close={close} />;
     case 'insertBarcode': return <BarcodeDialog close={close} />;
     case 'imageUrl': return <ImageUrlDialog close={close} />;
+    case 'openUrl': return <OpenUrlDialog close={close} />;
     case 'preferences': return <PrefsDialog close={close} />;
     case 'commentSummary': return <CommentSummaryDialog close={close} />;
     case 'calibrate': return <CalibrateDialog close={close} annotation={useDialog.getState().payload as Annotation} />;

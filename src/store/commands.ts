@@ -1,7 +1,7 @@
 /** User-level commands: glue between UI, the store and pdf operations. */
 import type * as OpsT from '../lib/pdfOps';
 import * as forms from '../lib/forms';
-import { annotationsByPage, hasSignatures, reportProgress, uid, useStore, whenIdle } from './store';
+import { allowCancel, annotationsByPage, hasSignatures, reportProgress, uid, useStore, whenIdle } from './store';
 import { rememberRecent, type RecentFile } from './session';
 import { baseName, downloadBlob, fileBytes, pickFile, readAsDataUrl } from '../lib/download';
 import { viewRectToPdf, viewSize } from '../lib/geometry';
@@ -82,6 +82,29 @@ export async function openFromDialog() {
   }
   const files = await pickFile(OPEN_ACCEPT, true);
   if (files.length) await openFiles(files);
+}
+
+/** Open a downloaded PDF in a new tab (File › Open › From web address; no file to save back to, so Save asks where). */
+export async function openDownloadedPdf(bytes: Uint8Array, name: string) {
+  await whenIdle();
+  await S().run('Opening…', () => S().openInNewTab(bytes, name));
+}
+
+/** A pasted PDF link: the file is downloaded and opened in a new tab. */
+export async function openPdfFromUrl(url: URL) {
+  const { fetchPdfFromUrl, pdfUrlMessage } = await import('../lib/pdfUrl');
+  const { ImageUrlError } = await import('../lib/imageUrl');
+  const file = await S().run('Downloading…', async (signal) => {
+    allowCancel();
+    try {
+      return await fetchPdfFromUrl(url, { signal });
+    } catch (e) {
+      if (signal.aborted) throw e;
+      S().notify(tf(pdfUrlMessage(e), { status: e instanceof ImageUrlError ? (e.status ?? '') : '' }), 'error');
+      return undefined;
+    }
+  });
+  if (file) await openDownloadedPdf(file.bytes, file.name);
 }
 
 /** File › New › From Markdown or Text: convert files into new documents. */
