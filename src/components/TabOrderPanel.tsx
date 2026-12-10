@@ -11,6 +11,7 @@ import { tabSequence, type TabMode } from '../lib/forms';
 import { pdfRectToView } from '../lib/geometry';
 import { tf, useT } from '../lib/i18n';
 import { useTabNumbers } from '../store/tabOrderView';
+import './TabOrderPanel.css';
 
 const MODES: [TabMode, string][] = [
   ['row', 'By rows (left to right, top to bottom)'],

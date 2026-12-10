@@ -1,0 +1,5 @@
+/* Form › Tab order (TabOrderPanel.tsx), in the properties pane. Loaded with the pane. */
+.tab-order-list { margin: 4px 0 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.tab-order-list li { display: flex; align-items: center; gap: 4px; }
+.tab-order-no { min-width: 1.6em; text-align: right; color: var(--muted, #666); font-variant-numeric: tabular-nums; }
+.tab-order-list .tab-order-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

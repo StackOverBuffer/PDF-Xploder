@@ -6,6 +6,7 @@ import { chooseFieldImage, fillForm, resetFormEdits, setFieldImage } from '../st
 import { formatDate, fromIso, normaliseDate, parseDate, pickerFits, toIso } from '../lib/formDates';
 import { tf, useT } from '../lib/i18n';
 import { ask } from '../lib/ask';
+import './FormsPanel.css';
 
 export function FormsPanel() {
   const t = useT();

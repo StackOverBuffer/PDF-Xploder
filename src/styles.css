@@ -330,13 +330,6 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .field-name { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .field input[type=checkbox] { align-self: flex-start; }
 /* A check box sits in front of its name, as everywhere else. */
-.field-date, .field-image { display: flex; gap: 4px; }
-.field-date input:first-child { flex: 1; min-width: 0; }
-.field-date input[type=date] { width: 2.4em; flex: none; }
-.tab-order-list { margin: 4px 0 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
-.tab-order-list li { display: flex; align-items: center; gap: 4px; }
-.tab-order-no { min-width: 1.6em; text-align: right; color: var(--muted, #666); font-variant-numeric: tabular-nums; }
-.tab-order-list .tab-order-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field.field-check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
 .field.field-check input[type=checkbox] { align-self: center; margin: 0; }
 
