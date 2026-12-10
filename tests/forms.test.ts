@@ -19,7 +19,7 @@ describe('form design', () => {
     expect(fields.map((f) => [f.name, f.kind])).toEqual([
       ['Text1', 'text'], ['Text2', 'text'], ['Check1', 'checkbox'], ['Dropdown1', 'dropdown'], ['List1', 'list'], ['Radio1', 'radio'],
     ]);
-    expect(fields[0].widgets).toEqual([{ page: 1, rect: { x: 20, y: 300, w: 150, h: 22 } }]);
+    expect(fields[0].widgets).toMatchObject([{ page: 1, rect: { x: 20, y: 300, w: 150, h: 22 }, tabs: 'manual', order: 0 }]);
     expect(fields[0].props).toMatchObject({ readOnly: false, required: false, locked: false, visibility: 'visible', alignment: 'left' });
   });
 

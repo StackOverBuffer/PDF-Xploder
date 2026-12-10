@@ -8,7 +8,8 @@ import { viewRectToPdf, viewSize } from '../lib/geometry';
 import { ops, org, sec } from '../lib/worker';
 import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../lib/textImport';
 import { requirePermission } from './permissions';
-import { tf, tr } from '../lib/i18n';
+import { tf, tr, useLang } from '../lib/i18n';
+import { defaultDateFormat } from '../lib/formDates';
 import { ask, askText, choose } from '../lib/ask';
 import { checkSavedFile, describeProblemForReport, fieldNames, type SaveExpectation, type SaveProblem } from '../lib/saveCheck';
 import { crashReport } from '../lib/crashReport';
@@ -728,7 +729,7 @@ function moveFormValue(from: string, to: string | null): Record<string, OpsT.Fie
 export async function addField(kind: forms.NewFieldKind, page: number, rect: Rect) {
   if (!requirePermission('designForms')) return;
   await S().run('Adding field…', async () => {
-    const { bytes, name } = await forms.createField(S().bytes!, kind, page, rect);
+    const { bytes, name } = await forms.createField(S().bytes!, kind, page, rect, undefined, { dateFormat: defaultDateFormat(useLang.getState().lang) });
     await S().commitBytes(bytes);
     useStore.setState({ formDesign: true, selectedField: { name, widget: 0 }, selected: null });
   });
@@ -758,6 +759,29 @@ export async function deleteField(name: string) {
 export async function moveFieldWidget(name: string, widget: number, rect: Rect) {
   if (!requirePermission('designForms')) return;
   await S().run('Moving field…', async () => S().commitBytes(await forms.setWidgetRect(S().bytes!, name, widget, rect)));
+}
+
+/** Put an image into an image field: from a picked file, or out of it (null). */
+export async function setFieldImage(name: string, file: Blob | null) {
+  if (!requirePermission('fillForms')) return;
+  let image: { bytes: Uint8Array; png: boolean } | null = null;
+  if (file) {
+    const { imageBytes } = await import('./content');
+    image = imageBytes((await normaliseImage(await readAsDataUrl(file))).src);
+  }
+  await S().run(file ? 'Adding image…' : 'Removing image…', async () => S().commitBytes(await forms.setFieldImage(S().bytes!, name, image)));
+}
+
+/** Form › Image field: choose the picture to put in it. */
+export async function chooseFieldImage(name: string) {
+  const [f] = await pickFile('image/*');
+  if (f) await setFieldImage(name, f);
+}
+
+/** Set the tab order of a page (Form › Tab order). */
+export async function setTabOrder(page: number, mode: forms.TabMode, order?: string[]) {
+  if (!requirePermission('designForms')) return;
+  await S().run('Changing tab order…', async () => S().commitBytes(await forms.setTabOrder(S().bytes!, page, mode, order)));
 }
 
 export async function addRadioButton(name: string) {

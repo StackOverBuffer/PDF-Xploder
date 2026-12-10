@@ -244,6 +244,8 @@ export type Tool =
   | 'fieldDropdown'
   | 'fieldList'
   | 'fieldRadio'
+  | 'fieldDate'
+  | 'fieldImage'
   /** Page content: select and edit objects; add text and shapes as content. */
   | 'content'
   | 'contentText'
