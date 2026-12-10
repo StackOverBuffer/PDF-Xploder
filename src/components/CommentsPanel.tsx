@@ -4,7 +4,7 @@ import { useStore } from '../store/store';
 import { useCan, useDeniedReason } from '../store/permissions';
 import { ANNOT_LABELS, annotSummary } from '../lib/annotGeom';
 import { flattenAnnotations } from '../store/commands';
-import { tf, tooltip, useT } from '../lib/i18n';
+import { formatDateTime, tf, tooltip, useT } from '../lib/i18n';
 import { hasPopup } from '../lib/popups';
 import { setPopupOpen } from '../store/popups';
 import type { ReviewStatus } from '../lib/types';
@@ -30,18 +30,24 @@ export function CommentsPanel() {
     <div className="panel">
       <div className="panel-title">
         {t('Comments')} <span className="muted">({total})</span>
-        <select
-          className="status-filter"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value as '' | ReviewStatus | 'none')}
-          title={t('Show only comments with this review status')}
-        >
-          <option value="">{t('All')}</option>
-          <option value="none">{t('Not reviewed')}</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
-        </select>
         <button className="small-btn" disabled={!canFlatten || !total} onClick={flattenAnnotations} title={tooltip(t('Burn all annotations into the page content'), undefined, whyFlatten ?? (!total && t('There are no comments yet')))}>{t('Flatten all')}</button>
       </div>
+      {total > 0 && (
+        <div className="panel-toolbar">
+          <label className="muted small" htmlFor="comment-status-filter">{t('Show')}</label>
+          <select
+            id="comment-status-filter"
+            className="status-filter"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as '' | ReviewStatus | 'none')}
+            title={t('Show only comments with this review status')}
+          >
+            <option value="">{t('All')}</option>
+            <option value="none">{t('Not reviewed')}</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
+          </select>
+        </div>
+      )}
       {total === 0 && <p className="muted pad">{t('No comments yet. Use the Comment tab to highlight, draw, or add notes.')}</p>}
       {total > 0 && filter !== '' && !pageIds.some((id) => (annotations[id] ?? []).some(matches)) && <p className="muted pad">{t('No comments with this review status.')}</p>}
       <div className="comment-list">
@@ -71,37 +77,37 @@ export function CommentsPanel() {
                     <div className="comment-body">
                       <div className="comment-head">
                         <b>{a.subject ?? t(ANNOT_LABELS[a.type])}</b>
-                        <span className="muted small">{a.author} · {new Date(a.createdAt).toLocaleString()}</span>
+                        <span className="muted small">{a.author} · {formatDateTime(a.createdAt)}</span>
                       </div>
                       {summary && <div className="comment-text">{a.type === 'image' ? t(summary) : summary}</div>}
                       {a.comment && <div className="comment-text reply">{a.comment}</div>}
                       {a.replies?.map((r) => (
                         <div key={r.id} className="comment-reply">
-                          <span className="muted small">{r.author} · {new Date(r.createdAt).toLocaleString()}</span>
+                          <span className="muted small">{r.author} · {formatDateTime(r.createdAt)}</span>
                           <div className="comment-text">{r.text}</div>
                         </div>
                       ))}
+                      {editable && (
+                        <div className="comment-actions">
+                          <select
+                            className="small-btn status-select"
+                            value={a.status ?? ''}
+                            title={t('Review status')}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              const st = useStore.getState();
+                              st.updateAnnotation(pid, a.id, setStatus(a, (e.target.value || undefined) as ReviewStatus | undefined, st.author));
+                            }}
+                          >
+                            <option value="">{t('Not reviewed')}</option>
+                            {STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
+                          </select>
+                          <button className="icon-btn" title={t('Delete')} onClick={(e) => { e.stopPropagation(); useStore.getState().deleteAnnotation(pid, a.id); }}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    {editable && (
-                      <select
-                        className="small-btn status-select"
-                        value={a.status ?? ''}
-                        title={t('Review status')}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => {
-                          const st = useStore.getState();
-                          st.updateAnnotation(pid, a.id, setStatus(a, (e.target.value || undefined) as ReviewStatus | undefined, st.author));
-                        }}
-                      >
-                        <option value="">{t('Not reviewed')}</option>
-                        {STATUSES.map((s) => <option key={s} value={s}>{t(s)}</option>)}
-                      </select>
-                    )}
-                    {editable && (
-                      <button className="icon-btn" title={t('Delete')} onClick={(e) => { e.stopPropagation(); useStore.getState().deleteAnnotation(pid, a.id); }}>
-                        <Trash2 size={14} />
-                      </button>
-                    )}
                   </div>
                 );
               })}

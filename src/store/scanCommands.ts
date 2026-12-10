@@ -146,7 +146,7 @@ export async function autoRotate(pages: number[]) {
   });
   if (!result) return;
   const msg = result.turned ? tf('Turned {n} page(s) upright.', { n: result.turned }) : tr('All pages are already upright.');
-  S().notify(result.unknown ? `${msg} ${tf('{n} page(s) without recognisable text were left as they are.', { n: result.unknown })}` : msg, 'info', { undo: !!result.turned });
+  S().notify(result.unknown ? `${msg} ${tf('{n} page(s) without recognisable text [was|were] left as [it is|they are].', { n: result.unknown })}` : msg, 'info', { undo: !!result.turned });
 }
 
 /** Whether a page has a text layer (typed text, or recognised text over a scan). */
@@ -194,7 +194,7 @@ export async function scannedPages(pages: number[]): Promise<number[]> {
 export async function cleanScans(pages: number[], o: CleanupOptions): Promise<boolean> {
   if (!requirePermission('modify') || !pages.length) return false;
   if (o.rotate && !requirePermission('assemble')) return false;
-  if (hasSignature(S().bytes!) && !(await ask({ message: tr('This document is digitally signed. Changing it this way invalidates the signatures.'), ok: 'Continue', danger: true }))) return false;
+  if (hasSignature(S().bytes!) && !(await ask({ title: 'Signed document', message: tr('This document is digitally signed. Changing it this way invalidates the signatures.'), ok: 'Continue', danger: true }))) return false;
   const start = S().bytes!;
   const r = await S().run('Cleaning up scans…', async () => {
     allowCancel();
@@ -223,7 +223,7 @@ export async function cleanScans(pages: number[], o: CleanupOptions): Promise<bo
     r.straightened ? tf('Straightened {n} page(s).', { n: r.straightened }) : '',
     r.cropped ? tf('Cut {n} page(s) to the paper edges.', { n: r.cropped }) : '',
     r.turned ? tf('Turned {n} page(s) upright.', { n: r.turned }) : '',
-    r.skipped ? tf('{n} page(s) without a scanned image were skipped.', { n: r.skipped }) : '',
+    r.skipped ? tf('{n} page(s) without a scanned image [was|were] skipped.', { n: r.skipped }) : '',
   ];
   S().notify(parts.filter(Boolean).join(' '), 'info', { undo: true });
   return true;

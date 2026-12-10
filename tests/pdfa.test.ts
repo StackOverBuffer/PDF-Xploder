@@ -204,9 +204,9 @@ describe('PDF/A conversion', () => {
 
   it('describes the result for the message', () => {
     const base = { level: '2B' as const, fontsEmbedded: ['Helvetica', 'Helvetica'], missingGlyphs: 0, scriptsRemoved: 1, actionsRemoved: 1, annotationsRemoved: 0, attachmentsRemoved: 0, attachmentsKept: 0, cmykConverted: 0 };
-    expect(describePdfA({ ...base, problems: [] })).toEqual({ ok: true, text: 'Saved a PDF/A-2b copy. 1 font(s) embedded, 2 script(s) or action(s) removed.' });
+    expect(describePdfA({ ...base, problems: [] })).toEqual({ ok: true, text: 'Saved a PDF/A-2b copy. 1 font embedded, 2 scripts or actions removed.' });
     const bad = describePdfA({ ...base, problems: [{ kind: 'font', name: 'MS-Mincho' }, { kind: 'cmykImage', count: 2 }] });
     expect(bad.ok).toBe(false);
-    expect(bad.text).toContain('will not pass validation: 1 font(s) could not be embedded, 2 CMYK image(s) could not be converted');
+    expect(bad.text).toContain('will not pass validation: 1 font could not be embedded, 2 CMYK images could not be converted');
   });
 });

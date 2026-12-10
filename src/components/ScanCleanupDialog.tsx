@@ -59,7 +59,7 @@ function AutoRotateDialog({ close }: { close: () => void }) {
   };
   return (
     <Modal title={t('Auto-rotate pages')} onClose={close} footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!pages.length || !canAssemble} onClick={ok}>{t('Rotate')}</button></>}>
-      <><h3 className="section">{t('Pages')}</h3><PageScopePicker label={null} state={ps} /></>
+      <PageScopePicker state={ps} />
       <p className="muted small">{t('Pages with text are turned by the direction of their text, scanned pages by the text lines in their picture. Pages without recognisable text (photos, blank pages) keep their rotation. This sets the page rotation only and can be undone.')}</p>
     </Modal>
   );
@@ -145,7 +145,7 @@ function CleanupDialog({ close }: { close: () => void }) {
     >
       <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <><h3 className="section">{t('Pages')}</h3><PageScopePicker label={null} state={ps} /></>
+          <PageScopePicker state={ps} />
         </div>
         <div style={{ flex: 1.4, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <h3 className="section">{t('Alignment')}</h3>

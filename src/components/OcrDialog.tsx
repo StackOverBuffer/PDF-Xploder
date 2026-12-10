@@ -40,9 +40,9 @@ export function initialSettings(): Settings {
 }
 
 export const OUTPUTS: { mode: OutputMode; label: string; hint: string }[] = [
-  { mode: 'searchable', label: 'Searchable Image', hint: 'Keeps the page as it is and adds invisible text, so it can be searched, selected and copied.' },
-  { mode: 'editable', label: 'Editable Text and Images', hint: 'Recognised text becomes editable text and tables become lines; the rest of the page stays an image.' },
-  { mode: 'fine', label: 'Fine Page Content', hint: 'Replaces the page with the recognised text, table lines and pictures on a white background.' },
+  { mode: 'searchable', label: 'Searchable image', hint: 'Keeps the page as it is and adds invisible text, so it can be searched, selected and copied.' },
+  { mode: 'editable', label: 'Editable text and images', hint: 'Recognised text becomes editable text and tables become lines; the rest of the page stays an image.' },
+  { mode: 'fine', label: 'Fine page content', hint: 'Replaces the page with the recognised text, table lines and pictures on a white background.' },
 ];
 
 const STATUS: Record<PageStatus, string> = {

@@ -9,7 +9,7 @@ import { load as loadPdfLib, type FieldInfo, type FieldValue } from '../lib/pdfO
 import { cancelWorkerJobs, copyFromWorker, ops as opsW, sec as secW, workerCallCount } from '../lib/worker';
 import { ALL_PERMISSIONS, allPermissionsGranted, containsAscii, inspectEncryption, opensWith, type EncryptionInfo, type Permissions, type SecuritySettings } from '../lib/security';
 import type { SignatureInfo } from '../lib/signature';
-import { tf, tr } from '../lib/i18n';
+import { loadLanguage, tf, tr, translate, useLang, type Lang } from '../lib/i18n';
 import type { RepairReport } from '../lib/repair';
 import { DEFAULT_SCALE, type MeasureScale } from '../lib/measure';
 import { ask, askText } from '../lib/ask';
@@ -437,12 +437,21 @@ const initialDoc = {
   measureScale: DEFAULT_SCALE,
 } satisfies Partial<State>;
 
-function readAuthor(): string {
+function storedAuthor(): string | null {
   try {
-    return localStorage.getItem('awesome-pdf.author') || 'Guest';
+    return localStorage.getItem('awesome-pdf.author');
   } catch {
-    return 'Guest';
+    return null;
   }
+}
+
+function readAuthor(): string {
+  return storedAuthor() || translate(useLang.getState().lang, 'Guest');
+}
+
+/** The name used until the user enters their own ("Guest", or "Gast" in German). */
+export function isDefaultAuthor(name: string): boolean {
+  return !name || name === 'Guest' || name === translate('de', 'Guest');
 }
 
 /** Comment types that are imported into the editable model (see annotIO's fromStandard). */
@@ -1353,3 +1362,11 @@ export function dismissToast(id: number): void {
   const toasts = s.toasts.filter((t) => t.id !== id);
   useStore.setState({ toasts, toast: toasts[toasts.length - 1] ?? null });
 }
+
+// Until the user enters a name, the default one follows the interface language (Guest, Gast).
+const followLanguage = (lang: Lang) => {
+  if (!storedAuthor() && isDefaultAuthor(useStore.getState().author)) useStore.setState({ author: translate(lang, 'Guest') });
+};
+useLang.subscribe(({ lang }) => followLanguage(lang));
+// The German strings load after the store is made.
+void loadLanguage(useLang.getState().lang).then(() => followLanguage(useLang.getState().lang));

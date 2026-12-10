@@ -25,7 +25,7 @@ describe('repair in the app', () => {
     expect(S().geoms).toHaveLength(3);
     expect(S().editable).toBe(true);
     expect(S().dirty).toBe(true);
-    expect(lastMessage()?.msg).toContain('This file was damaged and has been repaired: 3 page(s) recovered.');
+    expect(lastMessage()?.msg).toContain('This file was damaged and has been repaired: 3 pages recovered.');
   });
 
   it('makes a read-only damaged file editable', async () => {

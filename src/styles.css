@@ -153,6 +153,8 @@ button:focus-visible, [role="tab"]:focus-visible, a:focus-visible, [tabindex]:fo
 /* A split button is one control: the ring goes around both halves. */
 .rbtn-wrap.split:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -1px; }
 .rbtn-wrap.split button:focus-visible { outline: none; background: var(--accent-soft); }
+/* A pressed tool already has an accent border: put the ring outside it so focus still shows. */
+.rbtn.active:focus-visible, .rbtn-wrap.split.active:has(:focus-visible) { outline-offset: 2px; }
 input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; }
 code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
 .muted { color: var(--muted); }
@@ -199,7 +201,7 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .rbtn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .rbtn-wrap.split .rbtn.active { border-color: transparent; }
 .rbtn.size-big { flex-direction: column; justify-content: flex-start; gap: 3px; padding: 4px 4px 2px; min-width: 52px; max-width: 100px; font-size: 11.5px; flex: 1; }
-.rbtn.size-big .rlabel { white-space: normal; text-align: center; line-height: 1.15; hyphens: auto; -webkit-hyphens: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 2px; }
+.rbtn.size-big .rlabel { white-space: normal; text-align: center; line-height: 1.15; hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 2px; }
 .rbtn.size-small { flex-direction: row; justify-content: flex-start; gap: 5px; padding: 2px 5px; font-size: 12px; height: 24px; white-space: nowrap; width: 100%; }
 .rbtn.size-small .rlabel { display: inline-flex; align-items: center; gap: 3px; }
 .rbtn.size-icon { padding: 3px; width: 26px; height: 24px; justify-content: center; gap: 1px; }
@@ -316,14 +318,20 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .comment-text { margin-top: 3px; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .comment-text.reply { color: var(--muted); font-style: italic; }
 /* The review status dropdown in each comment row: small like the panel's small-btn. */
-.comment .status-select { padding: 2px 4px; font-size: 11.5px; max-width: 118px; flex-shrink: 0; margin-top: 2px; }
-.panel-title .status-filter { padding: 2px 4px; font-size: 11.5px; max-width: 150px; margin-left: 6px; }
+.comment-actions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.comment .status-select { padding: 2px 4px; font-size: 11.5px; min-width: 0; max-width: 100%; }
+.comment-actions .icon-btn { margin-left: auto; }
+.panel-toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.panel-toolbar .status-filter { flex: 1; min-width: 0; padding: 2px 4px; font-size: 11.5px; }
 
 /* forms */
 .form-fields { overflow-y: auto; flex: 1; padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field-name { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .field input[type=checkbox] { align-self: flex-start; }
+/* A check box sits in front of its name, as everywhere else. */
+.field.field-check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
+.field.field-check input[type=checkbox] { align-self: center; margin: 0; }
 
 /* search */
 .search-form { display: flex; gap: 6px; padding: 10px 12px 4px; }
@@ -820,3 +828,9 @@ body:has(.progress-panel) .toasts { bottom: 130px; }
 .app-notice.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--border); }
 .app-notice span { flex: 1; }
 .app-notice .icon-btn { color: inherit; }
+.file-pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.file-pick .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal .row.sig-draw-foot > span:first-child { width: auto; flex: 1; }
+/* A number box with a list of presets: the list's arrow is enough, without the spin buttons on top of it. */
+input.no-spin::-webkit-inner-spin-button, input.no-spin::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input.no-spin { -moz-appearance: textfield; }

@@ -7,7 +7,7 @@ import { canStep } from '../lib/viewHistory';
 import { usePrefs } from '../lib/prefs';
 import { stepPage } from '../lib/viewLayout';
 import { pageRot, viewSize } from '../lib/geometry';
-import { formatPercent, tf, useLang, useT } from '../lib/i18n';
+import { formatPercent, tf, tooltip, uiLocale, useLang, useT } from '../lib/i18n';
 
 export function StatusBar() {
   const t = useT();
@@ -45,7 +45,11 @@ export function StatusBar() {
   };
   const S = useStore.getState;
   const size = geom ? viewSize(geom) : null;
-  const inches = (pt: number) => (pt / 72).toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Inches in the US, millimetres everywhere else (a German interface shows "210 × 297 mm").
+  const imperial = uiLocale(lang) === 'en-US';
+  const length = (pt: number) => imperial
+    ? (pt / 72).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : Math.round((pt / 72) * 25.4).toLocaleString(uiLocale(lang));
 
   return (
     <footer className="statusbar">
@@ -67,7 +71,7 @@ export function StatusBar() {
         <button onClick={() => S().goToPage(count - 1)} disabled={current >= count - 1} title={t('Last page')}><ChevronLast size={16} /></button>
       </div>
       <div className="muted small">
-        {busy ? `${busy}${progress ? ` ${progress.done + 1} / ${progress.total}` : ''}` : (size ? `${inches(size.width)} × ${inches(size.height)} in${pageRot(geom) ? ` · ${tf('rotated {deg}°', { deg: pageRot(geom) })}` : ''}${geom.pageRotation !== undefined ? ` · ${t('view rotated')}` : ''}` : '')}
+        {busy ? `${busy}${progress ? ` ${progress.done + 1} / ${progress.total}` : ''}` : (size ? `${length(size.width)} × ${length(size.height)} ${imperial ? 'in' : 'mm'}${pageRot(geom) ? ` · ${tf('rotated {deg}°', { deg: pageRot(geom) })}` : ''}${geom.pageRotation !== undefined ? ` · ${t('view rotated')}` : ''}` : '')}
       </div>
       <div className="zoom">
         <button onClick={() => S().setScale(scale / 1.2)} title={t('Zoom out')}><ZoomOut size={16} /></button>
@@ -82,7 +86,7 @@ export function StatusBar() {
           <option value="page">{t('Fit page')}</option>
         </select>
         <button onClick={() => S().setScale(scale * 1.2)} title={t('Zoom in')}><ZoomIn size={16} /></button>
-        <button onClick={toggleFullScreen} title={`${t('Full screen')} (Ctrl+L)`}><Fullscreen size={16} /></button>
+        <button onClick={toggleFullScreen} title={tooltip(t('Full screen'), 'Ctrl+L')}><Fullscreen size={16} /></button>
       </div>
     </footer>
   );

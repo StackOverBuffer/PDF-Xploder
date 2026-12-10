@@ -1,6 +1,6 @@
 /** German strings of page OCR (PDF-XChange wording where it has one). Keys are the English text. */
 const DE: Record<string, string> = {
-  'OCR Pages': 'Seiten OCR',
+  'OCR Pages': 'Texterkennung',
   Recognise: 'Erkennen',
   All: 'Alle',
   'Current page': 'Aktuelle Seite',
@@ -15,9 +15,9 @@ const DE: Record<string, string> = {
   Dutch: 'Niederländisch',
   Polish: 'Polnisch',
   Output: 'Ausgabe',
-  'Searchable Image': 'Durchsuchbares Bild',
-  'Editable Text and Images': 'Bearbeitbarer Text und Bilder',
-  'Fine Page Content': 'Feiner Seiteninhalt',
+  'Searchable image': 'Durchsuchbares Bild',
+  'Editable text and images': 'Bearbeitbarer Text und Bilder',
+  'Fine page content': 'Feiner Seiteninhalt',
   'Keeps the page as it is and adds invisible text, so it can be searched, selected and copied.':
     'Die Seite bleibt unverändert; unsichtbarer Text wird hinzugefügt, damit sie durchsucht, markiert und kopiert werden kann.',
   'Recognised text becomes editable text and tables become lines; the rest of the page stays an image.':

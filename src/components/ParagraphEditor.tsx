@@ -8,7 +8,7 @@ import { useStore } from '../store/store';
 import { applyContentEdits } from '../store/content';
 import { textLines } from '../store/paragraphCommands';
 import { buildParagraph, type Align } from '../lib/content/paragraph';
-import { tr } from '../lib/i18n';
+import { tooltip, tr } from '../lib/i18n';
 import { pdfRectToView, pdfToView, type VRect } from '../lib/geometry';
 import type { ObjectInfo } from '../lib/content/page';
 import type { PageGeom } from '../lib/types';
@@ -96,7 +96,7 @@ export default function ParagraphEditor({ index, geom, scale: S, objects, ids }:
             {a.icon}
           </button>
         ))}
-        <button type="button" title={`${tr('Apply')} (Ctrl+Enter)`} aria-label={tr('Apply')} onClick={commit}>
+        <button type="button" title={tooltip(tr('Apply'), 'Ctrl+Enter')} aria-label={tr('Apply')} onClick={commit}>
           <Check size={14} />
         </button>
       </div>

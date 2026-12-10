@@ -32,7 +32,7 @@ export function ScaleDialog({ close }: { close: () => void }) {
         <span>{t('Scale')}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
           1 :
-          <input type="number" min={0.001} step="any" value={n} aria-label={t('Scale')} list="scale-presets" onChange={(e) => setN(Number(e.target.value))} />
+          <input className="no-spin" type="number" min={0.001} step="any" value={n} aria-label={t('Scale')} list="scale-presets" onChange={(e) => setN(Number(e.target.value))} />
           <datalist id="scale-presets">{SCALE_PRESETS.map((p) => <option key={p} value={p} />)}</datalist>
         </span>
       </label>

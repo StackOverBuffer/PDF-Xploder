@@ -205,7 +205,7 @@ export type Annotation =
 export type AnnotType = Annotation['type'];
 
 export type Tool =
-  /** Select and move comments ("Edit Comments"). */
+  /** Select and move comments ("Edit comments"). */
   | 'select'
   /** Select page text only; comments are not picked up. */
   | 'selectText'

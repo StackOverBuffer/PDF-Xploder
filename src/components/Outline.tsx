@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
-import { tf, tr, useT } from '../lib/i18n';
+import { tf, tooltip, tr, useT } from '../lib/i18n';
 import {
   findNode, flatten, indentNode, insertNode, moveNode, newNodeId, outdentNode, readOutline, removeNode, shiftNode, updateNode, writeOutline,
   type OutlineNode,
@@ -105,7 +105,7 @@ export function Outline() {
   };
   const remove = async (id: string) => {
     const n = findNode(tree, id);
-    if (n?.children.length && !(await ask({ message: tf('Delete “{title}” and its {count} sub-bookmark(s)?', { title: n.title, count: n.children.length }), ok: 'Delete', danger: true }))) return;
+    if (n?.children.length && !(await ask({ title: 'Delete bookmark', message: tf('Delete “{title}” and its {count} sub-bookmark(s)?', { title: n.title, count: n.children.length }), ok: 'Delete', danger: true }))) return;
     const i = rows.findIndex((r) => r.node.id === id);
     const nextSel = rows[i + 1]?.node.id ?? rows[i - 1]?.node.id ?? null;
     change(removeNode(tree, id).tree, nextSel === id ? null : nextSel);
@@ -198,7 +198,7 @@ export function Outline() {
     <div className="panel">
       <div className="panel-title">{t('Bookmarks')}</div>
       <div className="panel-toolbar">
-        <button title={`${t('Add bookmark')} (Ctrl+B)`} disabled={!canEdit} onClick={() => add('after')}><BookmarkPlus size={16} /></button>
+        <button title={tooltip(t('Add bookmark'), 'Ctrl+B')} disabled={!canEdit} onClick={() => add('after')}><BookmarkPlus size={16} /></button>
         <button title={t('Add child bookmark')} disabled={!canEdit || !sel} onClick={() => add('inside')}><CornerDownRight size={16} /></button>
         <button title={t('Delete')} disabled={!canEdit || !sel} onClick={() => sel && remove(sel.id)}><Trash2 size={16} /></button>
         <button title={t('Set destination to current view')} disabled={!canEdit || !sel} onClick={() => sel && setDest(sel.id)}><Crosshair size={16} /></button>

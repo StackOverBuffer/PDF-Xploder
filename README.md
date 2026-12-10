@@ -25,7 +25,7 @@ feels familiar if you know desktop PDF editors like PDF-XChange or Adobe Acrobat
 - **Edit PDF content**: change existing text and images, add text, images and shapes, find and replace, check spelling (English and German)
 - **Forms**: fill any PDF form, create and edit form fields
 - **Sign and protect**: digital signatures with certificates (.p12/.pfx) and validation, AES-256 passwords and permissions, secure redaction (also search & redact)
-- **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition; or drag a box over part of a scan with Select Text to copy its text
+- **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition; or drag a box over part of a scan with Select text to copy its text
 - **Measure** distances, perimeters and areas on plans and drawings; add **QR codes and barcodes**
 - **Markdown and text to PDF**: open or drop a .md or .txt file and get a formatted PDF with bookmarks and working links
 - **Compare documents**: two versions side by side with every changed word highlighted, changed pictures and layout found by comparing the pages as they look, an overlay view, and a list that jumps from change to change
@@ -148,7 +148,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 ### Ribbon
 - PDF-XChange style ribbon: File, Home, View, Comment, Protect, Form, Organize, Convert, Share, Review, Accessibility, Bookmarks and Help tabs
 - Command search (Ctrl+K) beside the ribbon tabs: type part of a command name in English or German ("rotate", "Wasserzeichen") and press Enter; lists every ribbon button and menu entry with its location, recently used commands first
-- Home tab laid out like PDF-XChange: Tools (Hand, Select Text, Edit Comments, Snapshot/Clipboard/Find menus), View (zoom box with presets, 1:1, fit page/width, rotate view, pane toggles), Objects (Edit Text, Edit Objects, Add, Select)
+- Home tab laid out like PDF-XChange: Tools (Hand, Select text, Edit comments, Snapshot/Clipboard/Find menus), View (zoom box with presets, 1:1, fit page/width, rotate view, pane toggles), Objects (Edit text, Edit objects, Add, Select)
 - Big, small and icon buttons, split buttons with drop-down menus
 - German and English interface (follows the browser language; switch under View → Interface, or open the app with `?lang=de` / `?lang=en`)
 - Light and dark theme (View → Theme: same as system, light, dark); Preferences dialog; resizable side panes; the ribbon folds groups into drop-downs in narrow windows
@@ -160,7 +160,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
 - Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom; on touch screens pinch to zoom and pan with two fingers
 - Pens on tablets and touch screens: the hand resting on the screen while the pen draws or hovers is ignored, and once a pen is used, fingers scroll and zoom instead of drawing
-- Hand (pan), Select Text and Edit Comments tools, text selection & copy
+- Hand (pan), Select text and Edit comments tools, text selection & copy
 - Snapshot tool: drag a box to copy that part of the page (with comments) to the clipboard as an image; copy/save a whole page as an image
 - Attachments pane: list, save, add and remove embedded files
 - Page thumbnails, bookmarks (outline) pane with a search box (matches keep their parent bookmarks), comments pane
@@ -279,7 +279,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - OCR for scanned documents (see below)
 - Share the PDF via the system share sheet (where the browser supports it)
 - Accessibility: quick check (tags, language, title, text, field tooltips, permissions) with one-click fixes; read aloud; inverted page colours
-- Restore session and autosave: the open tabs, with unsaved changes, are kept in this browser (IndexedDB) a moment after each change and reopen at the next start, at the same page; File → Session → Restore session turns it off (and deletes what was kept). Password-protected documents are not kept. Recent files on the start screen and under File → Recent (reopened directly in Chrome and Edge)
+- Remember documents and autosave: the open tabs, with unsaved changes, are kept in this browser (IndexedDB) a moment after each change and reopen at the next start, at the same page; File → Session → Remember documents turns it off (and deletes what was kept). Password-protected documents are not kept. Recent files on the start screen and under File → Recent (reopened directly in Chrome and Edge)
 
 ### OCR
 - **OCR Pages** dialog like PDF-XChange's Enhanced OCR plugin: all / current / a range of pages; German, English, French, Italian, Spanish, Dutch and Polish (any combination); 150–400 dpi; pages that already contain text are skipped unless asked

@@ -385,7 +385,7 @@ export async function stampFromSelection(page: number, ids: number[], opts: { im
     out.height = Math.max(1, Math.round(canvas.height * k));
     out.getContext('2d')!.drawImage(canvas, 0, 0, out.width, out.height);
     saveStamps([...customStamps(), { id: `stamp-${Date.now().toString(36)}`, name, src: out.toDataURL('image/png'), width, height }]);
-    S().notify(tr('Stamp saved. Find it under Comment → Stamp.'));
+    S().notify(tr('Stamp saved. Find it under Comment › Stamp.'));
   });
 }
 

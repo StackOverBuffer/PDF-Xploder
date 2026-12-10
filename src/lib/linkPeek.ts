@@ -28,6 +28,15 @@ let anchor: HTMLElement | null = null;
 /** The link of the preview shown is no longer on screen (its page view went away). */
 export const peekAnchorGone = () => !!anchor && !anchor.isConnected;
 
+/**
+ * The pointer moved over a link. Only a real move counts: a link that appears under a
+ * pointer at rest (a document opening where the start screen's button was) shows nothing.
+ */
+export function peekLinkOnMove(el: HTMLElement, target: () => Promise<LinkTarget | null>) {
+  if (anchor === el && usePeek.getState().peek) return;
+  peekLink(el, target);
+}
+
 /** The pointer (or focus) came to a link: after a short rest, show where it goes. */
 export function peekLink(el: HTMLElement, target: () => Promise<LinkTarget | null>) {
   window.clearTimeout(timer);
