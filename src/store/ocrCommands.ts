@@ -4,7 +4,7 @@
  */
 import { useStore } from './store';
 import { requirePermission } from './permissions';
-import { tr } from '../lib/i18n';
+import { tf, tr } from '../lib/i18n';
 import { ocrDocument, type OcrOptions, type OcrSummary, type ProgressHandler } from '../lib/ocr/run';
 
 export type { OcrOptions, OcrSummary, PageProgress, PageStatus, ProgressHandler } from '../lib/ocr/run';
@@ -32,7 +32,7 @@ export async function runOcr(o: OcrOptions, onProgress: ProgressHandler, signal:
 
   if (cancelled) S().notify(tr('OCR cancelled.'));
   else if (result) {
-    S().notify(`${tr('OCR finished')}: ${result.done} ${tr('page(s)')}, ${result.words} ${tr('words')}${result.skipped ? ` · ${result.skipped} ${tr('skipped')}` : ''}${result.failed ? ` · ${result.failed} ${tr('failed')}` : ''}`, result.failed ? 'error' : 'info');
+    S().notify(`${tf('OCR finished: {pages} page(s), {words} words', { pages: result.done, words: result.words })}${result.skipped ? ` · ${result.skipped} ${tr('skipped')}` : ''}${result.failed ? ` · ${result.failed} ${tr('failed')}` : ''}`, result.failed ? 'error' : 'info');
   } else if (summary?.skipped && !summary.done && !summary.failed) S().notify(tr('All selected pages already contain text.'));
   return result ?? null;
 }

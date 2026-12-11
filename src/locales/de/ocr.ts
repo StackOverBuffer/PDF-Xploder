@@ -61,6 +61,7 @@ const DE: Record<string, string> = {
   skipped: 'übersprungen',
   failed: 'fehlgeschlagen',
   'OCR finished': 'OCR abgeschlossen',
+  'OCR finished: {pages} page(s), {words} words': 'OCR abgeschlossen: {pages} Seite(n), {words} Wörter',
   'OCR cancelled.': 'OCR abgebrochen.',
   'All selected pages already contain text.': 'Alle ausgewählten Seiten enthalten bereits Text.',
   'The document changed during OCR; the result was discarded.': 'Das Dokument wurde während der OCR geändert; das Ergebnis wurde verworfen.',
