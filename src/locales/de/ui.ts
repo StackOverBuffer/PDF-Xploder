@@ -488,6 +488,7 @@ const DE: Record<string, string> = {
   'Find and replace…': 'Suchen und ersetzen…',
   'Search & redact': 'Suchen und schwärzen',
   'Find text and mark every match for redaction': 'Text suchen und jeden Treffer zum Schwärzen markieren',
+  'Apply redactions: remove what lies under the marks for good': 'Schwärzungen anwenden: entfernt endgültig, was unter den Markierungen liegt',
   'Whole words': 'Ganze Wörter',
   'Mark all matches for redaction': 'Alle Treffer zum Schwärzen markieren',
   'Replace': 'Ersetzen',

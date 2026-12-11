@@ -584,7 +584,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Redaction">
           <ToolBtn tool="redact" icon={<EraserIcon size={L} />} label="Mark area" />
           <Btn icon={<SearchCheck size={L} />} label="Search & redact" title="Find text and mark every match for redaction" disabled={!canAnnotate} why={whyAnnotate} onClick={() => openSearch('redact')} />
-          <Btn icon={<ShieldCheck size={L} />} label="Apply" disabled={!canModify} why={whyModify} onClick={cmd.applyRedactions} />
+          <Btn icon={<ShieldCheck size={L} />} label="Apply" title="Apply redactions: remove what lies under the marks for good" disabled={!canModify} why={whyModify} onClick={cmd.applyRedactions} />
           <Btn icon={<ScanEye size={L} />} label="Hidden content" title="Find text the pages do not show (under boxes, white, tiny, off the page) and older versions left in the file" disabled={noDoc} onClick={() => show('hiddenContent')} />
         </Group>
         <Group label="Security">
