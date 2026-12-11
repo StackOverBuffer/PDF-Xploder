@@ -1,7 +1,7 @@
 import { AskHost } from './components/AskHost';
 import { can } from './store/permissions';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FileText, FolderOpen, FilePlus, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck } from 'lucide-react';
+import { FileText, FolderOpen, FilePlus, Globe, ImagePlus, Sparkles, LayoutGrid, ListTree, MessageSquare, FormInput, Search, FileSignature, Paperclip, SpellCheck, Layers2 } from 'lucide-react';
 import { anyUnsavedUnprotected, useStore, type SidebarTab } from './store/store';
 import { useSession } from './store/session';
 import { backupIsWorking, useUpdate } from './store/appUpdate';
@@ -17,7 +17,7 @@ import { FOCUS_COMMAND_SEARCH } from './components/CommandSearch';
 import { cancelReading, copyBoxText, selectAllText, useTextBox } from './components/TextBoxSelect';
 import { addBookmarkAt, takeObjectPaste } from './store/contentActions';
 import { imageFromClipboard, insertImageBlob, insertImageFromUrl } from './store/extras';
-import { imageUrlFromClipboard } from './lib/imageUrl';
+import { imageUrlFromClipboard, looksLikePdfUrl } from './lib/imageUrl';
 import { goToBookmark } from './store/bookmarkCommands';
 import { stepView, turnPage } from './store/viewActions';
 import { toggleAutoscroll, toggleFullScreen, useReading } from './store/reading';
@@ -34,6 +34,7 @@ const CommentsPanel = lazy(() => import('./components/CommentsPanel').then((m) =
 const AttachmentsPanel = lazy(() => import('./components/AttachmentsPanel').then((m) => ({ default: m.AttachmentsPanel })));
 // The Properties pane loads with the first document; an empty pane holds its place until then.
 const PropertiesPanel = lazy(() => import('./components/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
+const LayersPanel = lazy(() => import('./components/LayersPanel').then((m) => ({ default: m.LayersPanel })));
 const FormsPanel = lazy(() => import('./components/FormsPanel').then((m) => ({ default: m.FormsPanel })));
 const SpellPanel = lazy(() => import('./components/SpellPanel').then((m) => ({ default: m.SpellPanel })));
 /** Full screen and autoscroll controls: loaded when first used. */
@@ -62,6 +63,7 @@ const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
   { tab: 'outline', icon: ListTree, label: 'Bookmarks' },
   { tab: 'comments', icon: MessageSquare, label: 'Comments' },
   { tab: 'attachments', icon: Paperclip, label: 'Attachments' },
+  { tab: 'layers', icon: Layers2, label: 'Layers' },
   { tab: 'forms', icon: FormInput, label: 'Form fields' },
   { tab: 'search', icon: Search, label: 'Search' },
   { tab: 'spelling', icon: SpellCheck, label: 'Spelling' },
@@ -70,7 +72,7 @@ const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select', x: 'selectText', g: 'snapshot', z: 'zoom', h: 'hand', H: 'highlight', u: 'underline', k: 'strikeout', p: 'ink', r: 'rect', o: 'ellipse',
-  l: 'line', m: 'measureDistance', a: 'arrow', y: 'polygon', j: 'polyline', w: 'cloud', t: 'text', n: 'note', s: 'stamp',
+  l: 'line', m: 'measureDistance', a: 'arrow', y: 'polygon', j: 'polyline', w: 'cloud', t: 'text', n: 'note', s: 'stamp', e: 'eraser', q: 'callout',
 };
 
 /** The sample document's builder and texts load only when it is asked for. */
@@ -182,12 +184,25 @@ function useShortcuts() {
       const textInput = t.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'color', 'button'].includes((t as HTMLInputElement).type);
       if (t.isContentEditable || textInput || ['TEXTAREA', 'SELECT'].includes(t.tagName)) return;
       const s = useStore.getState();
-      if (useDialog.getState().open || s.busy || !s.pdf) return;
+      if (useDialog.getState().open || s.busy) return;
+      if (!s.pdf) {
+        // On the start page a pasted link (text, not a copied picture) opens the PDF it leads to.
+        const link = e.clipboardData && imageUrlFromClipboard((type) => (type === 'text/html' ? '' : e.clipboardData!.getData(type)));
+        if (link && link.protocol !== 'data:') {
+          e.preventDefault();
+          void cmd.openPdfFromUrl(link);
+        }
+        return;
+      }
       const objects = takeObjectPaste();
       const image = imageFromClipboard(e.clipboardData);
       // Copied web content that is just a picture, or a copied image link: the image is downloaded.
       const url = image || objects || !e.clipboardData ? null : imageUrlFromClipboard((type) => e.clipboardData!.getData(type));
-      if (image) {
+      if (url && looksLikePdfUrl(url)) {
+        // A copied link to a PDF file opens it in a new tab.
+        e.preventDefault();
+        void cmd.openPdfFromUrl(url);
+      } else if (image) {
         e.preventDefault();
         void s.run('Pasting…', () => insertImageBlob(image));
       } else if (objects) {
@@ -251,6 +266,7 @@ function Welcome() {
           <button className="primary big" title="Ctrl+O" onClick={cmd.openFromDialog}><FolderOpen size={18} /> {t('Open PDF…')}</button>
           <button className="big" title="Ctrl+N" onClick={cmd.newDocument}><FilePlus size={18} /> {t('New blank')}</button>
           <button className="big" onClick={newFromImages}><ImagePlus size={18} /> {t('From images')}</button>
+          <button className="big" onClick={() => useDialog.getState().show('openUrl')}><Globe size={18} /> {t('From web address')}</button>
           <button className="big" onClick={openSample}><Sparkles size={18} /> {t('Try a sample')}</button>
         </div>
         <p className="muted small">{t('…or drop PDF files or images here. Each PDF opens in its own tab; images become a new document.')}</p>
@@ -426,6 +442,7 @@ export function App() {
               {sidebar === 'outline' && <Outline />}
               {sidebar === 'comments' && <CommentsPanel />}
               {sidebar === 'attachments' && <AttachmentsPanel />}
+              {sidebar === 'layers' && <LayersPanel />}
               {sidebar === 'forms' && <FormsPanel />}
               {sidebar === 'search' && <SearchPanel />}
               {sidebar === 'spelling' && <SpellPanel />}

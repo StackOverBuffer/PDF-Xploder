@@ -31,6 +31,7 @@ import { statusHistory } from './reviewStatus';
 import { tagAnnotation, untagAnnotations } from './tagAnnots';
 import { drawsDifferently, foreignKey, readKeys, restoreKeys } from './foreignKeys';
 import { textString } from './pdfStrings';
+import { calloutLine } from './callout';
 
 const PRIVATE = PDFName.of('AwesomePDF');
 const PRIVATE_SRC = PDFName.of('AwesomePDFSrc');
@@ -234,6 +235,18 @@ export async function writeNativeAnnotation(ctx: DrawContext, page: PDFPage, g: 
       set('BS', { W: a.border ? 1 : 0 });
       set('Rotate', a.rot ?? 0);
       if (keepsAppearance(a) && priv) dict.set(PRIVATE_AP, pdf.register(pdf.stream(fromBase64(a.appearance))));
+      if (a.callout) {
+        // A callout, as Acrobat and PDF-XChange write it: the line's points, its arrow, and
+        // where the box sits inside the larger /Rect.
+        const line = calloutLine(a.rect, a.callout);
+        if (line.length) {
+          set('IT', 'FreeTextCallout');
+          set('CL', line.flatMap((p) => [p.x, p.y]));
+          set('LE', 'OpenArrow');
+          // Left, top, right, bottom.
+          set('RD', [a.rect.x - rect.x, rect.y + rect.h - a.rect.y - a.rect.h, rect.x + rect.w - a.rect.x - a.rect.w, a.rect.y - rect.y]);
+        }
+      }
       break;
     case 'note':
       set('Name', 'Comment');
@@ -420,11 +433,13 @@ function standardPrint(dict: PDFDict): string {
   const k = (name: string) => dict.lookup(PDFName.of(name))?.toString() ?? '';
   const bs = dict.lookup(PDFName.of('BS'));
   const w = bs instanceof PDFDict ? (bs.lookup(PDFName.of('W'))?.toString() ?? '') : '';
-  return JSON.stringify([r ? [Math.round(r.w * 2), Math.round(r.h * 2)] : 0, k('CA'), w, k('Vertices'), k('InkList'), k('L'), k('QuadPoints'), k('IC')]);
+  // A callout's line only where there is one, so files saved before callouts print the same.
+  const cl = k('CL');
+  return JSON.stringify([r ? [Math.round(r.w * 2), Math.round(r.h * 2)] : 0, k('CA'), w, k('Vertices'), k('InkList'), k('L'), k('QuadPoints'), k('IC'), ...(cl ? [cl] : [])]);
 }
 
 /** What another editor's reshaping changes in our model. */
-const SHAPE_KEYS = ['rect', 'rects', 'paths', 'p1', 'p2', 'vertices', 'at', 'width', 'opacity', 'fill'] as const;
+const SHAPE_KEYS = ['rect', 'rects', 'paths', 'p1', 'p2', 'vertices', 'at', 'width', 'opacity', 'fill', 'callout'] as const;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPt = (p: unknown): p is Pt => !!p && typeof p === 'object' && num((p as Pt).x) && num((p as Pt).y);
@@ -442,6 +457,7 @@ function wellFormed(a: unknown): a is Annotation {
   const lined = ['ink', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'rect', 'ellipse'].includes(m.type as string);
   if ((lined || 'width' in m) && !num(m.width)) return false;
   if (m.type === 'text' && !num(m.fontSize)) return false;
+  if (m.type === 'text' && m.callout !== undefined && !isPt(m.callout)) return false;
   switch (m.type) {
     case 'highlight':
     case 'underline':
@@ -576,8 +592,24 @@ function translate(a: Annotation, dx: number, dy: number): Partial<Annotation> {
     case 'line': case 'arrow': return { p1: mv(a.p1), p2: mv(a.p2) };
     case 'polygon': case 'polyline': case 'cloud': return { vertices: a.vertices.map(mv) };
     case 'note': return { at: mv(a.at) };
+    case 'text': return a.callout ? { rect: mr(a.rect), callout: mv(a.callout) } : { rect: mr(a.rect) };
     default: return { rect: mr(a.rect) };
   }
+}
+
+/**
+ * A callout text box's arrow tip (the first point of /CL) and its box: the /Rect less the
+ * /RD margins (left, top, right, bottom), which make room for the line. Null for a plain text box.
+ */
+function readCallout(dict: PDFDict, rect: Rect): { tip: Pt; box: Rect } | null {
+  const it = dict.lookup(PDFName.of('IT'));
+  const cl = numbers(dict.lookup(PDFName.of('CL')));
+  if (!(it instanceof PDFName && it.decodeText() === 'FreeTextCallout') || (cl.length !== 4 && cl.length !== 6)) return null;
+  const rd = numbers(dict.lookup(PDFName.of('RD')));
+  const box = rd.length === 4 && rd.every((v) => v >= 0) && rd[0] + rd[2] < rect.w && rd[1] + rd[3] < rect.h
+    ? { x: rect.x + rd[0], y: rect.y + rd[3], w: rect.w - rd[0] - rd[2], h: rect.h - rd[1] - rd[3] }
+    : rect;
+  return { tip: { x: cl[0], y: cl[1] }, box };
 }
 
 function parseDA(da: string | undefined): { size?: number; color?: string } {
@@ -655,9 +687,11 @@ function fromStandard(dict: PDFDict, env: ParseEnv): Annotation | null {
     case 'FreeText': {
       const da = parseDA(text(dict.lookup(PDFName.of('DA'))));
       const rot = normRot(n(dict.lookup(PDFName.of('Rotate'))) ?? 0);
+      const callout = readCallout(dict, rect);
       return {
-        ...b, type: 'text', rect, text: b.comment ?? '', comment: undefined,
+        ...b, type: 'text', rect: callout?.box ?? rect, text: b.comment ?? '', comment: undefined,
         fontSize: da.size ?? 12, color: da.color ?? '#000000', border: borderWidth(dict, 0) > 0, rot,
+        ...(callout ? { callout: callout.tip } : {}),
       };
     }
     case 'Text': {
@@ -758,7 +792,7 @@ export async function importAnnotations(doc: PDFDocument, geoms: PageGeom[], new
         a.appearance = pdf;
       }
       // Another program's text box: keep its drawing (its font, line breaks) until it is edited.
-      if (!own && a.type === 'text') {
+      if (!own && a.type === 'text' && !a.callout) {
         const ap = normalAppearance(dict);
         const pdf = ap ? await appearanceToPdf(doc, ap).catch(() => undefined) : undefined;
         if (pdf) {

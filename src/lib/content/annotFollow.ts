@@ -38,6 +38,7 @@ function shifted(a: Annotation, dy: number): Annotation {
     case 'line': case 'arrow': return { ...a, p1: mv(a.p1), p2: mv(a.p2) };
     case 'polygon': case 'polyline': case 'cloud': return { ...a, vertices: a.vertices.map(mv) };
     case 'note': return { ...a, at: mv(a.at) };
+    case 'text': return a.callout ? { ...a, rect: mr(a.rect), callout: mv(a.callout) } : { ...a, rect: mr(a.rect) };
     default: return { ...a, rect: mr(a.rect) } as Annotation;
   }
 }

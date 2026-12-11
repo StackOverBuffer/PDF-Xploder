@@ -35,12 +35,13 @@ function itemText(s: string, indent: string): string {
 }
 
 /** The words of the generated document; the interface language chooses the column. */
-const WORDS: Record<'en' | 'de', { comments: string; page: string; states: Record<ReviewStatus, string>; types: Record<AnnotType, string> }> = {
+const WORDS: Record<'en' | 'de', { comments: string; page: string; states: Record<ReviewStatus, string>; types: Record<AnnotType, string>; callout: string }> = {
   en: {
     comments: 'Comments',
     page: 'Page {n}',
     states: { Accepted: 'Accepted', Rejected: 'Rejected', Cancelled: 'Cancelled', Completed: 'Completed', Reopened: 'Reopened' },
     types: { ...ANNOT_LABELS },
+    callout: 'Callout',
   },
   de: {
     comments: 'Kommentare',
@@ -51,6 +52,7 @@ const WORDS: Record<'en' | 'de', { comments: string; page: string; states: Recor
       ellipse: 'Ellipse', line: 'Linie', arrow: 'Pfeil', polygon: 'Vieleck', polyline: 'Linienzug', cloud: 'Wolke',
       text: 'Textfeld', note: 'Notiz', image: 'Bild', stamp: 'Stempel', redact: 'Schwärzungsmarkierung',
     },
+    callout: 'Legende',
   },
 };
 
@@ -70,7 +72,7 @@ export function commentSummaryMarkdown(docName: string, byPage: { page: number; 
     lines.push('', `## ${w.page.replace('{n}', String(page))}`);
     for (const a of list) {
       const status = a.status ? ` · ${w.states[a.status]}` : '';
-      lines.push(`- **${w.types[a.type]}** · ${escapeMarkdownText(a.author)} · ${date.format(a.createdAt)}${status}`);
+      lines.push(`- **${a.type === 'text' && a.callout ? w.callout : w.types[a.type]}** · ${escapeMarkdownText(a.author)} · ${date.format(a.createdAt)}${status}`);
       const body = itemText(commentBody(a), '  ');
       if (body) lines.push(`  ${body}`);
       if (o.includeReplies) {

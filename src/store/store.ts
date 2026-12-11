@@ -87,7 +87,7 @@ export interface OpenOptions {
   stamp?: FileStamp | null;
 }
 
-export type SidebarTab = 'pages' | 'outline' | 'comments' | 'attachments' | 'forms' | 'search' | 'spelling' | 'signatures';
+export type SidebarTab = 'pages' | 'outline' | 'comments' | 'attachments' | 'layers' | 'forms' | 'search' | 'spelling' | 'signatures';
 
 export interface ScrollRequest {
   page: number;
@@ -131,6 +131,9 @@ export const DEFAULT_STYLES: Record<string, ToolStyle> = {
   measurePerimeter: { color: '#1565c0', fill: null, width: 1, opacity: 1, fontSize: 10, stampLabel: '' },
   measureArea: { color: '#1565c0', fill: '#90caf9', width: 1, opacity: 0.6, fontSize: 10, stampLabel: '' },
   text: { color: '#111111', fill: null, width: 1, opacity: 1, fontSize: 14, stampLabel: '' },
+  callout: { color: '#111111', fill: null, width: 1, opacity: 1, fontSize: 14, stampLabel: '' },
+  /** The eraser's diameter is its width (points). */
+  eraser: { color: '#000000', fill: null, width: 12, opacity: 1, fontSize: 12, stampLabel: '' },
   note: { color: '#fbc02d', fill: null, width: 1, opacity: 1, fontSize: 12, stampLabel: '' },
   stamp: { color: '#2e7d32', fill: null, width: 3, opacity: 0.9, fontSize: 12, stampLabel: 'Approved' },
   signCheck: { color: '#2e7d32', fill: null, width: 2, opacity: 1, fontSize: 12, stampLabel: '' },

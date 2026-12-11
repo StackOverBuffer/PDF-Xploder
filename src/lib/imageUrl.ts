@@ -23,7 +23,9 @@ export type ImageUrlProblem =
   | 'status'
   /** The address leads to something that is not an image, e.g. a web page. */
   | 'notImage'
-  /** Larger than MAX_IMAGE_BYTES. */
+  /** The address leads to something that is not a PDF file, e.g. a web page (File › Open from web address). */
+  | 'notPdf'
+  /** Larger than the most that is downloaded (MAX_IMAGE_BYTES, or MAX_PDF_BYTES for a PDF). */
   | 'tooLarge';
 
 export class ImageUrlError extends Error {
@@ -86,6 +88,9 @@ export function imageUrlFromHtml(html: string): URL | null {
   }
 }
 
+/** The address names a PDF file (its path ends in .pdf): a pasted link opens it rather than inserting an image (startup code, so here). */
+export const looksLikePdfUrl = (url: URL) => /\.pdf$/i.test(url.pathname);
+
 /** The image type from a file's first bytes (servers often send images as application/octet-stream). */
 export function sniffImageType(b: Uint8Array): string | null {
   const at = (i: number, ...v: number[]) => v.every((x, k) => b[i + k] === x);
@@ -115,11 +120,19 @@ export function imageNameFromUrl(url: URL): string {
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
+export interface FetchOptions {
+  fetch?: Fetch;
+  signal?: AbortSignal;
+  pageProtocol?: string;
+  online?: boolean;
+}
+
 /**
- * Download an image from a web address. Resolves with a Blob of an image type, or
- * rejects with an ImageUrlError that says what went wrong as far as the page can tell.
+ * Download a file from a web address in the user's own browser (no cookies, no referrer).
+ * Rejects with an ImageUrlError that says what went wrong as far as the page can tell;
+ * a web page instead of a file is `wrongType`. Shared by images and PDFs (pdfUrl.ts).
  */
-export async function fetchImageFromUrl(url: URL, o: { fetch?: Fetch; signal?: AbortSignal; pageProtocol?: string; online?: boolean } = {}): Promise<Blob> {
+export async function fetchBytesFromUrl(url: URL, o: FetchOptions & { maxBytes: number; wrongType: ImageUrlProblem }): Promise<{ bytes: Uint8Array; res: Response }> {
   const get = o.fetch ?? ((i, init) => fetch(i, init));
   const pageProtocol = o.pageProtocol ?? (typeof location !== 'undefined' ? location.protocol : 'https:');
   const online = o.online ?? (typeof navigator === 'undefined' || navigator.onLine !== false);
@@ -136,14 +149,23 @@ export async function fetchImageFromUrl(url: URL, o: { fetch?: Fetch; signal?: A
   }
   if (!res.ok) throw new ImageUrlError('status', res.status);
   const declared = Number(res.headers.get('content-length') ?? 0);
-  if (declared > MAX_IMAGE_BYTES) throw new ImageUrlError('tooLarge');
+  if (declared > o.maxBytes) throw new ImageUrlError('tooLarge');
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-  if (/^(text\/html|application\/xhtml|application\/json|text\/plain)/.test(type)) throw new ImageUrlError('notImage');
+  if (/^(text\/html|application\/xhtml|application\/json|text\/plain)/.test(type)) throw new ImageUrlError(o.wrongType);
   const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length > MAX_IMAGE_BYTES) throw new ImageUrlError('tooLarge');
+  if (bytes.length > o.maxBytes) throw new ImageUrlError('tooLarge');
+  return { bytes, res };
+}
+
+/**
+ * Download an image from a web address. Resolves with a Blob of an image type, or
+ * rejects with an ImageUrlError that says what went wrong as far as the page can tell.
+ */
+export async function fetchImageFromUrl(url: URL, o: FetchOptions = {}): Promise<Blob> {
+  const { bytes } = await fetchBytesFromUrl(url, { ...o, maxBytes: MAX_IMAGE_BYTES, wrongType: 'notImage' });
   const sniffed = sniffImageType(bytes);
   if (!sniffed) throw new ImageUrlError('notImage');
-  return new Blob([bytes], { type: sniffed });
+  return new Blob([bytes as BlobPart], { type: sniffed });
 }
 
 /** The English message (a translation key) for a problem; `{status}` is filled in by the caller. */

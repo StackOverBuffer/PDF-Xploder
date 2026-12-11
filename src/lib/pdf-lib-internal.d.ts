@@ -8,3 +8,9 @@ declare module 'pdf-lib-internal/crypto' {
     createCipherTransform(num: number, gen: number): { decryptBytes(d: Uint8Array): Uint8Array };
   }
 }
+
+/** pdf-lib's standard font metrics, loaded on first use (scripts/vite/standardFonts.ts). */
+declare module 'virtual:standard-font-metrics' {
+  export const metrics: Record<string, string>;
+  export function loadStandardFontMetrics(): Promise<void>;
+}
