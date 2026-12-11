@@ -319,6 +319,8 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
   const [location, setLocation] = useState('');
   const [contactInfo, setContact] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  // The file would be saved encrypted, which signing cannot do yet: say so before a certificate is picked.
+  const encrypted = useStore((s) => (s.securityChanged ? !!s.security : !!s.keepEncryption));
 
   const load = async (bytes = p12, pw = password) => {
     setError('');
@@ -344,8 +346,9 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
       title={t('Sign with a certificate')}
       wide
       onClose={close}
-      footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!identity} onClick={sign}><FileKey2 size={14} /> {t('Sign and save')}</button></>}
+      footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!identity || encrypted} onClick={sign}><FileKey2 size={14} /> {t('Sign and save')}</button></>}
     >
+      {encrypted && <p className="warn-text small">{t('Remove password protection before signing (signing encrypted files is not supported yet).')}</p>}
       <div className="row"><span>{t('Certificate')}</span>
         <div className="file-pick">
           <button onClick={async () => {
