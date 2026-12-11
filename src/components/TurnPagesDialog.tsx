@@ -110,6 +110,33 @@ async function detectSlant(page: PDFPageProxy): Promise<number> {
   }
 }
 
+/**
+ * The angle as typed: half-typed numbers ("-", "1.") stay in the box until they are a number,
+ * so a minus sign typed first is not replaced by 0.
+ */
+function AngleInput({ value, onChange }: { value: number; onChange: (a: number) => void }) {
+  const [text, setText] = useState(String(value));
+  // Follow changes made elsewhere (slider, Detect, a line drawn on the preview).
+  useEffect(() => setText((old) => (Number(old) === value && old.trim() !== '' ? old : String(value))), [value]);
+  return (
+    <input
+      type="number"
+      data-turn-angle
+      value={text}
+      min={-180}
+      max={180}
+      step={0.1}
+      style={{ width: 80, flex: 'none' }}
+      onChange={(e) => {
+        setText(e.target.value);
+        const a = e.target.value.trim() === '' ? NaN : Number(e.target.value);
+        if (Number.isFinite(a)) onChange(a);
+      }}
+      onBlur={() => setText(String(value))}
+    />
+  );
+}
+
 export function TurnPagesDialog({ close }: { close: () => void }) {
   const t = useT();
   const canModify = useCan('modify');
@@ -150,7 +177,7 @@ export function TurnPagesDialog({ close }: { close: () => void }) {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label className="row">
             <span>{t('Angle')}</span>
-            <input type="number" data-turn-angle value={angle} min={-180} max={180} step={0.1} style={{ width: 80, flex: 'none' }} onChange={(e) => set(Number(e.target.value) || 0)} />
+            <AngleInput value={angle} onChange={set} />
             <span className="muted small">{t('° clockwise')}</span>
           </label>
           <label className="row">
