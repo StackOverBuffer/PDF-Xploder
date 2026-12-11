@@ -72,6 +72,12 @@ const DE: Record<string, string> = {
   'Text recognised and selected. Press Ctrl+C to copy it.': 'Text erkannt und markiert. Drücken Sie Strg+C, um ihn zu kopieren.',
   'Text recognition failed: {error}': 'Texterkennung fehlgeschlagen: {error}',
   'Text recognition failed.': 'Texterkennung fehlgeschlagen.',
+  'Could not load the OCR engine ({error})': 'Das Texterkennungsprogramm konnte nicht geladen werden ({error})',
+  'The OCR engine download does not match its expected checksum and was not used.':
+    'Das heruntergeladene Texterkennungsprogramm stimmt nicht mit seiner erwarteten Prüfsumme überein und wurde nicht verwendet.',
+  'Could not load OCR language data “{code}” ({error})': 'Die Sprachdaten „{code}“ für die Texterkennung konnten nicht geladen werden ({error})',
+  'OCR language data “{code}” does not match its expected checksum and was not used.':
+    'Die Sprachdaten „{code}“ für die Texterkennung stimmen nicht mit ihrer erwarteten Prüfsumme überein und wurden nicht verwendet.',
 };
 
 export default DE;

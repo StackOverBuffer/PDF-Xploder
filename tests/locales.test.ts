@@ -54,6 +54,7 @@ describe('every translated string has a German entry', () => {
     ['src/components/HiddenContentDialog.tsx', /\b(?:t|tf)\('([^']+)'|^\s+\w+: \['([^']+)', '([^']+)'\]/gm],
     ['src/store/hiddenContentCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
     ['src/lib/repair.ts', /\b(?:tr|tf)\('([^']+)'/g],
+    ['src/lib/ocr/engine.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/components/RepairDialog.tsx', /\b(?:t|tf)\('([^']+)'/g],
     ['src/store/repairCommands.ts', /run\('([^']+)'/g],
     ['src/lib/undoSteps.ts', /\b(?:tr|tf)\('([^']+)'|'(\{\w+\} [^']+)'/g],
