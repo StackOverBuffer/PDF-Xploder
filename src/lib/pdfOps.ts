@@ -597,10 +597,13 @@ export async function importForEditing(
   return { bytes: await save(doc), annotations: res.annotations, count: res.count };
 }
 
-/** Replace pages with full-page images (used for secure redaction). Images are PNG bytes in view orientation. */
+/**
+ * Replace pages with full-page images (secure redaction, rasterising, straightened photos).
+ * Images are PNG or JPEG bytes in view orientation; `size` gives the page a new size in points.
+ */
 export async function replacePagesWithImages(
   bytes: Uint8Array,
-  images: { index: number; png: Uint8Array }[],
+  images: { index: number; png?: Uint8Array; jpg?: Uint8Array; size?: { width: number; height: number } }[],
 ): Promise<{ bytes: Uint8Array; removedFields: string[] }> {
   const doc = await load(bytes);
   const redacted = new Set(images.map(({ index }) => doc.getPage(index).ref.toString()));
@@ -630,9 +633,10 @@ export async function replacePagesWithImages(
       for (let k = widgets.length - 1; k >= 0; k--) if (hit[k]) field.acroField.removeWidget(k);
     }
   }
-  for (const { index, png } of images) {
+  for (const { index, png, jpg, size } of images) {
     const page = doc.getPage(index);
-    const vs = viewSize(geomOf(page));
+    // A new size (a straightened photo) or the page's size as shown.
+    const vs = size ?? viewSize(geomOf(page));
     // The same page object with new content, so bookmarks, links and named destinations
     // that point at the page keep working. Every other entry goes: thumbnails, actions,
     // piece info and the annotations (links, widgets) could all leak what was on it.
@@ -644,7 +648,7 @@ export async function replacePagesWithImages(
     // pdf-lib remembers the old content stream and normalisation per page: start afresh.
     (node as unknown as { normalized: boolean }).normalized = false;
     Object.assign(page as unknown as Record<string, unknown>, { contentStream: undefined, contentStreamRef: undefined });
-    const img = await doc.embedPng(png);
+    const img = jpg ? await doc.embedJpg(jpg) : await doc.embedPng(png!);
     page.drawImage(img, { x: 0, y: 0, width: vs.width, height: vs.height });
   }
   if (fieldRemoved) dropXfa(doc);

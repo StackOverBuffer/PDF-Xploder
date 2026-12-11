@@ -19,6 +19,7 @@ import DE_TEXT_LINKS from './textLinks';
 import DE_LAYERS from './layers';
 import DE_ANNOT_TOOLS from './annotTools';
 import DE_WEB_FILES from './webFiles';
+import DE_PHOTOS from './photos';
 
 export const DE_MAIN: Record<string, string> = {
   // tabs
@@ -79,5 +80,5 @@ export const DE_MAIN: Record<string, string> = {
   'Stop reading': 'Vorlesen beenden', Display: 'Anzeige', 'Invert colours': 'Farben umkehren',
 };
 
-const DE: Record<string, string> = { ...DE_WEB_FILES, ...DE_ANNOT_TOOLS, ...DE_LAYERS, ...DE_TEXT_LINKS, ...DE_FORM_SCRIPTS, ...DE_LAYOUT_AIDS, ...DE_FORMS, ...DE_STATISTICS, ...DE_CONSISTENCY, ...DE_COMPARE, ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
+const DE: Record<string, string> = { ...DE_PHOTOS, ...DE_WEB_FILES, ...DE_ANNOT_TOOLS, ...DE_LAYERS, ...DE_TEXT_LINKS, ...DE_FORM_SCRIPTS, ...DE_LAYOUT_AIDS, ...DE_FORMS, ...DE_STATISTICS, ...DE_CONSISTENCY, ...DE_COMPARE, ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
 export default DE;

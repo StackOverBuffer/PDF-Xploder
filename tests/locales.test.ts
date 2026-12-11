@@ -89,6 +89,8 @@ describe('every translated string has a German entry', () => {
     ['src/components/BookmarksTab.tsx', /\b(?:label|title)="([^"]+)"/g],
     ['src/components/TextLinksDialog.tsx', /\bt\('([^']+)'/g],
     ['src/store/textLinkCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
+    ['src/components/StraightenDialog.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/store/photoCommands.ts', /\b(?:tr|tf)\('([^']+)'|run\('([^']+)'/g],
   ];
   for (const [file, re] of sources) {
     it(file, () => {

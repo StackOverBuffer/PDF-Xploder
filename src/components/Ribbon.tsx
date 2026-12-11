@@ -8,7 +8,7 @@ import {
   CircleDot, ChevronDownSquare, List, KeyRound, FileSignature, FileKey2, PanelLeft, PanelRight, Keyboard, Search, ListTree,
   LayoutGrid, ChevronDown, TextSelect, Camera, Clipboard, ClipboardCopy, ClipboardPaste, Bookmark, Paperclip, SquarePlus,
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
-  Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
+  Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Scan, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
   Grid3x3, Magnet, Eraser, MessageSquareQuote,
 } from 'lucide-react';
@@ -639,6 +639,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <Btn icon={<ScanText size={L} />} label="OCR Pages" title="Recognise text in scanned pages (runs locally in the browser)" disabled={!canModify} why={whyModify} onClick={() => show('ocr')} />
           <Btn icon={<RotateCw size={L} />} label="Auto-rotate" title="Turn pages upright by their text" disabled={!canAssemble} why={whyAssemble} onClick={() => show('scanCleanup', 'rotate')} />
           <Btn icon={<Contrast size={L} />} label="Clean up scans" disabled={!canModify} why={whyModify} onClick={() => show('scanCleanup')} />
+          <Btn icon={<Scan size={L} />} label="Straighten photos" title="Find the edges of a photographed sheet of paper and take out the perspective, so it looks scanned" disabled={!canModify} why={whyModify} onClick={() => show('straighten')} />
           <Btn icon={<Highlighter size={L} />} label="Show text" title="Tint the selectable text, such as what OCR found" active={showText} disabled={noDoc} onClick={extra.toggleShowText} />
         </Group>
         <Group label="Create">
