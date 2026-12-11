@@ -87,7 +87,7 @@ export interface OpenOptions {
   stamp?: FileStamp | null;
 }
 
-export type SidebarTab = 'pages' | 'outline' | 'comments' | 'attachments' | 'forms' | 'search' | 'spelling' | 'signatures';
+export type SidebarTab = 'pages' | 'outline' | 'comments' | 'attachments' | 'layers' | 'forms' | 'search' | 'spelling' | 'signatures';
 
 export interface ScrollRequest {
   page: number;
