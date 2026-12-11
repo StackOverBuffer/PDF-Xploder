@@ -42,6 +42,8 @@ describe('every translated string has a German entry', () => {
     ['src/store/batchCommands.ts', /\b(?:tr|tf)\('([^']+)'/g],
     ['src/components/BatchDialog.tsx', /\bt\('([^']+)'/g],
     ['src/components/FieldDetect.tsx', /\b(?:t|tf)\('([^']+)'/g],
+    ['src/components/TurnPagesDialog.tsx', /\b(?:t|tf)\('([^']+)'|label="([^"]+)"|why=\{[^}']*'([^']+)'/g],
+    ['src/components/OrganizeTab.tsx', /label: '([^']+)'/g],
     ['src/components/ScanCleanupDialog.tsx', /\b(?:t|tf)\('([^']+)'|slider\('\w+', '([^']+)'\)/g],
     ['src/components/PdfADialog.tsx', /\bt\('([^']+)'/g],
     ['src/components/PageScope.tsx', /\b(?:t|tf)\('([^']+)'/g],
