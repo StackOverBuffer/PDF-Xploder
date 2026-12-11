@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
@@ -10,7 +10,7 @@ import {
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
-  Grid3x3, Magnet, Eraser, MessageSquareQuote,
+  Grid3x3, Magnet, Eraser, MessageSquareQuote, SquareDashed, UserRound,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
 import { useTabNumbers } from '../store/tabOrderView';
@@ -36,7 +36,8 @@ import { forgetRecent, setSessionEnabled, useSession, type RecentFile } from '..
 import { Menu, rectAnchor } from './Menu';
 import { setTheme, useTheme } from '../lib/theme';
 import { ask } from '../lib/ask';
-import { Btn, Group, I, L, Row, SidebarBtn, Stack, ToolBtn, ZoomBox, type MenuItem } from './ribbonParts';
+import { Btn, Group, I, L, Row, SidebarBtn, Stack, ToolBtn, ZoomBox, useToolState, type MenuItem } from './ribbonParts';
+import type { Tool } from '../lib/types';
 import { setPrefs, usePrefs } from '../lib/prefs';
 import { toggleAutoscroll, toggleFullScreen, useReading } from '../store/reading';
 import { SOURCE_URL } from '../lib/project';
@@ -540,6 +541,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="signCross" icon={<X size={L} />} label="Cross" />
           <ToolBtn tool="signDate" icon={<CalendarDays size={L} />} label="Date" />
           <ToolBtn tool="signInitials" icon={<PenLine size={L} />} label="Initials" />
+          <PlaceholderBtn />
         </Group>
         <Group label="Measure">
           <ToolBtn tool="measureDistance" icon={<Ruler size={L} />} label="Distance" keys="M" title="Drag to measure a distance (Shift: straight angles)" />
@@ -753,3 +755,31 @@ function UndoHistory({ disabled }: { disabled: boolean }) {
   );
 }
 const MAX_LISTED = 30;
+
+/** The placeholder the button places: the one picked last from its menu. */
+let lastPlaceholder: Tool = 'placeholderSignature';
+
+/** Fill & Sign › Placeholder: boxes for whoever receives the file (saved as form fields, so Acrobat offers them too). */
+function PlaceholderBtn() {
+  const tool = useStore((s) => s.tool);
+  if (tool.startsWith('placeholder')) lastPlaceholder = tool;
+  const st = useToolState(lastPlaceholder);
+  const kinds: [Tool, string, ReactNode][] = [
+    ['placeholderSignature', 'Sign here', <Signature size={14} />],
+    ['placeholderInitials', 'Initials', <PenLine size={14} />],
+    ['placeholderDate', 'Date', <CalendarDays size={14} />],
+    ['placeholderName', 'Name', <UserRound size={14} />],
+  ];
+  return (
+    <Btn
+      icon={<SquareDashed size={L} />}
+      label="Placeholder"
+      title="Mark where the recipient signs, initials, dates or writes their name. Saved as form fields, so Acrobat shows them too."
+      active={tool.startsWith('placeholder')}
+      disabled={st.disabled}
+      why={st.why}
+      onClick={st.activate}
+      menu={kinds.map(([t, label, icon]): MenuItem => ({ label, icon, checked: tool === t, onClick: () => S().setTool(t) }))}
+    />
+  );
+}

@@ -26,7 +26,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 
 | Feature | Status |
 |---|---|
-| Add Placeholder Tool | ⬜ |
+| Add Placeholder Tool | ✅ (Comment › Fill & Sign › Placeholder: sign here, initials, date and name boxes, saved as form fields; click a sign-here box to sign in it) |
 | Enhanced 3D Plugin | ⬜ (3D/PRC rendering is a large separate project) |
 | Enhanced Open/Save File Dialog Boxes | 🟡 system open/save dialogs; Save writes back to the opened file in Chrome/Edge (download elsewhere); drag & drop to open |
 | FreeSign Tool | 🟡 signature images (drawn, typed or uploaded) as comments |
@@ -339,4 +339,4 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create Customized Dynamic Stamps | 🟡 (dynamic variants of standard stamps; no appearance editor) |
 | Compare Documents | ✅ |
 | Identify Forms Automatically | ✅ |
-| Add Placeholder Tool | ⬜ |
+| Add Placeholder Tool | ✅ (Comment › Fill & Sign › Placeholder: sign here, initials, date and name boxes, saved as form fields; click a sign-here box to sign in it) |
