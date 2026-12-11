@@ -4,7 +4,7 @@
  * is named after it; otherwise the name comes from what changed: comments added,
  * changed or deleted, form fields filled in, pages or the document changed.
  */
-import { ANNOT_LABELS } from './annotGeom';
+import { annotLabel } from './annotGeom';
 import { tf, tr } from './i18n';
 import type { FieldValue } from './forms';
 import type { Annotation } from './types';
@@ -52,7 +52,7 @@ function commentChange(before: Record<string, Annotation[]>, after: Record<strin
   const changed = [...b.values()].filter((x) => a.has(x.id) && a.get(x.id) !== x);
   // One kind of change names the comment; a mix (e.g. a paste and a move) counts them.
   const one = (list: Annotation[], single: string, many: string) =>
-    list.length === 1 ? tf(single, { type: tr(ANNOT_LABELS[list[0].type]) }) : tf(many, { n: list.length });
+    list.length === 1 ? tf(single, { type: tr(annotLabel(list[0])) }) : tf(many, { n: list.length });
   if (added.length && !deleted.length && !changed.length) return one(added, '{type} added', '{n} comments added');
   if (deleted.length && !added.length && !changed.length) return one(deleted, '{type} deleted', '{n} comments deleted');
   if (changed.length && !added.length && !deleted.length) return one(changed, '{type} changed', '{n} comments changed');

@@ -5,7 +5,7 @@ import { useDialog } from './Dialogs';
 import { Trash2 } from 'lucide-react';
 import { uid, useStore, type ToolStyle } from '../store/store';
 import { useCan } from '../store/permissions';
-import { ANNOT_LABELS } from '../lib/annotGeom';
+import { annotLabel } from '../lib/annotGeom';
 import { FieldProperties } from './FieldProperties';
 import { TabOrderPanel } from './TabOrderPanel';
 import { ContentProperties } from './ContentProperties';
@@ -107,7 +107,7 @@ function Slider({ label, value, min, max, step, onChange, fmt }: { label: string
   );
 }
 
-type Fields = { color?: boolean; fill?: boolean; width?: boolean; opacity?: boolean; fontSize?: boolean; stamp?: boolean };
+type Fields = { color?: boolean; fill?: boolean; width?: boolean; opacity?: boolean; fontSize?: boolean; stamp?: boolean; eraser?: boolean };
 
 function fieldsFor(type: string): Fields {
   switch (type) {
@@ -127,7 +127,10 @@ function fieldsFor(type: string): Fields {
     case 'ellipse':
       return { color: true, fill: true, width: true, opacity: true };
     case 'text':
+    case 'callout':
       return { color: true, fontSize: true, opacity: true };
+    case 'eraser':
+      return { eraser: true };
     case 'note':
       return { color: true };
     case 'stamp':
@@ -151,6 +154,7 @@ function StyleEditor({ type, style, onChange }: { type: string; style: Partial<T
       {f.color && <ColorRow label={t(type === 'rect' || type === 'ellipse' ? 'Stroke' : 'Colour')} value={style.color ?? null} onChange={(c) => c && onChange({ color: c })} />}
       {f.fill && <ColorRow label={tOr(t, 'Fill colour', 'Fill')} allowNone value={style.fill ?? null} onChange={(c) => onChange({ fill: c })} />}
       {f.width && <Slider label={t('Thickness')} value={style.width ?? 1} min={0.5} max={20} step={0.5} onChange={(width) => onChange({ width })} fmt={(v) => `${v} pt`} />}
+      {f.eraser && <Slider label={t('Eraser size')} value={style.width ?? 12} min={2} max={60} step={1} onChange={(width) => onChange({ width })} fmt={(v) => `${v} pt`} />}
       {f.fontSize && <Slider label={t('Font size')} value={style.fontSize ?? 12} min={6} max={72} step={1} onChange={(fontSize) => onChange({ fontSize })} fmt={(v) => `${v} pt`} />}
       {f.opacity && <Slider label={t('Opacity')} value={style.opacity ?? 1} min={0.1} max={1} step={0.05} onChange={(opacity) => onChange({ opacity })} fmt={(v) => `${Math.round(v * 100)}%`} />}
       {f.stamp && (
@@ -213,7 +217,7 @@ function AnnotationProps({ pageId, a }: { pageId: string; a: Annotation }) {
   return (
     <fieldset disabled={!editable} className="props-body">
       <div className="props-head">
-        <b>{a.subject ?? t(measureOf(a) ? MEASURE_LABELS[measureOf(a)!.kind] : ANNOT_LABELS[a.type])}</b>
+        <b>{a.subject ?? t(measureOf(a) ? MEASURE_LABELS[measureOf(a)!.kind] : annotLabel(a))}</b>
         <span className="muted small">{a.author} · {formatDateTime(a.createdAt)}</span>
       </div>
       {/* Another program's stamp keeps its own drawing: no colour or label to choose. */}
@@ -285,7 +289,7 @@ function Replies({ a, pageId }: { a: Annotation; pageId: string }) {
 }
 
 const TOOL_NAMES: Record<string, string> = {
-  highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikeout', ink: 'Pencil', rect: 'Rectangle', ellipse: 'Ellipse',
+  highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikeout', ink: 'Pencil', eraser: 'Eraser', callout: 'Callout', rect: 'Rectangle', ellipse: 'Ellipse',
   line: 'Line', arrow: 'Arrow', polygon: 'Polygon', polyline: 'Polyline', cloud: 'Cloud', text: 'Text box', note: 'Note', stamp: 'Stamp', redact: 'Redact', sign: 'Signature', fieldText: 'Text field', fieldCheckbox: 'Check box', fieldDropdown: 'Dropdown', fieldList: 'List box', fieldRadio: 'Radio button', fieldDate: 'Date field', fieldImage: 'Image field',
   signCheck: 'Check mark', signCross: 'Cross', signDate: 'Date', signInitials: 'Initials',
 };
@@ -303,6 +307,8 @@ const TOOL_HINTS: Record<string, string> = {
   polyline: 'Click the points; double-click the last one to finish the line. Escape cancels.',
   cloud: 'Click the corners; double-click the last one to close the cloud. Escape cancels.',
   text: 'Click or drag to place a text box, then type.',
+  callout: 'Press where the arrow should point, drag to where the text goes, then type.',
+  eraser: 'Drag over pencil drawings to rub them out.',
   note: 'Click to place a sticky note.',
   stamp: 'Click or drag to place the stamp.',
   fieldText: 'Drag a box for the new text field.',

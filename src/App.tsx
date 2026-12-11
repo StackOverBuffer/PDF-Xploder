@@ -70,7 +70,7 @@ const SIDEBAR: { tab: SidebarTab; icon: typeof LayoutGrid; label: string }[] = [
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select', x: 'selectText', g: 'snapshot', z: 'zoom', h: 'hand', H: 'highlight', u: 'underline', k: 'strikeout', p: 'ink', r: 'rect', o: 'ellipse',
-  l: 'line', m: 'measureDistance', a: 'arrow', y: 'polygon', j: 'polyline', w: 'cloud', t: 'text', n: 'note', s: 'stamp',
+  l: 'line', m: 'measureDistance', a: 'arrow', y: 'polygon', j: 'polyline', w: 'cloud', t: 'text', n: 'note', s: 'stamp', e: 'eraser', q: 'callout',
 };
 
 /** The sample document's builder and texts load only when it is asked for. */

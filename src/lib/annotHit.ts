@@ -7,6 +7,7 @@
  */
 import { viewBounds, cloudRadius } from './annotGeom';
 import { pdfToView } from './geometry';
+import { calloutLine } from './callout';
 import type { Annotation, PageGeom, Pt } from './types';
 
 /** Distance from p to the segment a–b. */
@@ -38,6 +39,11 @@ function inPolygon(p: Pt, pts: Pt[]): boolean {
 
 /** Whether `a` is under `p` (view coordinates at scale 1); `tol` is the reach in the same units. */
 export function hitsAnnotation(a: Annotation, g: PageGeom, p: Pt, tol: number): boolean {
+  // A callout's line and arrow reach out of its box.
+  if (a.type === 'text' && a.callout) {
+    const line = calloutLine(a.rect, a.callout).map((q) => pdfToView(g, q));
+    if (line.length && pathDist(p, line, false) <= tol + 1) return true;
+  }
   const v = viewBounds(a, g);
   // Cheap reject first.
   if (p.x < v.left - tol || p.x > v.left + v.width + tol || p.y < v.top - tol || p.y > v.top + v.height + tol) return false;
