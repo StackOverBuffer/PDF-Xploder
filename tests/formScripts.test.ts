@@ -266,3 +266,33 @@ describe('a form without scripts', () => {
   });
 });
 
+
+describe('commands from scripts', () => {
+  // pdf.js's sandbox lets a script turn pages, print or show a message only right after the user
+  // did something (once per action): a document cannot do these by itself or on a timer.
+  it('turn pages and show messages only when the user did something', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([300, 300]);
+    doc.addPage([300, 300]);
+    doc.addPage([300, 300]);
+    const go = doc.getForm().createTextField('go');
+    go.addToPage(page, { x: 10, y: 10, width: 100, height: 20 });
+    go.acroField.dict.set(PDFName.of('AA'), doc.context.obj({ V: js(doc, 'this.pageNum = 2;') }));
+    // On opening: a message (allowed once), then turning the page and printing, and messages on a timer.
+    doc.addJavaScript('onOpen', 'app.alert("Welcome"); this.pageNum = 1; this.print(); app.setTimeOut("app.alert(\\"Tick 1\\")", 10); app.setTimeOut("app.alert(\\"Tick 2\\")", 30);');
+    setPrefs({ formScripts: true });
+    const unwatch = watchFormScripts();
+    const bytes = await doc.save();
+    await openFresh(bytes, 'commands.pdf');
+    useStore.setState({ fields: await getFormFields(bytes) });
+    await until(() => useFormScripts.getState().status === 'on', 'the engine');
+    expect(S().toasts.map((t) => t.msg).join('\n')).toMatch(/Message from the form: Welcome/);
+    expect(S().currentPage).toBe(0);
+    await new Promise((r) => setTimeout(r, 80));
+    const messages = S().toasts.map((t) => t.msg).join('\n');
+    expect(messages).not.toMatch(/Tick/);
+    await fill('go', 'x');
+    expect(S().currentPage).toBe(2);
+    unwatch();
+  });
+});
