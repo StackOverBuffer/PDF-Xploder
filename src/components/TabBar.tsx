@@ -5,6 +5,7 @@ import { useStore, type TabInfo } from '../store/store';
 import * as cmd from '../store/commands';
 import { useT } from '../lib/i18n';
 import { useContextMenu, type MenuItem } from './Menu';
+import { useDialog } from './Dialogs';
 import { routeDrop } from '../store/drop';
 import { dragSummary } from '../lib/dropFiles';
 import { DropLabel, fileDropHint, isFileDrag, type DropHint } from './FileDrop';
@@ -82,6 +83,7 @@ export function TabBar() {
     { label: 'Close all', onClick: () => closeMany(tabs.map((x) => x.id)) },
     null,
     { label: 'Open…', onClick: cmd.openFromDialog },
+    { label: 'Open from web address…', onClick: () => useDialog.getState().show('openUrl') },
   ];
 
   return (
