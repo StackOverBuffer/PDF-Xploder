@@ -133,6 +133,21 @@ const DE: Record<string, string> = {
   'The file has no pages.': 'Die Datei hat keine Seiten.',
   'Choose the pages to replace and the replacement pages.': 'Wählen Sie die zu ersetzenden Seiten und die Ersatzseiten.',
   'This document has no bookmarks that point to its pages.': 'Dieses Dokument hat keine Lesezeichen, die auf seine Seiten verweisen.',
+  // Rotate by any angle
+  'Rotate by any angle…': 'Um beliebigen Winkel drehen…', 'Rotate by any angle': 'Um beliebigen Winkel drehen',
+  'Turns the content of the pages about their centre, e.g. to straighten a crooked scan. Drag along a line on the preview that should run straight, such as a line of text, or enter the angle.':
+    'Dreht den Inhalt der Seiten um ihre Mitte, z. B. um einen schiefen Scan zu begradigen. Ziehen Sie in der Vorschau an einer Linie entlang, die gerade verlaufen soll, etwa an einer Textzeile, oder geben Sie den Winkel ein.',
+  '° clockwise': '° im Uhrzeigersinn', 'Fine adjustment': 'Feineinstellung', Detect: 'Erkennen', Reset: 'Zurücksetzen',
+  'Find the slant of the text lines in the page, without OCR': 'Die Neigung der Textzeilen auf der Seite ermitteln, ohne Texterkennung',
+  'Text lines on page {n} slant by {deg}°.': 'Die Textzeilen auf Seite {n} sind um {deg}° geneigt.',
+  'No slanted text lines found on page {n}.': 'Auf Seite {n} wurden keine geneigten Textzeilen gefunden.',
+  'No slanted text lines found on this page.': 'Auf dieser Seite wurden keine geneigten Textzeilen gefunden.',
+  'Keep (cut off the corners)': 'Beibehalten (Ecken abschneiden)', 'Enlarge to fit the turned page': 'Vergrößern, damit die gedrehte Seite passt',
+  'Keep, shrink the content to fit': 'Beibehalten, Inhalt passend verkleinern',
+  'Drag along a line that should run straight': 'An einer Linie entlangziehen, die gerade verlaufen soll',
+  'Text stays text and pictures are not redrawn. Recognised (OCR) text turns along with the scan, so it stays searchable. Comments and form fields move with the content and stay upright.':
+    'Text bleibt Text, Bilder werden nicht neu berechnet. Erkannter Text (OCR) dreht sich mit dem Scan und bleibt durchsuchbar. Kommentare und Formularfelder wandern mit dem Inhalt und bleiben aufrecht.',
+  'The angle is not a number.': 'Der Winkel ist keine Zahl.',
   'The page size is too small.': 'Die Seitengröße ist zu klein.', 'Choose a colour or an image for the background.': 'Wählen Sie eine Farbe oder ein Bild für den Hintergrund.',
 };
 

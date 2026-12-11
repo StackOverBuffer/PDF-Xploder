@@ -355,6 +355,16 @@ export async function resize(pages: number[], o: OrgT.ResizeOptions) {
   await run('Resizing pages…', async () => commitTransformed(await org.resizePages(S().bytes!, pages, o)));
 }
 
+/** Turn the content of pages by any angle (degrees clockwise), e.g. to straighten crooked scans by hand. */
+export async function turn(pages: number[], angle: number, fit: OrgT.TurnFit): Promise<boolean> {
+  if (!pages.length || !angle || !requirePermission('modify')) return false;
+  const done = await run('Rotating…', async () => {
+    await commitTransformed(await org.turnPages(S().bytes!, pages, angle, fit));
+    return true;
+  });
+  return !!done;
+}
+
 export async function addMargins(pages: number[], m: OpsT.Margins) {
   if (!pages.length || !requirePermission('modify')) return;
   await run('Adding margins…', async () => S().commitBytes(await org.addMargins(S().bytes!, pages, m)));

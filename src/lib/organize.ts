@@ -459,6 +459,15 @@ export function uprightMatrix(g: PageGeom): M {
 export interface PageTransform {
   m: M;
   rot: number;
+  /** The content turned by an angle that is not a quarter turn: boxes keep their shape and move with their centre. */
+  turned?: boolean;
+}
+
+/** A box moved with its centre and scaled by `m`, keeping its shape (for content turned by any angle). */
+function moveRect(m: M, r: Rect): Rect {
+  const c = apply(m, r.x + r.w / 2, r.y + r.h / 2);
+  const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  return { x: c.x - (r.w * k) / 2, y: c.y - (r.h * k) / 2, w: r.w * k, h: r.h * k };
 }
 
 function mapRect(m: M, r: Rect): Rect {
@@ -473,8 +482,10 @@ export function transformAnnotation(a: Annotation, t: PageTransform): Annotation
   const pt = (p: Pt) => apply(t.m, p.x, p.y);
   const k = Math.sqrt(Math.abs(t.m[0] * t.m[3] - t.m[1] * t.m[2]));
   const out = { ...a } as Annotation & { rot?: number };
-  if ('rect' in a) (out as { rect: Rect }).rect = mapRect(t.m, a.rect);
-  if ('rects' in a) (out as { rects: Rect[] }).rects = a.rects.map((r) => mapRect(t.m, r));
+  // Turned by any angle, a box would grow to hold its turned corners: it moves instead.
+  const rect = (r: Rect) => (t.turned ? moveRect(t.m, r) : mapRect(t.m, r));
+  if ('rect' in a) (out as { rect: Rect }).rect = rect(a.rect);
+  if ('rects' in a) (out as { rects: Rect[] }).rects = a.rects.map(rect);
   if ('paths' in a) (out as { paths: Pt[][] }).paths = a.paths.map((p) => p.map(pt));
   if ('vertices' in a) (out as { vertices: Pt[] }).vertices = a.vertices.map(pt);
   if ('p1' in a) Object.assign(out, { p1: pt(a.p1), p2: pt(a.p2) });
@@ -489,7 +500,7 @@ const box = (r: Rect) => [r.x, r.y, r.x + r.w, r.y + r.h];
 const pairs = ['QuadPoints', 'Vertices', 'L', 'CL'];
 
 /** Move the annotations still stored in the file (links, fields, …) along with the content. */
-function transformFileAnnots(page: PDFPage, m: M) {
+function transformFileAnnots(page: PDFPage, m: M, turned = false) {
   const ctx = page.doc.context;
   const annots = page.node.lookupMaybe(N('Annots'), PDFArray);
   const nums = (a: PDFArray) => a.asArray().map((v) => (ctx.lookup(v) as PDFNumber | undefined)?.asNumber?.() ?? 0);
@@ -508,7 +519,10 @@ function transformFileAnnots(page: PDFPage, m: M) {
     const r = d.lookupMaybe(N('Rect'), PDFArray);
     if (r) {
       const [x0, y0, x1, y1] = nums(r);
-      d.set(N('Rect'), ctx.obj(box(mapRect(m, { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }))));
+      // Turned by any angle, an appearance drawn in the box (a field, a stamp) stays upright: the box moves without
+      // growing. Boxes around points (highlights, ink, lines) grow to hold the turned points.
+      const upright = turned && !['InkList', ...pairs].some((key) => d.has(N(key)));
+      d.set(N('Rect'), ctx.obj(box((upright ? moveRect : mapRect)(m, { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }))));
     }
     for (const key of pairs) {
       const a = d.lookupMaybe(N(key), PDFArray);
@@ -532,17 +546,26 @@ function setBox(page: PDFPage, key: string, r: Rect) {
 }
 
 /** Transform a page's content by `m`, give it the new box (media = crop) and rotation. */
-function transformPage(page: PDFPage, m: M, b: Rect, rotation: number) {
+function transformPage(page: PDFPage, m: M, b: Rect, rotation: number, turned = false) {
   addStream(page, writeContent([{ op: 'q', args: [] }, { op: 'cm', args: [...m] }]), 'front');
   addStream(page, '\nQ\n', 'back');
   for (const key of ['TrimBox', 'BleedBox', 'ArtBox']) {
     const r = pageBox(page, key);
-    if (r) setBox(page, key, mapRect(m, r));
+    // Turned by any angle, the trim and bleed boxes stay as they are: a turned box has no upright equivalent.
+    if (r && !turned) setBox(page, key, mapRect(m, r));
+    else if (r) {
+      const x0 = Math.max(r.x, b.x);
+      const y0 = Math.max(r.y, b.y);
+      const x1 = Math.min(r.x + r.w, b.x + b.w);
+      const y1 = Math.min(r.y + r.h, b.y + b.h);
+      if (x1 > x0 && y1 > y0) setBox(page, key, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+      else page.node.delete(N(key));
+    }
   }
   setBox(page, 'MediaBox', b);
   setBox(page, 'CropBox', b);
   page.setRotation(degrees(rotation));
-  transformFileAnnots(page, m);
+  transformFileAnnots(page, m, turned);
 }
 
 export type Anchor = 'top-left' | 'top' | 'top-right' | 'left' | 'center' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right';
@@ -607,6 +630,58 @@ export async function resizePages(bytes: Uint8Array, indices: number[], o: Resiz
     const { m, box: b } = fitTransform(g, W, H, o.anchor);
     transformPage(page, m, b, g.rotation);
     transforms[i] = { m, rot: 0 };
+  }
+  return { bytes: await save(doc), transforms };
+}
+
+/** What happens to the page when its content is turned by an angle. */
+export type TurnFit = 'keep' | 'grow' | 'shrink';
+
+/**
+ * Matrix and new page box that turn the content of a page of geometry `g` by
+ * `angle` degrees clockwise (as displayed) about the centre of the page.
+ * keep: the page keeps its size and the corners turned out of it are cut off;
+ * grow: the page grows to hold all of the turned page;
+ * shrink: the page keeps its size and the content shrinks to fit inside it.
+ */
+export function turnTransform(g: PageGeom, angle: number, fit: TurnFit): { m: M; box: Rect } {
+  const [x0, y0, x1, y1] = g.view;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const r = (angle * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  // Size of the turned page's bounding box (the page rotation turns it as a whole, so in user space too).
+  const bw = Math.abs(w * cos) + Math.abs(h * sin);
+  const bh = Math.abs(w * sin) + Math.abs(h * cos);
+  const k = fit === 'shrink' ? Math.min(w / bw, h / bh) : 1;
+  // Clockwise on screen is clockwise in user space: the page rotation is itself a turn, never a mirror.
+  const [a, b, c, d] = [k * cos, -k * sin, k * sin, k * cos];
+  const m: M = [a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy];
+  const out: Rect = fit === 'grow' ? { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh } : { x: x0, y: y0, w, h };
+  return { m, box: out };
+}
+
+/**
+ * Turn the content of pages by any angle (degrees clockwise as displayed, e.g.
+ * to straighten a crooked scan by hand). Text, pictures and recognised text
+ * turn together, without being redrawn as pixels; comments and fields move with
+ * the content and stay upright.
+ */
+export async function turnPages(bytes: Uint8Array, indices: number[], angle: number, fit: TurnFit): Promise<TransformResult> {
+  if (!Number.isFinite(angle)) throw new Error('The angle is not a number.');
+  const doc = await load(bytes);
+  const transforms: (PageTransform | null)[] = doc.getPages().map(() => null);
+  const a = ((((angle + 180) % 360) + 360) % 360) - 180;
+  if (Math.abs(a) < 1e-6) return { bytes, transforms };
+  for (const i of new Set(indices)) {
+    const page = doc.getPage(i);
+    const g = ops.geomOf(page);
+    const { m, box: b } = turnTransform(g, a, fit);
+    transformPage(page, m, b, g.rotation, true);
+    transforms[i] = { m, rot: 0, turned: true };
   }
   return { bytes: await save(doc), transforms };
 }
