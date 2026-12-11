@@ -121,6 +121,17 @@ describe('turning page content by any angle', () => {
     close(moved.rect.h, 20);
     close(moved.rect.x + 20, 100);
     close(moved.rect.y + 10, 80);
+
+    // Ink turns point by point: its box grows to hold the turned points instead of only moving.
+    const t = org.turnTransform(geomOf(out.getPage(0)), 30, 'keep');
+    const ink = { id: 'b', type: 'ink', rect: { x: 50, y: 100, w: 100, h: 2 }, paths: [[{ x: 50, y: 101 }, { x: 150, y: 101 }]], width: 1 } as unknown as Annotation;
+    const turned = org.transformAnnotation(ink, { m: t.m, rot: 0, turned: true }) as unknown as { rect: { x: number; y: number; w: number; h: number }; paths: { x: number; y: number }[][] };
+    for (const p of turned.paths[0]) {
+      expect(p.x).toBeGreaterThanOrEqual(turned.rect.x - 1e-6);
+      expect(p.x).toBeLessThanOrEqual(turned.rect.x + turned.rect.w + 1e-6);
+      expect(p.y).toBeGreaterThanOrEqual(turned.rect.y - 1e-6);
+      expect(p.y).toBeLessThanOrEqual(turned.rect.y + turned.rect.h + 1e-6);
+    }
   });
 });
 

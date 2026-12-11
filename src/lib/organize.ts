@@ -482,8 +482,10 @@ export function transformAnnotation(a: Annotation, t: PageTransform): Annotation
   const pt = (p: Pt) => apply(t.m, p.x, p.y);
   const k = Math.sqrt(Math.abs(t.m[0] * t.m[3] - t.m[1] * t.m[2]));
   const out = { ...a } as Annotation & { rot?: number };
-  // Turned by any angle, a box would grow to hold its turned corners: it moves instead.
-  const rect = (r: Rect) => (t.turned ? moveRect(t.m, r) : mapRect(t.m, r));
+  // Turned by any angle, a box drawn upright (a note, a stamp, a text box) would grow to hold its turned corners:
+  // it moves instead. Boxes around points and marked text (ink, lines, highlights) grow to hold them, as in the file.
+  const upright = t.turned && !('paths' in a || 'vertices' in a || 'p1' in a || 'rects' in a);
+  const rect = (r: Rect) => (upright ? moveRect(t.m, r) : mapRect(t.m, r));
   if ('rect' in a) (out as { rect: Rect }).rect = rect(a.rect);
   if ('rects' in a) (out as { rects: Rect[] }).rects = a.rects.map(rect);
   if ('paths' in a) (out as { paths: Pt[][] }).paths = a.paths.map((p) => p.map(pt));
