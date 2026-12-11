@@ -18,6 +18,7 @@ import {
   PDFString,
   PDFTextField,
   type PDFField,
+  type PDFFont,
   degrees,
   drawObject,
   popGraphicsState,
@@ -422,7 +423,15 @@ export type { FieldValue };
 export async function setFormValues(
   bytes: Uint8Array,
   values: Record<string, FieldValue>,
-  opts: { flatten?: boolean } = {},
+  opts: {
+    flatten?: boolean;
+    /**
+     * Text fields' values as their format scripts show them ("1,234.50 €" for 1234.5): drawn
+     * in the fields' appearances, so other readers, print and flattening show them so, while
+     * the value stays the plain one, as Acrobat saves it.
+     */
+    display?: Record<string, string>;
+  } = {},
 ): Promise<Uint8Array> {
   const doc = await load(bytes);
   const form = doc.getForm();
@@ -437,7 +446,9 @@ export async function setFormValues(
     else if (f instanceof PDFOptionList) f.select(Array.isArray(value) ? value : [String(value)]);
   }
   // Helvetica only covers WinAnsi; use Noto Sans for appearances when values need more.
-  const needsUnicode = Object.values(values).some((v) => [v].flat().some((x) => typeof x === 'string' && /[^\x00-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(x)));
+  const display = opts.display ?? {};
+  const needsUnicode = [...Object.values(values), ...Object.values(display)].some((v) => [v].flat().some((x) => typeof x === 'string' && /[^\x00-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(x)));
+  let unicodeFont: PDFFont | undefined;
   if (needsUnicode) {
     const fontBytes = await loadFontBytes('sans');
     if (fontBytes) {
@@ -453,7 +464,8 @@ export async function setFormValues(
           /* the whole font */
         }
       }
-      form.updateFieldAppearances(await doc.embedFont(sansBytes, { subset: false }));
+      unicodeFont = await doc.embedFont(sansBytes, { subset: false });
+      form.updateFieldAppearances(unicodeFont);
       // Values Noto Sans cannot show (✓, Chinese, Japanese, Korean…) get the first font
       // that has all their characters, cut down to the characters of the values using it.
       const byFont = new Map<FontKey, { bytes: Uint8Array; fields: PDFField[]; text: string }>();
@@ -478,6 +490,22 @@ export async function setFormValues(
         for (const f of fields) (f as PDFTextField).updateAppearances(font);
       }
     }
+  }
+  for (const [name, text] of Object.entries(display)) {
+    const f = form.getFieldMaybe(name);
+    if (!(f instanceof PDFTextField) || !(name in values) || text === String(values[name])) continue;
+    const value = String(values[name]);
+    try {
+      f.setText(text);
+      f.updateAppearances(unicodeFont ?? form.getDefaultFont());
+    } catch {
+      // Longer than the field allows (its maximum length): the plain value's appearance.
+      f.setText(value);
+      continue;
+    }
+    // The value itself stays the plain one; the appearance just drawn is kept on save.
+    f.acroField.setValue(PDFHexString.fromText(value));
+    form.markFieldAsClean(f.ref);
   }
   if (opts.flatten) form.flatten();
   return save(doc);

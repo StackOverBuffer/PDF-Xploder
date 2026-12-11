@@ -49,6 +49,7 @@ import { ops as opsW } from './lib/worker';
 import type { Tool } from './lib/types';
 import { formatDate, useLang, useT } from './lib/i18n';
 import { setPrefs, usePrefs } from './lib/prefs';
+import { watchFormScripts } from './store/formScriptState';
 import { PaneResizer } from './components/PaneResizer';
 import { LICENSE_URL, SOURCE_URL } from './lib/project';
 import { cancelRun, dismissToast, type Toast as StoreToast } from './store/store';
@@ -400,6 +401,8 @@ export function App() {
   }, []);
   useShortcuts();
   useFormFields();
+  // Forms' calculations, formatting and checks (started for documents whose form has scripts).
+  useEffect(() => watchFormScripts(), []);
   const full = useReading((r) => r.full);
   const reading = useReading((r) => r.full || r.auto);
   // Closing the document ends full screen and autoscroll.

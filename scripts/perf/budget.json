@@ -81,7 +81,11 @@
     "src/components/OrganizeTab",
     "src/components/BookmarksTab",
     "src/components/Rulers",
-    "src/components/PageGuides"
+    "src/components/PageGuides",
+    "src/store/formScripts.ts",
+    "src/lib/formScripts/engine",
+    "src/lib/formScripts/worker",
+    "pdf.sandbox"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"
