@@ -199,19 +199,18 @@ export async function exportCommentsCsv() {
 export async function shareFile() {
   const s = S();
   if (!s.pdf) return;
-  await s.run('Preparing file…', async () => {
+  const file = await s.run('Preparing file…', async () => {
     const bytes = await buildFileForSave();
-    const file = new File([bytes as BlobPart], s.fileName || 'document.pdf', { type: 'application/pdf' });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: file.name });
-      } catch (e) {
-        if ((e as Error).name !== 'AbortError') throw e;
-      }
-    } else {
+    return new File([bytes as BlobPart], s.fileName || 'document.pdf', { type: 'application/pdf' });
+  });
+  if (!file) return;
+  const { shareOrDownload } = await import('../lib/share');
+  await shareOrDownload(file, {
+    confirm: () => ask({ title: 'Share file', message: tf('“{name}” is ready to share.', { name: file.name }), ok: 'Share' }),
+    download: (why) => {
       downloadBlob(file, file.name, 'application/pdf');
-      S().notify('This browser cannot share files directly, so the PDF was downloaded for you to send.');
-    }
+      S().notify(why);
+    },
   });
 }
 

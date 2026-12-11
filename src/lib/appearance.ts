@@ -3,6 +3,7 @@
  * XObject in page user space; the same XObject serves as the /AP of a native
  * PDF annotation, or is painted straight into the page content when flattening.
  */
+import { CALLOUT_WIDTH, calloutArrow, calloutLine } from './callout';
 import {
   LineCapStyle,
   LineJoinStyle,
@@ -336,6 +337,12 @@ function annotationShapeRect(a: Annotation, g: PageGeom): Rect {
       const v = pdfToView(g, a.at);
       return boundsOf([a.at, viewToPdf(g, { x: v.x + NOTE_SIZE, y: v.y + NOTE_SIZE })]);
     }
+    case 'text': {
+      // A callout's line and arrowhead lie outside the box.
+      const line = a.callout ? calloutLine(a.rect, a.callout) : [];
+      if (!line.length) return a.rect;
+      return unionRects([a.rect, pad(boundsOf([...line, ...calloutArrow(line[1], line[0], CALLOUT_WIDTH)]), CALLOUT_WIDTH)]);
+    }
     default:
       return a.rect;
   }
@@ -465,7 +472,14 @@ export async function buildAppearance(
       }
       const fg = frameGeom(g, a.rot);
       const v = pdfRectToView(fg, a.rect);
+      if (a.callout) c.rect(a.rect, { fill: '#ffffff', opacity: op });
       if (a.border) c.rect(a.rect, { stroke: a.color, width: 1, opacity: op });
+      const line = a.callout ? calloutLine(a.rect, a.callout) : [];
+      if (line.length) {
+        const [h1, h2] = calloutArrow(line[1], line[0], CALLOUT_WIDTH);
+        c.polyline(line, { color: a.color, width: CALLOUT_WIDTH, opacity: op });
+        c.polyline([h1, line[0], h2], { color: a.color, width: CALLOUT_WIDTH, opacity: op });
+      }
       const p = 4;
       const lh = a.fontSize * 1.2;
       wrapLines(ctx.engine, a.text, a.fontSize, v.width - p * 2).forEach((line, i) => {

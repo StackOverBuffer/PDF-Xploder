@@ -2,7 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import {
   MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
-  MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, RotateCcw, RotateCw,
+  MoveUpRight, Type, StickyNote, Stamp, MessageSquare, Layers, Layers2, RotateCcw, RotateCw,
   ImagePlus, ListOrdered, Signature, FormInput, EraserIcon, ShieldCheck, Pentagon, Spline, Cloud,
   Lock, LockOpen, PencilLine, ListChecks, SquareDashedMousePointer, TypeOutline, PencilRuler, TextCursorInput, SquareCheck,
   CircleDot, ChevronDownSquare, List, KeyRound, FileSignature, FileKey2, PanelLeft, PanelRight, Keyboard, Search, ListTree,
@@ -10,7 +10,7 @@ import {
   MessageSquareText, MessageSquareOff, File as FileIcon, GalleryVertical, BookOpen, BookOpenText, Book, Columns2,
   Code, Settings, Sun, Moon, SunMoon, ChevronsRight, BoxSelect, Share2, Accessibility, Volume2, VolumeX, Contrast, Languages, FileImage, ChevronUp, ScanText, FileArchive, Wrench, Frame,
   Images, SprayCan, ScanEye, Blend, SpellCheck, Files, Fullscreen, ChevronsDown, FileInput, FileOutput, GitCompareArrows, ChartColumn, FileType,
-  Grid3x3, Magnet, Eraser,
+  Grid3x3, Magnet, Eraser, MessageSquareQuote,
 } from 'lucide-react';
 import { undoStepNames, useStore } from '../store/store';
 import { useTabNumbers } from '../store/tabOrderView';
@@ -307,7 +307,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             { label: 'From Markdown or text file…', icon: <FileText size={14} />, onClick: cmd.newFromTextFiles },
             { label: 'From images…', icon: <ImagePlus size={14} />, onClick: newFromImages },
           ]} />
-          <Btn icon={<FolderOpen size={L} />} label="Open" onClick={cmd.openFromDialog} />
+          <Btn icon={<FolderOpen size={L} />} label="Open" onClick={cmd.openFromDialog} menu={[
+            { label: 'Open file…', icon: <FolderOpen size={14} />, hint: 'Ctrl+O', onClick: cmd.openFromDialog },
+            { label: 'Open from web address…', icon: <Globe size={14} />, onClick: () => show('openUrl') },
+          ]} />
           <Btn icon={<Save size={L} />} label="Save" disabled={noDoc} onClick={cmd.save} />
           <Btn icon={<SaveAll size={L} />} label="Save as" disabled={noDoc} onClick={cmd.saveAs} />
           <Btn icon={<X size={L} />} label="Close" disabled={noDoc} onClick={() => S().closeTab(S().activeTab)} />
@@ -415,6 +418,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <SidebarBtn tab="outline" icon={<ListTree size={L} />} label="Bookmarks" />
           <SidebarBtn tab="comments" icon={<MessageSquare size={L} />} label="Comments" />
           <SidebarBtn tab="attachments" icon={<Paperclip size={L} />} label="Attachments" />
+          <SidebarBtn tab="layers" icon={<Layers2 size={L} />} label="Layers" />
           <SidebarBtn tab="search" icon={<Search size={L} />} label="Search" />
           <SidebarBtn tab="spelling" icon={<SpellCheck size={L} />} label="Spelling" />
           <Stack>
@@ -488,7 +492,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           <ToolBtn tool="strikeout" icon={<Strikethrough size={L} />} label="Strikeout" />
         </Group>
         <Group label="Drawing">
-          <ToolBtn tool="ink" icon={<Pencil size={L} />} label="Pencil" />
+          <Stack>
+            <ToolBtn size="small" tool="ink" icon={<Pencil size={I} />} label="Pencil" />
+            <ToolBtn size="small" tool="eraser" icon={<Eraser size={I} />} label="Eraser" title="Rub out parts of pencil drawings" />
+          </Stack>
           <ToolBtn tool="rect" icon={<Square size={L} />} label="Rectangle" />
           <ToolBtn tool="ellipse" icon={<Circle size={L} />} label="Ellipse" />
           <Stack>
@@ -503,6 +510,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         </Group>
         <Group label="Text">
           <ToolBtn tool="text" icon={<Type size={L} />} label="Text box" />
+          <ToolBtn tool="callout" icon={<MessageSquareQuote size={L} />} label="Callout" title="A text box with an arrow pointing at something" />
           <ToolBtn tool="note" icon={<StickyNote size={L} />} label="Note" />
         </Group>
         <Group label="Stamp">

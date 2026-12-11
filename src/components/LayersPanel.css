@@ -1,0 +1,8 @@
+/* Layers pane (LayersPanel.tsx): loaded with the pane. */
+.layers { flex: 1; }
+.layer-row { gap: 2px; cursor: default; }
+.layer-eye { width: 24px; flex-shrink: 0; display: inline-flex; justify-content: center; }
+.layer-row.layer-off .outline-title { opacity: 0.55; }
+.layer-label { font-weight: 600; }
+.layers-toolbar .sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--border); }
+.layers-note { margin: 0; border-top: 1px solid var(--border); }

@@ -279,7 +279,8 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Convert to greyscale (Convert › Greyscale): page content, form XObjects, comment appearances, gradients and images; spot colours are left as they are
 - Save a PDF/A copy for archiving (Convert › PDF/A): PDF/A-2b, or PDF/A-3b to keep attached files. Fonts the file only names are embedded (glyphs from Noto Sans with the original widths, so the layout stays), an sRGB output intent and PDF/A metadata are added, scripts, forbidden actions and hidden or media comments are removed, comments get a printable appearance, device CMYK becomes RGB. What cannot be fixed (for example fonts in CJK files that are not embedded) is named in the message. CI checks the results with veraPDF (scripts/pdfa/)
 - OCR for scanned documents (see below)
-- Share the PDF via the system share sheet (where the browser supports it)
+- Share the PDF via the system share sheet (where the browser supports it; otherwise it is downloaded for you to send)
+- Open a PDF from a web address (File › Open › Open from web address, the start page, or paste a copied PDF link). Your browser downloads it directly, from sites that allow other pages to load their files (CORS); the app says when a site does not
 - Accessibility: quick check (tags, language, title, text, field tooltips, permissions) with one-click fixes; read aloud; inverted page colours
 - Remember documents and autosave: the open tabs, with unsaved changes, are kept in this browser (IndexedDB) a moment after each change and reopen at the next start, at the same page; File → Session → Remember documents turns it off (and deletes what was kept). Password-protected documents are not kept. Recent files on the start screen and under File → Recent (reopened directly in Chrome and Edge)
 
