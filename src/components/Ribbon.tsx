@@ -307,7 +307,10 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
             { label: 'From Markdown or text file…', icon: <FileText size={14} />, onClick: cmd.newFromTextFiles },
             { label: 'From images…', icon: <ImagePlus size={14} />, onClick: newFromImages },
           ]} />
-          <Btn icon={<FolderOpen size={L} />} label="Open" onClick={cmd.openFromDialog} />
+          <Btn icon={<FolderOpen size={L} />} label="Open" onClick={cmd.openFromDialog} menu={[
+            { label: 'Open file…', icon: <FolderOpen size={14} />, hint: 'Ctrl+O', onClick: cmd.openFromDialog },
+            { label: 'Open from web address…', icon: <Globe size={14} />, onClick: () => show('openUrl') },
+          ]} />
           <Btn icon={<Save size={L} />} label="Save" disabled={noDoc} onClick={cmd.save} />
           <Btn icon={<SaveAll size={L} />} label="Save as" disabled={noDoc} onClick={cmd.saveAs} />
           <Btn icon={<X size={L} />} label="Close" disabled={noDoc} onClick={() => S().closeTab(S().activeTab)} />
