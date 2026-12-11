@@ -537,9 +537,11 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
           </Stack>
         </Group>
         <Group label="Fill & Sign">
-          <ToolBtn tool="signCheck" icon={<Check size={L} />} label="Check mark" />
-          <ToolBtn tool="signCross" icon={<X size={L} />} label="Cross" />
-          <ToolBtn tool="signDate" icon={<CalendarDays size={L} />} label="Date" />
+          <Stack>
+            <ToolBtn size="small" tool="signCheck" icon={<Check size={I} />} label="Check mark" />
+            <ToolBtn size="small" tool="signCross" icon={<X size={I} />} label="Cross" />
+            <ToolBtn size="small" tool="signDate" icon={<CalendarDays size={I} />} label="Date" />
+          </Stack>
           <ToolBtn tool="signInitials" icon={<PenLine size={L} />} label="Initials" />
           <PlaceholderBtn />
         </Group>
