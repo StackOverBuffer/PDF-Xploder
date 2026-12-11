@@ -125,6 +125,10 @@ export function uprightness(bin: Gray): { vote: -1 | 0 | 1; ratio: number } {
   }
   let above = 0;
   let below = 0;
+  let lines = 0;
+  // A band taller than this is not one line of text (a scanner border or a picture
+  // reaching across the lines): it says nothing about which way up the letters are.
+  const tallest = Math.max(8, bin.height * 0.06);
   let y = 0;
   while (y < bin.height) {
     if (!rows[y]) {
@@ -134,7 +138,8 @@ export function uprightness(bin: Gray): { vote: -1 | 0 | 1; ratio: number } {
     let e = y;
     while (e < bin.height && rows[e]) e++;
     // A text line spans rows y..e-1; its core is where density reaches half the peak.
-    if (e - y >= 4) {
+    if (e - y >= 4 && e - y <= tallest) {
+      lines++;
       let peak = 0;
       for (let i = y; i < e; i++) peak = Math.max(peak, rows[i]);
       let top = y;
@@ -147,5 +152,7 @@ export function uprightness(bin: Gray): { vote: -1 | 0 | 1; ratio: number } {
     y = e;
   }
   const ratio = (above + 1) / (below + 1);
+  // Too few separate lines to judge (a dark border joins them all): let OCR decide.
+  if (lines < 3) return { vote: 0, ratio };
   return { vote: ratio > 1.25 ? 1 : ratio < 0.8 ? -1 : 0, ratio };
 }
