@@ -60,6 +60,10 @@ describe('every translated string has a German entry', () => {
     ['src/components/OfflinePrefs.tsx', /\b(?:t|tf)\('([^']+)'|label: '([^']+)'/g],
     ['src/lib/imageUrl.ts', /: return '([^']+)'/g],
     ['src/components/ImageUrlDialog.tsx', /\bt\('([^']+)'/g],
+    ['src/lib/pdfUrl.ts', /: return '([^']+)'/g],
+    ['src/components/OpenUrlDialog.tsx', /\bt\('([^']+)'/g],
+    ['src/lib/share.ts', /download\('([^']+)'/g],
+    ['src/store/extras.ts', /\btf\('(“\{name\}” is ready[^']+)'/g],
     ['src/store/store.ts', /\b(?:tr|tf)\('(This (?:file was|document is) damaged[^']+)'/g],
     // Why a button is greyed out: the second line of its tooltip.
     ['src/store/permissions.ts', /\b(?:tr|tf)\('([^']+)'/g],

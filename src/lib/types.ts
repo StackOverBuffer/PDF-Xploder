@@ -145,6 +145,11 @@ export interface TextBoxAnnot extends AnnotBase, Oriented {
   fontSize: number;
   border: boolean;
   /**
+   * A callout: where its arrow points (user space). The line runs from there to the box
+   * (see lib/callout); saved as /IT /FreeTextCallout with /CL.
+   */
+  callout?: Pt;
+  /**
    * A text box made by another program: its own drawing, as a one-page PDF (base64).
    * While the box is unchanged it is drawn with it, on screen and when saving, so its
    * font and layout stay as they were; once edited it is drawn anew (see appearanceOf).
@@ -218,6 +223,8 @@ export type Tool =
   | 'underline'
   | 'strikeout'
   | 'ink'
+  /** Rub out parts of pencil drawings. */
+  | 'eraser'
   | 'rect'
   | 'ellipse'
   | 'line'
@@ -226,6 +233,8 @@ export type Tool =
   | 'polyline'
   | 'cloud'
   | 'text'
+  /** A text box with an arrow: press where it points, drag to where the text goes. */
+  | 'callout'
   | 'note'
   | 'stamp'
   /** Fill & Sign: a one-click vector mark (check or cross). */
