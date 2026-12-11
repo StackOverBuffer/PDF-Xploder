@@ -56,6 +56,8 @@
     "src/components/PropertiesTabs",
     "src/components/ScanCleanupDialog",
     "src/store/scanCommands",
+    "src/components/StraightenDialog",
+    "src/store/photoCommands",
     "dictionar",
     "node_modules/nspell",
     "hunspell",

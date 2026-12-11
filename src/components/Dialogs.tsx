@@ -46,6 +46,7 @@ const PrintDialog = lazy(() => import('./PrintDialog').then((m) => ({ default: m
 const BatchDialog = lazy(() => import('./BatchDialog').then((m) => ({ default: m.BatchDialog })));
 const ExportImageDialog = lazy(() => import('./ExportImageDialog').then((m) => ({ default: m.ExportImageDialog })));
 const ScanCleanupDialog = lazy(() => import('./ScanCleanupDialog').then((m) => ({ default: m.ScanCleanupDialog })));
+const StraightenDialog = lazy(() => import('./StraightenDialog').then((m) => ({ default: m.StraightenDialog })));
 const CompareDialog = lazy(() => import('./CompareDialog').then((m) => ({ default: m.CompareDialog })));
 const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m.PrefsDialog })));
 const StatisticsDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.StatisticsDialog })));
@@ -53,7 +54,7 @@ const ExportTextDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ 
 const TextLinksDialog = lazy(() => import('./TextLinksDialog').then((m) => ({ default: m.TextLinksDialog })));
 const TurnPagesDialog = lazy(() => import('./TurnPagesDialog').then((m) => ({ default: m.TurnPagesDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'openUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'compare' | 'statistics' | 'exportText' | 'textLinks' | 'turnPages' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'openUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'straighten' | 'compare' | 'statistics' | 'exportText' | 'textLinks' | 'turnPages' | OrganizeDialogName | BookmarkDialogName;
 
 /**
  * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
@@ -527,6 +528,7 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'exportImage': return <ExportImageDialog close={close} />;
     case 'batch': return <BatchDialog close={close} />;
     case 'scanCleanup': return <ScanCleanupDialog close={close} />;
+    case 'straighten': return <StraightenDialog close={close} />;
     case 'compare': return <CompareDialog close={close} />;
     case 'statistics': return <StatisticsDialog close={close} />;
     case 'exportText': return <ExportTextDialog close={close} />;

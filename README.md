@@ -292,6 +292,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Detects (and optionally corrects) image skew up to ±15° and wrong page rotation (90°/180°/270°, corrected through the page's rotation)
 - **Auto-rotate** (Convert › Auto-rotate): turns the selected or all pages upright through their page rotation (undoable) — by the direction of their text where they have a text layer, otherwise from the text lines of the rendered page; pages without recognisable text keep their rotation
 - **Clean up scans** (Convert › Clean up scans): black and white by adaptive threshold, speck removal, dark-border removal, brightness and contrast, with a before/after preview; only the page's scanned image is replaced (1-bit when black and white), so the page size and an invisible OCR text layer stay
+- **Straighten photos** (Convert › Straighten photos): a page that is a phone photo of a sheet of paper becomes a flat page of that sheet, as if scanned: the edges of the paper are found automatically (or set by dragging four corners), the perspective is taken out and the page gets the sheet's real proportions (A4 or Letter when it is close to one of them); all on the device
 - Multi-threaded: several Tesseract workers recognise pages in parallel, with per-page progress and cancel
 - *Limitation:* Style recognition is heuristic: bold serif text is often taken for sans-serif, and very small text (< 8 pt at 150 dpi) gives unreliable bold/italic results
 
