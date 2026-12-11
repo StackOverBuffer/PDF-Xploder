@@ -33,6 +33,15 @@ const DE: Record<string, string> = {
   'Move {name} up': '{name} nach oben verschieben',
   'Move {name} down': '{name} nach unten verschieben',
   'Moving a field up or down switches this page to “As listed”.': 'Wenn Sie ein Feld nach oben oder unten verschieben, gilt für diese Seite „Wie aufgelistet“.',
+  // Fill & Sign › Placeholder
+  Placeholder: 'Platzhalter',
+  'Mark where the recipient signs, initials, dates or writes their name. Saved as form fields, so Acrobat shows them too.':
+    'Markieren, wo der Empfänger unterschreibt, paraphiert, das Datum oder seinen Namen einträgt. Wird als Formularfeld gespeichert, daher auch in Acrobat sichtbar.',
+  'Sign here': 'Hier unterschreiben',
+  'Adding placeholder…': 'Platzhalter wird eingefügt…',
+  'Added the form field “{name}”. To move, resize or delete it: Form › Edit form.': 'Formularfeld „{name}“ eingefügt. Verschieben, Größe ändern oder löschen: Formular › Formular bearbeiten.',
+  'Click to sign here': 'Klicken, um hier zu unterschreiben',
+  'The signature goes into the field “{name}” on page {n}.': 'Die Signatur kommt in das Feld „{name}“ auf Seite {n}.',
 };
 
 export default DE;

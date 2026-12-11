@@ -255,6 +255,11 @@ export type Tool =
   | 'fieldRadio'
   | 'fieldDate'
   | 'fieldImage'
+  /** Fill & Sign › Placeholder: a box for whoever receives the file to sign or fill in (a form field). */
+  | 'placeholderSignature'
+  | 'placeholderInitials'
+  | 'placeholderDate'
+  | 'placeholderName'
   /** Page content: select and edit objects; add text and shapes as content. */
   | 'content'
   | 'contentText'

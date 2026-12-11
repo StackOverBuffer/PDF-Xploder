@@ -6,12 +6,13 @@ import { hasRect, resizePatch, translatePatch, viewBounds, cloudEdges, cloudRadi
 import type { Annotation, PageGeom, Pt, Tool } from '../lib/types';
 import { NOTE_SIZE } from '../lib/types';
 import { useDialog } from './Dialogs';
-import { addField } from '../store/commands';
+import { addField, addPlaceholder } from '../store/commands';
 import { savedInitials, snapshotRegion } from '../store/extras';
 import { zoomAt, zoomToBox } from '../store/viewActions';
 import { stampViewSize, usePendingStamp } from '../store/contentActions';
 import { viewSize } from '../lib/geometry';
 import type { NewFieldKind } from '../lib/forms';
+import type { PlaceholderKind } from '../lib/placeholders';
 import { useLang, useT } from '../lib/i18n';
 import { formatSignedDate, materializeStampLabel } from '../lib/fillSign';
 import { formatMeasure, labelAnchor, measuredValue, type MeasureKind, type MeasureUnit } from '../lib/measure';
@@ -43,7 +44,9 @@ interface Props {
 const FIELD_TOOLS: Partial<Record<Tool, NewFieldKind>> = {
   fieldText: 'text', fieldCheckbox: 'checkbox', fieldDropdown: 'dropdown', fieldList: 'list', fieldRadio: 'radio', fieldDate: 'date', fieldImage: 'image',
 };
-const DRAW_TOOLS: Tool[] = ['zoom', 'snapshot', 'ink', 'eraser', 'callout', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'measureDistance', 'measurePerimeter', 'measureArea', 'text', 'note', 'stamp', 'signCheck', 'signCross', 'signDate', 'signInitials', 'redact', 'sign', ...(Object.keys(FIELD_TOOLS) as Tool[])];
+/** Fill & Sign › Placeholder tools: a box for whoever receives the file (click, or drag to size it). */
+const PLACEHOLDER_TOOLS: Partial<Record<Tool, PlaceholderKind>> = { placeholderSignature: 'signature', placeholderInitials: 'initials', placeholderDate: 'date', placeholderName: 'name' };
+const DRAW_TOOLS: Tool[] = ['zoom', 'snapshot', 'ink', 'eraser', 'callout', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'measureDistance', 'measurePerimeter', 'measureArea', 'text', 'note', 'stamp', 'signCheck', 'signCross', 'signDate', 'signInitials', 'redact', 'sign', ...(Object.keys(FIELD_TOOLS) as Tool[]), ...(Object.keys(PLACEHOLDER_TOOLS) as Tool[])];
 const EMPTY: Annotation[] = [];
 /** Tools that collect clicked points (double-click to finish). */
 const PATH_TOOLS: Tool[] = ['polygon', 'polyline', 'cloud', 'measurePerimeter', 'measureArea'];
@@ -85,7 +88,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   /** Pointer position for the stamp preview that follows the mouse. */
   const [hover, setHover] = useState<Pt | null>(null);
 
-  const drawing = DRAW_TOOLS.includes(tool) && (FIELD_TOOLS[tool] ? canDesign : tool === 'sign' ? canSign : tool === 'snapshot' ? canCopy : tool === 'zoom' ? true : editable);
+  const drawing = DRAW_TOOLS.includes(tool) && (FIELD_TOOLS[tool] || PLACEHOLDER_TOOLS[tool] ? canDesign : tool === 'sign' ? canSign : tool === 'snapshot' ? canCopy : tool === 'zoom' ? true : editable);
 
   /** Pointer position in view space (scale 1). */
   const viewPt = (e: { clientX: number; clientY: number }): Pt => {
@@ -334,6 +337,8 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
       text: [200, 40], stamp: [160, 50], rect: [100, 70], ellipse: [100, 70], redact: [120, 20], sign: [200, 60],
       fieldText: [180, 22], fieldCheckbox: [14, 14], fieldRadio: [14, 14], fieldDropdown: [140, 22], fieldList: [140, 60],
       fieldDate: [120, 22], fieldImage: [120, 90],
+      // As PLACEHOLDER_SIZE in lib/placeholders (loaded on demand).
+      placeholderSignature: [180, 40], placeholderInitials: [60, 26], placeholderDate: [110, 22], placeholderName: [180, 22],
     };
     if (tool === 'zoom') {
       if (click) zoomAt(index, d.start, zoomOut.current ? 1 / 1.25 : 1.25);
@@ -359,6 +364,12 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
       const r = square && !click ? viewRectToPdf(geom, { ...box, width: Math.min(box.width, box.height), height: Math.min(box.width, box.height) }) : rect;
       store.setTool('select');
       addField(fieldKind, index, r);
+      return;
+    }
+    const placeholder = PLACEHOLDER_TOOLS[tool];
+    if (placeholder) {
+      store.setTool('select');
+      addPlaceholder(placeholder, index, rect);
       return;
     }
     switch (tool) {

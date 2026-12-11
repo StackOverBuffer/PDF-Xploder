@@ -25,6 +25,7 @@
     "src/lib/barcode",
     "src/lib/printLayout",
     "src/lib/formDetect",
+    "src/lib/placeholders",
     "src/store/fieldDetect",
     "src/components/FieldDetect",
     "src/locales/de/",
