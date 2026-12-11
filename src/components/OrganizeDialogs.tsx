@@ -54,7 +54,24 @@ function PagesRow({ value, onChange, label = 'Pages' }: { value: string; onChang
 }
 
 function Num({ value, onChange, min, max, step, style }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; style?: CSSProperties }) {
-  return <input type="number" style={style} value={Number.isFinite(value) ? value : ''} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} />;
+  // Half-typed numbers ("-", "1.") stay in the box: read as 0 they would replace a minus sign typed first.
+  const [text, setText] = useState(Number.isFinite(value) ? String(value) : '');
+  useEffect(() => setText((old) => (old.trim() !== '' && Number(old) === value ? old : Number.isFinite(value) ? String(value) : '')), [value]);
+  return (
+    <input
+      type="number"
+      style={style}
+      value={text}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.value.trim() !== '' && Number.isFinite(Number(e.target.value))) onChange(Number(e.target.value));
+      }}
+      onBlur={() => setText(Number.isFinite(value) ? String(value) : '')}
+    />
+  );
 }
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {

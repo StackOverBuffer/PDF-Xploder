@@ -401,7 +401,12 @@ function CompareView({ result: r, changes, rasters, pictureProgress }: { result:
 function pageLabel(c: Listed): string {
   const o = c.oldWords[0]?.page ?? c.pageOld;
   const n = c.newWords[0]?.page ?? c.pageNew;
+  // Text taken out or put in over several pages (a whole page of text): name all of them.
+  const lastOld = c.oldWords[c.oldWords.length - 1]?.page ?? o;
+  const lastNew = c.newWords[c.newWords.length - 1]?.page ?? n;
+  if ((c.kind === 'insert' || c.kind === 'pageAdded') && lastNew !== n) return tf('New pages {a}–{b}', { a: (n ?? 0) + 1, b: (lastNew ?? 0) + 1 });
   if (c.kind === 'insert' || c.kind === 'pageAdded') return tf('New page {n}', { n: (n ?? 0) + 1 });
+  if ((c.kind === 'delete' || c.kind === 'pageRemoved') && lastOld !== o) return tf('Old pages {a}–{b}', { a: (o ?? 0) + 1, b: (lastOld ?? 0) + 1 });
   if (c.kind === 'delete' || c.kind === 'pageRemoved') return tf('Old page {n}', { n: (o ?? 0) + 1 });
   if (o === n) return tf('Page {n}', { n: (o ?? 0) + 1 });
   return tf('Old page {o}, new page {n}', { o: (o ?? 0) + 1, n: (n ?? 0) + 1 });

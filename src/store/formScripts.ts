@@ -42,6 +42,8 @@ interface FieldObject {
   actions?: Map<string, string[]> | Record<string, string[]> | null;
   exportValues?: string;
   value?: unknown;
+  /** pdf.js would show the field as a date input and send times in milliseconds. */
+  hasDatetimeHTML?: boolean;
 }
 
 /** Events whose scripts this engine runs. */
@@ -96,7 +98,10 @@ function toSandbox(kind: Kind | undefined, v: FieldValue, o: FieldObject): unkno
 export function withValues(objects: Record<string, FieldObject[]>, index: ScriptIndex, values: Record<string, FieldValue>): Record<string, FieldObject[]> {
   const out: Record<string, FieldObject[]> = {};
   for (const [name, objs] of Object.entries(objects)) {
-    out[name] = name in values ? objs.map((o) => (o.type ? { ...o, value: toSandbox(index.kindByName.get(name), values[name], o) } : o)) : objs;
+    // Date fields are text boxes here: without hasDatetimeHTML (pdf.js's own date input) the
+    // scripts send their text, not a time in milliseconds that would be saved as the value.
+    const plain = objs.map((o) => (o.type && 'hasDatetimeHTML' in o ? { ...o, hasDatetimeHTML: false } : o));
+    out[name] = name in values ? plain.map((o) => (o.type ? { ...o, value: toSandbox(index.kindByName.get(name), values[name], o) } : o)) : plain;
   }
   return out;
 }

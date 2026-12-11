@@ -35,6 +35,8 @@ const DE: Record<string, string> = {
   'Page {n}': 'Seite {n}',
   'Old page {n}': 'Alte Seite {n}',
   'New page {n}': 'Neue Seite {n}',
+  'Old pages {a}–{b}': 'Alte Seiten {a}–{b}',
+  'New pages {a}–{b}': 'Neue Seiten {a}–{b}',
   'Old page {o}, new page {n}': 'Alte Seite {o}, neue Seite {n}',
   View: 'Ansicht',
   'Side by side': 'Nebeneinander',

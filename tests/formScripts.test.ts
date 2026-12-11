@@ -296,3 +296,24 @@ describe('commands from scripts', () => {
     unwatch();
   });
 });
+
+describe('a date field', () => {
+  it('keeps the date as text, not as a time in milliseconds', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([300, 300]);
+    const f = doc.getForm().createTextField('when');
+    f.addToPage(page, { x: 10, y: 10, width: 100, height: 20 });
+    // As Form › Date field writes it (and Acrobat): format and keystroke scripts with AFDate.
+    f.acroField.dict.set(PDFName.of('AA'), doc.context.obj({ F: js(doc, 'AFDate_FormatEx("dd/mm/yyyy");'), K: js(doc, 'AFDate_KeystrokeEx("dd/mm/yyyy");') }));
+    setPrefs({ formScripts: true });
+    const unwatch = watchFormScripts();
+    const bytes = await doc.save();
+    await openFresh(bytes, 'date.pdf');
+    useStore.setState({ fields: await getFormFields(bytes) });
+    await until(() => useFormScripts.getState().status === 'on', 'the engine');
+    await fill('when', '3/4/2026');
+    expect(String(S().formValues.when)).not.toMatch(/^\d{10,}$/);
+    expect(['3/4/2026', '03/04/2026']).toContain(S().formValues.when);
+    unwatch();
+  });
+});
