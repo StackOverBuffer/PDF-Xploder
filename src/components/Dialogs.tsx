@@ -52,8 +52,9 @@ const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m
 const StatisticsDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.StatisticsDialog })));
 const ExportTextDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.ExportTextDialog })));
 const TextLinksDialog = lazy(() => import('./TextLinksDialog').then((m) => ({ default: m.TextLinksDialog })));
+const TurnPagesDialog = lazy(() => import('./TurnPagesDialog').then((m) => ({ default: m.TurnPagesDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'openUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'straighten' | 'compare' | 'statistics' | 'exportText' | 'textLinks' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'openUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'straighten' | 'compare' | 'statistics' | 'exportText' | 'textLinks' | 'turnPages' | OrganizeDialogName | BookmarkDialogName;
 
 /**
  * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
@@ -532,6 +533,7 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'statistics': return <StatisticsDialog close={close} />;
     case 'exportText': return <ExportTextDialog close={close} />;
     case 'textLinks': return <TextLinksDialog close={close} />;
+    case 'turnPages': return <TurnPagesDialog close={close} />;
     case 'measureScale': return <ScaleDialog close={close} />;
     case 'insertBarcode': return <BarcodeDialog close={close} />;
     case 'imageUrl': return <ImageUrlDialog close={close} />;

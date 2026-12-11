@@ -767,6 +767,18 @@ export async function addField(kind: forms.NewFieldKind, page: number, rect: Rec
   });
 }
 
+/** Fill & Sign › Placeholder: a sign-here, initials, date or name box for whoever receives the file. */
+export async function addPlaceholder(kind: import('../lib/placeholders').PlaceholderKind, page: number, rect: Rect) {
+  if (!requirePermission('designForms')) return;
+  await S().run('Adding placeholder…', async () => {
+    const ph = await import('../lib/placeholders');
+    const lang = useLang.getState().lang;
+    const { bytes, name } = await ph.addPlaceholder(S().bytes!, kind, page, rect, { label: tr(ph.PLACEHOLDER_LABEL[kind]), dateFormat: defaultDateFormat(lang) });
+    await S().commitBytes(bytes);
+    S().notify(tf('Added the form field “{name}”. To move, resize or delete it: Form › Edit form.', { name }));
+  });
+}
+
 export async function updateFieldProps(name: string, patch: forms.FieldPatch) {
   if (!requirePermission('designForms')) return;
   await S().run('Updating field…', async () => {

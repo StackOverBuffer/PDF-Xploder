@@ -92,6 +92,7 @@ export function OrganizeTab() {
           { label: 'Rotate 180°', icon: <RefreshCcw size={M} />, onClick: () => cmd.rotate(180) },
           null,
           { label: 'Rotate pages…', onClick: open('orgRotate') },
+          { label: 'Rotate by any angle…', onClick: open('turnPages'), disabled: !canModify, unavailable: whyModify ?? undefined },
         ]} />
         <Btn icon={<Crop size={L} />} label="Crop" disabled={!canModify} why={whyModify} onClick={open('orgCrop')} menu={[
           { label: 'Crop pages…', icon: <Crop size={M} />, onClick: open('orgCrop') },

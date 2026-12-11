@@ -274,6 +274,8 @@ export function SecurityDialog({ close }: { close: () => void }) {
 export interface SignPlacement {
   page: number;
   rect: Rect;
+  /** An empty signature field (a "Sign here" placeholder) to sign in. */
+  field?: string;
 }
 
 function TestCertificateForm({ onCreated }: { onCreated: (p12: Uint8Array, password: string, name: string) => void }) {
@@ -375,7 +377,7 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
       <label className="row"><span>{t('Location')}</span><input value={location} onChange={(e) => setLocation(e.target.value)} /></label>
       <label className="row"><span>{t('Contact')}</span><input value={contactInfo} onChange={(e) => setContact(e.target.value)} /></label>
       <p className="muted small">
-        {placement ? tf('A visible signature is placed on page {n} where you drew it.', { n: placement.page + 1 }) : t('Invisible signature. To show it on a page, use Protect › Sign and drag a box.')}{' '}
+        {placement?.field ? tf('The signature goes into the field “{name}” on page {n}.', { name: placement.field, n: placement.page + 1 }) : placement ? tf('A visible signature is placed on page {n} where you drew it.', { n: placement.page + 1 }) : t('Invisible signature. To show it on a page, use Protect › Sign and drag a box.')}{' '}
         {t('The signed file is downloaded and reopened; existing signatures stay valid.')}
       </p>
     </Modal>

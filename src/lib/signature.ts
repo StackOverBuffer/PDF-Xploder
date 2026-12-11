@@ -145,8 +145,8 @@ export interface SignOptions {
   reason?: string;
   location?: string;
   contactInfo?: string;
-  /** Where to show the signature; omitted for an invisible signature. */
-  visible?: { page: number; rect: Rect };
+  /** Where to show the signature; omitted for an invisible signature. `field`: an empty signature field to sign in. */
+  visible?: { page: number; rect: Rect; field?: string };
   date?: Date;
 }
 
@@ -167,6 +167,34 @@ function existingFieldNames(doc: PDFDocument): Set<string> {
   };
   if (acro instanceof PDFDict) walk(acro.lookup(PDFName.of('Fields')), '');
   return names;
+}
+
+/**
+ * An unsigned signature field by its full name, when it is its own widget (as "Sign here"
+ * placeholders are): where a signature goes instead of a new field.
+ */
+function emptySignatureField(doc: PDFDocument, name: string): { ref: PDFRef; dict: PDFDict; rect: Rect } | null {
+  const acro = doc.catalog.lookup(PDFName.of('AcroForm'));
+  let found: { ref: PDFRef; dict: PDFDict; rect: Rect } | null = null;
+  const walk = (arr: unknown, prefix: string) => {
+    if (!(arr instanceof PDFArray) || found) return;
+    for (const ref of arr.asArray()) {
+      const f = ref instanceof PDFRef ? doc.context.lookup(ref) : undefined;
+      if (!(ref instanceof PDFRef) || !(f instanceof PDFDict)) continue;
+      const t = f.lookup(PDFName.of('T'));
+      const own = t instanceof PDFString || t instanceof PDFHexString ? t.decodeText() : '';
+      const full = prefix && own ? `${prefix}.${own}` : own || prefix;
+      const r = f.lookup(PDFName.of('Rect'));
+      if (full === name && f.get(PDFName.of('FT'))?.toString() === '/Sig' && !f.has(PDFName.of('V')) && r instanceof PDFArray) {
+        const [x0, y0, x1, y1] = r.asArray().map((v) => (v instanceof PDFNumber ? v.asNumber() : 0));
+        found = { ref, dict: f, rect: { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) } };
+        return;
+      }
+      walk(f.lookup(PDFName.of('Kids')), full);
+    }
+  };
+  if (acro instanceof PDFDict) walk(acro.lookup(PDFName.of('Fields')), '');
+  return found;
 }
 
 /** The signing date as the interface language writes it. */
@@ -234,29 +262,40 @@ export async function signPdf(bytes: Uint8Array, o: SignOptions): Promise<Uint8A
   if (o.contactInfo) sig.set(PDFName.of('ContactInfo'), PDFHexString.fromText(o.contactInfo));
   const sigRef = ctx.register(sig);
 
+  // Signing into an empty signature field (a "Sign here" placeholder): it takes the signature.
+  const target = o.visible?.field ? emptySignatureField(doc, o.visible.field) : null;
   const names = existingFieldNames(doc);
   let n = 1;
   while (names.has(`Signature${n}`)) n++;
 
-  const rect = o.visible?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
+  const rect = target?.rect ?? o.visible?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
   const ap = o.visible ? await signatureAppearance(doc, g, rect, o, date) : ctx.register(ctx.formXObject([], { BBox: [0, 0, 0, 0] }));
-  const widget = ctx.obj({
-    Type: 'Annot',
-    Subtype: 'Widget',
-    FT: 'Sig',
-    T: PDFHexString.fromText(`Signature${n}`),
-    V: sigRef,
-    Rect: [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h],
-    F: 4 | 128, // Print, Locked
-    P: page.ref,
-    AP: { N: ap },
-  });
-  const widgetRef = ctx.register(widget);
-  page.node.addAnnot(widgetRef);
-  snapshot.markRefForSave(page.ref);
-  // addAnnot may have created or replaced an indirect /Annots array.
-  const annots = page.node.get(PDFName.of('Annots'));
-  if (annots instanceof PDFRef) snapshot.markRefForSave(annots);
+  let widgetRef: PDFRef | null = null;
+  if (target) {
+    target.dict.set(PDFName.of('V'), sigRef);
+    target.dict.set(PDFName.of('AP'), ctx.obj({ N: ap }));
+    const flags = target.dict.lookup(PDFName.of('F'));
+    target.dict.set(PDFName.of('F'), PDFNumber.of((flags instanceof PDFNumber ? flags.asNumber() : 0) | 4 | 128)); // Print, Locked
+    snapshot.markRefForSave(target.ref);
+  } else {
+    const widget = ctx.obj({
+      Type: 'Annot',
+      Subtype: 'Widget',
+      FT: 'Sig',
+      T: PDFHexString.fromText(`Signature${n}`),
+      V: sigRef,
+      Rect: [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h],
+      F: 4 | 128, // Print, Locked
+      P: page.ref,
+      AP: { N: ap },
+    });
+    widgetRef = ctx.register(widget);
+    page.node.addAnnot(widgetRef);
+    snapshot.markRefForSave(page.ref);
+    // addAnnot may have created or replaced an indirect /Annots array.
+    const annots = page.node.get(PDFName.of('Annots'));
+    if (annots instanceof PDFRef) snapshot.markRefForSave(annots);
+  }
 
   // Register the field in the AcroForm (creating one if needed).
   const rootRef = ctx.trailerInfo.Root as PDFRef;
@@ -280,7 +319,7 @@ export async function signPdf(bytes: Uint8Array, o: SignOptions): Promise<Uint8A
   } else if (fieldsEntry instanceof PDFRef) {
     snapshot.markRefForSave(fieldsEntry);
   }
-  (fields as PDFArray).push(widgetRef);
+  if (widgetRef) (fields as PDFArray).push(widgetRef);
   acroDict.set(PDFName.of('SigFlags'), PDFNumber.of(3));
 
   const update = await doc.saveIncremental(snapshot, { useObjectStreams: false });

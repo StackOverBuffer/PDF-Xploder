@@ -187,7 +187,8 @@ function CleanupDialog({ close }: { close: () => void }) {
         </p>
       ) : null}
       {scanned === false && <p className="muted small" style={{ margin: 0 }}>{t('This page has no scanned image: clean-up leaves it as it is.')}</p>}
-      <p className="muted small" style={{ margin: 0 }}>{t('Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.')}</p>
+      <p className="muted small" style={{ margin: 0 }}>{t('Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with Rotate by any angle, which turns the text along with the scan.')}</p>
+      <div><button className="link" onClick={() => useDialog.getState().show('turnPages')}>{t('Rotate by any angle…')}</button></div>
       {!canModify && <p className="error-text">{t('This document cannot be changed.')}</p>}
     </Modal>
   );

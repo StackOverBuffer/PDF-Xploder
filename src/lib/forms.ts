@@ -38,6 +38,8 @@ const F_NOVIEW = 1 << 5;
 const F_READONLY = 1 << 6;
 const F_LOCKED = 1 << 7;
 const F_LOCKED_CONTENTS = 1 << 9;
+/** Marks a placeholder for others to fill (see placeholders.ts). */
+const PLACEHOLDER = PDFName.of('PXPlaceholder');
 
 export type Visibility = 'visible' | 'hidden' | 'noPrint' | 'printOnly';
 export type Alignment = 'left' | 'center' | 'right';
@@ -96,6 +98,8 @@ interface Base {
   readOnly: boolean;
   props: FieldProps;
   widgets: WidgetInfo[];
+  /** A placeholder for others to fill (Fill & Sign › Placeholder): what goes in it, shown while empty. */
+  hint?: string;
 }
 
 export type FieldInfo = Base &
@@ -105,7 +109,8 @@ export type FieldInfo = Base &
     | { kind: 'radio' | 'dropdown'; value: string; options: string[] }
     | { kind: 'list'; value: string[]; options: string[] }
     | { kind: 'image'; hasImage: boolean }
-    | { kind: 'signature' | 'button' | 'other' }
+    | { kind: 'signature'; signed: boolean }
+    | { kind: 'button' | 'other' }
   );
 
 export type FieldValue = string | boolean | string[];
@@ -301,14 +306,15 @@ export function describeField(doc: PDFDocument, f: PDFField, maps: PageMaps = pa
       return { page, rect: { x: r.x, y: r.y, w: r.width, h: r.height }, id: pdfjsId(ref), order: maps.annotIndex.get(ref.toString()) ?? -1, tabs: maps.tabs[page] ?? 'manual' };
     })
     .filter((w) => w.page >= 0);
-  const base = { name: f.getName(), readOnly: props.readOnly || props.lockedContents, props, widgets };
+  const base = { name: f.getName(), readOnly: props.readOnly || props.lockedContents, props, widgets, ...(f.acroField.dict.has(PLACEHOLDER) && { hint: props.tooltip }) };
   if (f instanceof PDFTextField) return { ...base, kind: 'text', value: f.getText() ?? '', multiline: f.isMultiline() };
   if (f instanceof PDFCheckBox) return { ...base, kind: 'checkbox', value: f.isChecked() };
   if (f instanceof PDFRadioGroup) return { ...base, kind: 'radio', value: f.getSelected() ?? '', options: f.getOptions() };
   if (f instanceof PDFDropdown) return { ...base, kind: 'dropdown', value: f.getSelected()[0] ?? '', options: f.getOptions() };
   if (f instanceof PDFOptionList) return { ...base, kind: 'list', value: f.getSelected(), options: f.getOptions() };
   if (kind === 'image') return { ...base, kind, hasImage: ws.some(({ widget }) => !!iconOf(widget)) };
-  return { ...base, kind: kind as 'signature' | 'button' | 'other' };
+  if (kind === 'signature') return { ...base, kind, signed: f.acroField.dict.has(PDFName.of('V')) };
+  return { ...base, kind: kind as 'button' | 'other' };
 }
 
 async function load(bytes: Uint8Array) {
@@ -502,7 +508,7 @@ function scriptString(js: string): PDFHexString {
  * Make a text field a date field in `fmt` (Format and Keystroke actions calling AFDate, as
  * Acrobat writes them), or a plain text field again (empty `fmt`). Other actions stay.
  */
-function setDateFormat(f: PDFTextField, fmt: string) {
+export function setDateFormat(f: PDFTextField, fmt: string) {
   const doc = f.doc;
   const old = dateFormatOf(f);
   for (const d of [f.acroField.dict, ...f.acroField.getWidgets().map((w) => w.dict)]) {
@@ -689,7 +695,8 @@ export async function setWidgetRect(bytes: Uint8Array, name: string, index: numb
   // Regenerate the appearance at the new size: an image field's here (pdf-lib would
   // draw a plain button over its image), the others' on save.
   if (isImageField(f)) drawImageAppearance(doc, w);
-  else doc.getForm().markFieldAsDirty(f.ref);
+  // An empty placeholder draws its label again at the new size.
+  else if (!(f.acroField.dict.has(PLACEHOLDER) && (await (await import('./placeholders')).redrawPlaceholder(doc, f)))) doc.getForm().markFieldAsDirty(f.ref);
   return saveForm(doc);
 }
 

@@ -12,6 +12,7 @@ import { fieldValue, fillBlockers, kindLabel, tabSequence } from '../lib/forms';
 import { formatDate, fromIso, normaliseDate, parseDate, pickerFits, toIso } from '../lib/formDates';
 import { useTabNumbers } from '../store/tabOrderView';
 import { tf, useT } from '../lib/i18n';
+import { useDialog } from './Dialogs';
 import { useDocLang } from '../lib/docLang';
 import { openLinkAfterAsking, safeLinkUrl } from '../lib/ask';
 import { endPeek, peekLink, peekLinkOnMove } from '../lib/linkPeek';
@@ -181,6 +182,11 @@ export const WidgetLayer = memo(function WidgetLayer({ index, geom, scale }: Pro
           // A button with scripts (show or hide fields, reset the form, print…): clickable over its picture on the page.
           return scripts && buttonActs(a.id) ? <button key={a.id} type="button" className="widget widget-button" style={style} title={f.props.tooltip || f.name} onPointerDown={(e) => e.stopPropagation()} onClick={() => scriptPress(a.id)} /> : null;
         }
+        if (f?.kind === 'signature' && !f.signed && editable && !f.readOnly) {
+          // An empty signature field ("Sign here"): click to sign there, as in Acrobat.
+          const at = { page: index, rect: toRect(a.rect), field: f.name };
+          return <button key={a.id} type="button" className="widget widget-button" style={style} title={`${f.props.tooltip || f.name}: ${t('Click to sign here')}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => useDialog.getState().show('sign', at)} />;
+        }
         if (!f || a.fieldType === 'Sig') return null;
         const readOnly = byScript?.readOnly ?? (a.readOnly && !f.props.readOnly);
         const why = [...(editable ? [] : ['the document’s security settings do not allow filling in forms']), ...fillBlockers(f), ...(readOnly ? ['it is marked read-only'] : [])];
@@ -254,9 +260,9 @@ function Widget({ a, f, value, disabled, reason, style, scale }: { a: AnnotData;
   }
   if (f.kind === 'text') {
     return a.multiLine ? (
-      <textarea {...common} spellCheck={spellCheck} lang={lang} style={textStyle} value={shown(String(value ?? ''))} maxLength={a.maxLen || undefined} {...textEvents} />
+      <textarea {...common} spellCheck={spellCheck} lang={lang} style={textStyle} value={shown(String(value ?? ''))} placeholder={f.hint} maxLength={a.maxLen || undefined} {...textEvents} />
     ) : (
-      <input {...common} spellCheck={spellCheck} lang={lang} style={textStyle} value={shown(String(value ?? ''))} maxLength={a.maxLen || undefined} {...textEvents} />
+      <input {...common} spellCheck={spellCheck} lang={lang} style={textStyle} value={shown(String(value ?? ''))} placeholder={f.hint} maxLength={a.maxLen || undefined} {...textEvents} />
     );
   }
   if (f.kind === 'checkbox') {
