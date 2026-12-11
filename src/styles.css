@@ -467,7 +467,7 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 /* form fields and links */
 .widget-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .viewer.tool-select .widget-layer > *, .viewer.tool-selectText .widget-layer > *, .viewer.tool-hand .widget-layer > .pdf-link { pointer-events: auto; }
-.widget { position: absolute; margin: 0; padding: 0 3px; border: 1px solid transparent; border-radius: 0; background: var(--field-bg, transparent); min-width: 0; color: #000; font-family: Helvetica, Arial, sans-serif; line-height: 1.15; resize: none; outline: none; }
+.widget { position: absolute; z-index: 1; margin: 0; padding: 0 3px; border: 1px solid transparent; border-radius: 0; background: var(--field-bg, transparent); min-width: 0; color: #000; font-family: Helvetica, Arial, sans-serif; line-height: 1.15; resize: none; outline: none; }
 .widget:focus, .widget:focus-within { border-color: var(--accent); background: rgba(255, 255, 255, 0.9); }
 .highlight-fields .widget { background: rgba(204, 215, 255, 0.55); }
 .highlight-fields .widget:disabled { background: rgba(220, 220, 220, 0.5); }
