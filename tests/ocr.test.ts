@@ -97,6 +97,16 @@ describe.skipIf(!hasCanvas)('OCR skew and orientation', () => {
     expect(uprightness(binarize(toGray(rotateQuarter(page, 2)))).vote).toBe(-1);
   });
 
+  it('does not guess which way up a scan is when a dark border joins all its lines', () => {
+    // A photocopy's black edges along the top and down the side: no row is free of ink, so the
+    // page looked like one tall "line" and was judged upside down (then turned so on save).
+    const page = textPage();
+    fillBox(page, { x0: 0, y0: 0, x1: 25, y1: page.height }, [0, 0, 0]);
+    fillBox(page, { x0: 0, y0: 0, x1: page.width, y1: 40 }, [0, 0, 0]);
+    expect(uprightness(binarize(toGray(page))).vote).toBe(0);
+    expect(uprightness(binarize(toGray(rotateQuarter(page, 2)))).vote).toBe(0);
+  });
+
   it('finds the quarter turns and skew that make a page upright', async () => {
     const none = async (): Promise<OcrPage> => ({ width: 0, height: 0, lines: [], confidence: 0 });
     const opts = { dpi: 100, detectSkew: true, detectRotation: true, styles: false, tables: false, pictures: false };

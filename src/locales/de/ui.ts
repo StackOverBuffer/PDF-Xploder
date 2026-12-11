@@ -327,6 +327,7 @@ const DE: Record<string, string> = {
   // store messages, prompts and progress
   'Incorrect password. Try again:': 'Falsches Kennwort. Versuchen Sie es erneut:',
   'This document is password protected. Enter password:': 'Dieses Dokument ist kennwortgeschützt. Geben Sie das Kennwort ein:',
+  'This file is empty or is not a PDF.': 'Diese Datei ist leer oder keine PDF-Datei.',
   'This did not work: the document contains something PDF-Xploder cannot process here. Technical details are in the browser console.':
     'Das hat nicht geklappt: Das Dokument enthält etwas, das PDF-Xploder hier nicht verarbeiten kann. Technische Details stehen in der Browser-Konsole.',
   'This is an XFA form, a format only Adobe programs fully support: its fields cannot be shown or filled here. Saving keeps them unless you change the form fields.':
@@ -487,6 +488,7 @@ const DE: Record<string, string> = {
   'Find and replace…': 'Suchen und ersetzen…',
   'Search & redact': 'Suchen und schwärzen',
   'Find text and mark every match for redaction': 'Text suchen und jeden Treffer zum Schwärzen markieren',
+  'Apply redactions: remove what lies under the marks for good': 'Schwärzungen anwenden: entfernt endgültig, was unter den Markierungen liegt',
   'Whole words': 'Ganze Wörter',
   'Mark all matches for redaction': 'Alle Treffer zum Schwärzen markieren',
   'Replace': 'Ersetzen',

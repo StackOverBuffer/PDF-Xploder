@@ -420,6 +420,19 @@ import { addInsertedFileBookmark, copiedOutline, outlineOf } from './outline';
 import { loadForEdit } from './pageTree';
 export type { FieldValue };
 
+/**
+ * Sets a text field's value as other readers let it be filled in: a maximum length of 0 (or
+ * less), which Acrobat and pdf.js treat as no limit, is dropped, and a value longer than a real
+ * limit (from a form script or imported data) is cut to it. pdf-lib would refuse either, and
+ * the whole save with it.
+ */
+export function setFieldText(f: PDFTextField, text: string) {
+  const max = f.getMaxLength();
+  if (max !== undefined && max <= 0) f.acroField.dict.delete(PDFName.of('MaxLen'));
+  else if (max !== undefined && text.length > max) text = text.slice(0, max);
+  f.setText(text);
+}
+
 export async function setFormValues(
   bytes: Uint8Array,
   values: Record<string, FieldValue>,
@@ -439,7 +452,7 @@ export async function setFormValues(
   dropXfa(doc);
   for (const [name, value] of Object.entries(values)) {
     const f = form.getField(name);
-    if (f instanceof PDFTextField) f.setText(String(value));
+    if (f instanceof PDFTextField) setFieldText(f, String(value));
     else if (f instanceof PDFCheckBox) (value ? f.check() : f.uncheck());
     else if (f instanceof PDFRadioGroup) (value ? f.select(String(value)) : f.clear());
     else if (f instanceof PDFDropdown) (value ? f.select(String(value)) : f.clear());
@@ -500,7 +513,7 @@ export async function setFormValues(
       f.updateAppearances(unicodeFont ?? form.getDefaultFont());
     } catch {
       // Longer than the field allows (its maximum length): the plain value's appearance.
-      f.setText(value);
+      setFieldText(f, value);
       continue;
     }
     // The value itself stays the plain one; the appearance just drawn is kept on save.

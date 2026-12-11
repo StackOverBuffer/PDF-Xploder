@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createElement, lazy, Suspense, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
   MonitorDown, Globe, QrCode, Ruler, LandPlot, Scale, FileSpreadsheet, History, Archive, ArchiveRestore, FileText, Trash2, Replace, SearchCheck, FilePlus, FolderOpen, Save, SaveAll, Printer, Image as ImageIcon, Info, X, Undo2, Redo2, Hand, MousePointer2,
   ZoomIn, ZoomOut, MoveHorizontal, Maximize, Highlighter, Underline, Strikethrough, Pencil, Square, Circle, Minus, Check, CalendarDays, PenLine,
@@ -43,9 +43,24 @@ import { toggleAutoscroll, toggleFullScreen, useReading } from '../store/reading
 import { SOURCE_URL } from '../lib/project';
 import { tablistTarget } from '../lib/tablistKeys';
 
-// Ribbon tabs used now and then load when first opened, to keep the start-up code small.
-const OrganizeTab = lazy(() => import('./OrganizeTab').then((m) => ({ default: m.OrganizeTab })));
-const BookmarksTab = lazy(() => import('./BookmarksTab').then((m) => ({ default: m.BookmarksTab })));
+/**
+ * A ribbon tab that loads when first opened, to keep the start-up code small. Once loaded
+ * (preload), it renders at once instead of suspending: the command search draws every tab
+ * off-screen to list their commands, and a tab still loading would list none.
+ */
+function lazyTab(load: () => Promise<ComponentType>) {
+  let loaded: ComponentType | undefined;
+  const preload = () => (loaded ? Promise.resolve(loaded) : load().then((c) => (loaded = c)));
+  const Lazy = lazy(() => preload().then((c) => ({ default: c })));
+  const Tab = () => createElement(loaded ?? Lazy);
+  return { Tab, preload };
+}
+const organize = lazyTab(() => import('./OrganizeTab').then((m) => m.OrganizeTab));
+const bookmarks = lazyTab(() => import('./BookmarksTab').then((m) => m.BookmarksTab));
+const OrganizeTab = organize.Tab;
+const BookmarksTab = bookmarks.Tab;
+/** Loads the tabs that load on first use, so that all of them can be drawn at once. */
+export const preloadRibbonTabs = () => Promise.all([organize.preload(), bookmarks.preload()]);
 
 // Greyscale and image extraction (with the image codecs they share with Compress) load on first use.
 const cleanup = {
@@ -569,7 +584,7 @@ export function RibbonTab({ tab, showProps, toggleProps }: RibbonTabProps) {
         <Group label="Redaction">
           <ToolBtn tool="redact" icon={<EraserIcon size={L} />} label="Mark area" />
           <Btn icon={<SearchCheck size={L} />} label="Search & redact" title="Find text and mark every match for redaction" disabled={!canAnnotate} why={whyAnnotate} onClick={() => openSearch('redact')} />
-          <Btn icon={<ShieldCheck size={L} />} label="Apply" disabled={!canModify} why={whyModify} onClick={cmd.applyRedactions} />
+          <Btn icon={<ShieldCheck size={L} />} label="Apply" title="Apply redactions: remove what lies under the marks for good" disabled={!canModify} why={whyModify} onClick={cmd.applyRedactions} />
           <Btn icon={<ScanEye size={L} />} label="Hidden content" title="Find text the pages do not show (under boxes, white, tiny, off the page) and older versions left in the file" disabled={noDoc} onClick={() => show('hiddenContent')} />
         </Group>
         <Group label="Security">
