@@ -48,13 +48,30 @@ function PagesRow({ value, onChange, label = 'Pages' }: { value: string; onChang
   return (
     <Row label={label}>
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('all, or e.g. 1-3, 5')} />
-      <span className="muted small">{n}</span>
+      <span className="muted small">{tf('{n} page(s)', { n })}</span>
     </Row>
   );
 }
 
 function Num({ value, onChange, min, max, step, style }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; style?: CSSProperties }) {
-  return <input type="number" style={style} value={Number.isFinite(value) ? value : ''} min={min} max={max} step={step} onChange={(e) => onChange(Number(e.target.value))} />;
+  // Half-typed numbers ("-", "1.") stay in the box: read as 0 they would replace a minus sign typed first.
+  const [text, setText] = useState(Number.isFinite(value) ? String(value) : '');
+  useEffect(() => setText((old) => (old.trim() !== '' && Number(old) === value ? old : Number.isFinite(value) ? String(value) : '')), [value]);
+  return (
+    <input
+      type="number"
+      style={style}
+      value={text}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.value.trim() !== '' && Number.isFinite(Number(e.target.value))) onChange(Number(e.target.value));
+      }}
+      onBlur={() => setText(Number.isFinite(value) ? String(value) : '')}
+    />
+  );
 }
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -107,8 +124,8 @@ function FileRow({ label = 'File', accept, file, onChange }: { label?: string; a
   const t = useT();
   return (
     <Row label={label}>
-      <button onClick={async () => { const [f] = await pickFile(accept); if (f) onChange(f); }}>{t('Choose…')}</button>
-      <span className="muted small">{file ? `${file.name}${file.pages ? ` · ${file.pages} ${t('page(s)')}` : ''}` : t('No file chosen')}</span>
+      <button onClick={async () => { const [f] = await pickFile(accept); if (f) onChange(f); }}>{t('Choose file…')}</button>
+      <span className="muted small">{file ? `${file.name}${file.pages ? ` · ${tf('{n} page(s)', { n: file.pages })}` : ''}` : t('No file chosen')}</span>
     </Row>
   );
 }
@@ -284,7 +301,7 @@ function ImagePagesDialog({ close }: Close) {
   return (
     <Modal title={t('Insert images as pages')} onClose={close} footer={<Foot close={close} label="Insert" disabled={!files.length} ok={ok} />}>
       <Row label="Images">
-        <button onClick={async () => setFiles(await pickFile('image/*', true))}>{t('Choose…')}</button>
+        <button onClick={async () => setFiles(await pickFile('image/*', true))}>{t('Choose file…')}</button>
         <span className="muted small">{files.length ? files.map((f) => f.name).join(', ') : t('No file chosen')}</span>
       </Row>
       <Row label="Page size">
@@ -361,8 +378,8 @@ function SplitDialog({ close }: Close) {
       <Row label="Split by">
         <Choice value={kind} onChange={setKind} options={[['pages', 'Number of pages'], ['single', 'Single pages'], ['ranges', 'Page ranges'], ['bookmarks', 'Top-level bookmarks'], ['size', 'File size']]} />
       </Row>
-      {kind === 'pages' && <><Row label="Pages per file"><Num value={every} min={1} max={count} onChange={(v) => setEvery(Math.max(1, v))} /></Row><p className="muted small">{t('Creates {n} file(s).').replace('{n}', String(Math.ceil(count / Math.max(1, every))))}</p></>}
-      {kind === 'single' && <p className="muted small">{t('Creates {n} file(s).').replace('{n}', String(count))}</p>}
+      {kind === 'pages' && <><Row label="Pages per file"><Num value={every} min={1} max={count} onChange={(v) => setEvery(Math.max(1, v))} /></Row><p className="muted small">{tf('Creates {n} file(s).', { n: Math.ceil(count / Math.max(1, every)) })}</p></>}
+      {kind === 'single' && <p className="muted small">{tf('Creates {n} file(s).', { n: count })}</p>}
       {kind === 'ranges' && <><Row label="Ranges"><input value={ranges} placeholder="1-3; 4, 6; 7-9" onChange={(e) => setRanges(e.target.value)} /></Row><Hint>Separate the files with semicolons.</Hint></>}
       {kind === 'bookmarks' && <Hint>One file per top-level bookmark, from its page up to the next bookmark.</Hint>}
       {kind === 'size' && <Row label="Maximum size (MB)"><Num value={mb} min={0.1} step={0.5} onChange={setMb} /></Row>}
@@ -468,10 +485,10 @@ function FindDuplicatesDialog({ close }: Close) {
       <button className="primary" disabled={!extra.length} onClick={() => { close(); oc.deleteDuplicates(groups!); }}>{t('Delete duplicates')}</button>
     </>}>
       <Row label="Compare"><Choice value={visual ? 'visual' : 'content'} onChange={(v) => setVisual(v === 'visual')} options={[['content', 'Page content (identical pages)'], ['visual', 'Appearance (similar-looking pages)']]} /></Row>
-      <div className="row"><span /><button className="primary" onClick={find}>{t('Start search')}</button></div>
+      <div className="row"><span /><button onClick={find}>{t('Start search')}</button></div>
       {groups && (groups.length ? (
         <>
-          <p>{t('{n} group(s) of duplicate pages. The first page of each group is kept.').replace('{n}', String(groups.length))}</p>
+          <p>{tf('{n} group(s) of duplicate pages. The first page of each group is kept.', { n: groups.length })}</p>
           <ul style={LIST}>
             {groups.map((g) => (
               <li key={g.join()}><button className="link" onClick={() => { S().setSelectedPages(g); S().goToPage(g[0]); }}>{t('Pages')} {g.map((i) => i + 1).join(', ')}</button></li>

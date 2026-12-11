@@ -1,4 +1,4 @@
-/** Find and replace text, and find and redact (Home → Find, Protect → Redaction). */
+/** Find and replace text, and find and redact (Home › Find, Protect › Redaction). */
 import type { FindOptions, TextMatch } from '../lib/content/findText';
 import { content as contentW } from '../lib/worker';
 import { tf, tr } from '../lib/i18n';
@@ -88,6 +88,6 @@ export async function markMatchesForRedaction(query: string, o: FindOptions, hit
       annotations[id] = [...(annotations[id] ?? []), ...marks];
     }
     useStore.setState({ annotations, dirty: true });
-    s.notify(tf('Marked {n} match(es) on {pages} page(s) for redaction. Check them, then use Protect → Apply.', { n: total, pages: byPage.size }));
+    s.notify(tf('Marked {n} match(es) on {pages} page(s) for redaction. Check them, then use Protect › Apply.', { n: total, pages: byPage.size }));
   });
 }

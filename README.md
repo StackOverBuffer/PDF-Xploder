@@ -25,9 +25,10 @@ feels familiar if you know desktop PDF editors like PDF-XChange or Adobe Acrobat
 - **Edit PDF content**: change existing text and images, add text, images and shapes, find and replace, check spelling (English and German)
 - **Forms**: fill any PDF form, create and edit form fields
 - **Sign and protect**: digital signatures with certificates (.p12/.pfx) and validation, AES-256 passwords and permissions, secure redaction (also search & redact)
-- **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition; or drag a box over part of a scan with Select Text to copy its text
+- **OCR**: make scanned PDFs searchable or editable (German, English, French, Italian, Spanish, Dutch, Polish), with table and style recognition; or drag a box over part of a scan with Select text to copy its text
 - **Measure** distances, perimeters and areas on plans and drawings; add **QR codes and barcodes**
 - **Markdown and text to PDF**: open or drop a .md or .txt file and get a formatted PDF with bookmarks and working links
+- **Compare documents**: two versions side by side with every changed word highlighted, changed pictures and layout found by comparing the pages as they look, an overlay view, and a list that jumps from change to change
 - **Compress PDFs**: recompress and downsample images, merge duplicate fonts and images, remove unused objects and metadata; see the size before and after
 - **Batch processing**: OCR, compress, watermark or Bates-number many PDFs at once and download the results as a ZIP
 - **Comfortable**: tabs for several documents, command search (Ctrl+K), print dialog with N-up, booklets and posters, dark theme, English and German, session restore, installable as an app that opens PDFs from your desktop
@@ -147,7 +148,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 ### Ribbon
 - PDF-XChange style ribbon: File, Home, View, Comment, Protect, Form, Organize, Convert, Share, Review, Accessibility, Bookmarks and Help tabs
 - Command search (Ctrl+K) beside the ribbon tabs: type part of a command name in English or German ("rotate", "Wasserzeichen") and press Enter; lists every ribbon button and menu entry with its location, recently used commands first
-- Home tab laid out like PDF-XChange: Tools (Hand, Select Text, Edit Comments, Snapshot/Clipboard/Find menus), View (zoom box with presets, 1:1, fit page/width, rotate view, pane toggles), Objects (Edit Text, Edit Objects, Add, Select)
+- Home tab laid out like PDF-XChange: Tools (Hand, Select text, Edit comments, Snapshot/Clipboard/Find menus), View (zoom box with presets, 1:1, fit page/width, rotate view, pane toggles), Objects (Edit text, Edit objects, Add, Select)
 - Big, small and icon buttons, split buttons with drop-down menus
 - German and English interface (follows the browser language; switch under View → Interface, or open the app with `?lang=de` / `?lang=en`)
 - Light and dark theme (View → Theme: same as system, light, dark); Preferences dialog; resizable side panes; the ribbon folds groups into drop-downs in narrow windows
@@ -159,7 +160,7 @@ PDF-XChange Editor, and what comes next is in [ROADMAP.md](ROADMAP.md).
 - Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth while they draw (experimental; File → Preferences; uses more memory)
 - Zoom in/out, presets, fit width, fit page, Ctrl+wheel zoom; on touch screens pinch to zoom and pan with two fingers
 - Pens on tablets and touch screens: the hand resting on the screen while the pen draws or hovers is ignored, and once a pen is used, fingers scroll and zoom instead of drawing
-- Hand (pan), Select Text and Edit Comments tools, text selection & copy
+- Hand (pan), Select text and Edit comments tools, text selection & copy
 - Snapshot tool: drag a box to copy that part of the page (with comments) to the clipboard as an image; copy/save a whole page as an image
 - Attachments pane: list, save, add and remove embedded files
 - Page thumbnails, bookmarks (outline) pane with a search box (matches keep their parent bookmarks), comments pane
@@ -205,6 +206,12 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Watermarks (in front of or behind the content), backgrounds (colour and/or image), headers and footers at six positions, Bates numbering: all written as `/Artifact <</Type /Pagination /Subtype …>>` marked content, so *Remove* finds exactly these marks (and Acrobat's or PDF-XChange's)
 - Page labels (*Seiten nummerieren*): ranges with decimal, roman or letter numbering, prefix and start number; shown in the status bar like PDF-XChange ("iv (4 / 20)")
 
+### Compare documents
+- Review → Compare documents: pick the old and the new version from the open tabs or from a file; both are shown side by side, or laid over each other (only in the old version red, only in the new one blue)
+- The text is compared word by word: replaced, inserted and deleted words are highlighted on both pages. Pages are paired by their text, so an inserted or removed page does not throw off the rest, and words hyphenated at a line end or split over several text pieces still match
+- The pages are also compared as pictures: changed images, lines, colours and layout are listed as changes of their own, and differing pixels can be tinted on the pages. Scans without text are compared this way only
+- The change list jumps to each change (arrow keys or Previous/Next change), and each kind of change can be shown or hidden
+
 ### Compress
 - File › Compress (also under Share): presets *Smallest file* (100 ppi, JPEG 60 %), *Balanced* (150 ppi, 75 %), *High quality* (300 ppi, 85 %, CMYK kept), *Lossless only*, or custom quality and resolution
 - Images are downsampled by the resolution they are shown at on the page (also inside Form XObjects) and re-encoded as JPEG only when that makes them clearly smaller; soft masks, colour-key masks and black-and-white scans (1-bit, JBIG2, CCITT) stay lossless; CMYK, JPEG 2000 and other formats are drawn by pdf.js and converted to RGB
@@ -224,6 +231,7 @@ The **Organize** tab follows PDF-XChange Editor's *Dokumentaufbau* tab. Page com
 - Shapes: fill and stroke colour (or none), line width; images: replace (scaled to the original's size), export any selection as a 300 dpi PNG; remove clipping paths; duplicate (Ctrl+D) and delete
 - Add text, images, rectangles, ellipses and lines to the page content itself
 - Paste an image from the clipboard with Ctrl+V (a screenshot, a picture copied in another app, or an image file copied in the file manager): it lands centred on the current page, selected for moving and resizing. With the Edit objects tool it becomes page content, otherwise an image comment
+- Insert an image from a web address (Comment › Image › Image from web address), or paste a copied image link or a picture copied from a web page. Your browser downloads it directly; this works for sites that allow other pages to load their images (CORS), and the app says when a site does not
 - Add text boxes, images and signatures as comments; watermarks; headers/footers with page numbers, dates, title and Bates numbering
 - Unicode text: Latin, Greek, Cyrillic, symbols and, when online, Chinese, Japanese and Korean
 
@@ -240,6 +248,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 
 ### Forms
 - Fill text fields, checkboxes, radio buttons, dropdowns and list boxes directly on the page or in the Form fields pane (undoable, saved with the document; Unicode values supported)
+- Form calculations and checks: a form's scripts add up totals in the form's calculation order, format numbers, dates and currencies, refuse letters in number fields, check ranges, and show or hide fields, as in Acrobat. They run in a sandbox on the device (pdf.js's QuickJS interpreter in a worker, with no access to the page, the network or files), loaded only for forms that have scripts; a script that never ends is stopped. Saved files keep the plain values with the formatted text in the fields' appearances. Preferences › Documents can turn them off
 - Highlight fillable fields, flatten forms
 - Form design: create text fields, check boxes, radio buttons, dropdowns and list boxes; move, resize, rename and delete fields
 - Detect fields (Form › Detect fields): finds underscores, labelled lines, empty boxes and table cells, check boxes and signature lines on pages without fields, and proposes named text, date, check box, radio and signature fields to review and accept
@@ -270,9 +279,10 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Convert to greyscale (Convert › Greyscale): page content, form XObjects, comment appearances, gradients and images; spot colours are left as they are
 - Save a PDF/A copy for archiving (Convert › PDF/A): PDF/A-2b, or PDF/A-3b to keep attached files. Fonts the file only names are embedded (glyphs from Noto Sans with the original widths, so the layout stays), an sRGB output intent and PDF/A metadata are added, scripts, forbidden actions and hidden or media comments are removed, comments get a printable appearance, device CMYK becomes RGB. What cannot be fixed (for example fonts in CJK files that are not embedded) is named in the message. CI checks the results with veraPDF (scripts/pdfa/)
 - OCR for scanned documents (see below)
-- Share the PDF via the system share sheet (where the browser supports it)
+- Share the PDF via the system share sheet (where the browser supports it; otherwise it is downloaded for you to send)
+- Open a PDF from a web address (File › Open › Open from web address, the start page, or paste a copied PDF link). Your browser downloads it directly, from sites that allow other pages to load their files (CORS); the app says when a site does not
 - Accessibility: quick check (tags, language, title, text, field tooltips, permissions) with one-click fixes; read aloud; inverted page colours
-- Restore session and autosave: the open tabs, with unsaved changes, are kept in this browser (IndexedDB) a moment after each change and reopen at the next start, at the same page; File → Session → Restore session turns it off (and deletes what was kept). Password-protected documents are not kept. Recent files on the start screen and under File → Recent (reopened directly in Chrome and Edge)
+- Remember documents and autosave: the open tabs, with unsaved changes, are kept in this browser (IndexedDB) a moment after each change and reopen at the next start, at the same page; File → Session → Remember documents turns it off (and deletes what was kept). Password-protected documents are not kept. Recent files on the start screen and under File → Recent (reopened directly in Chrome and Edge)
 
 ### OCR
 - **OCR Pages** dialog like PDF-XChange's Enhanced OCR plugin: all / current / a range of pages; German, English, French, Italian, Spanish, Dutch and Polish (any combination); 150–400 dpi; pages that already contain text are skipped unless asked
@@ -282,6 +292,7 @@ How it works: the dictionaries are the Hunspell dictionaries of the `dictionary-
 - Detects (and optionally corrects) image skew up to ±15° and wrong page rotation (90°/180°/270°, corrected through the page's rotation)
 - **Auto-rotate** (Convert › Auto-rotate): turns the selected or all pages upright through their page rotation (undoable) — by the direction of their text where they have a text layer, otherwise from the text lines of the rendered page; pages without recognisable text keep their rotation
 - **Clean up scans** (Convert › Clean up scans): black and white by adaptive threshold, speck removal, dark-border removal, brightness and contrast, with a before/after preview; only the page's scanned image is replaced (1-bit when black and white), so the page size and an invisible OCR text layer stay
+- **Straighten photos** (Convert › Straighten photos): a page that is a phone photo of a sheet of paper becomes a flat page of that sheet, as if scanned: the edges of the paper are found automatically (or set by dragging four corners), the perspective is taken out and the page gets the sheet's real proportions (A4 or Letter when it is close to one of them); all on the device
 - Multi-threaded: several Tesseract workers recognise pages in parallel, with per-page progress and cancel
 - *Limitation:* Style recognition is heuristic: bold serif text is often taken for sans-serif, and very small text (< 8 pt at 150 dpi) gives unreliable bold/italic results
 

@@ -11,14 +11,14 @@ import { baseName, downloadBlob, fileBytes, readAsDataUrl } from '../lib/downloa
 import { zip, type ZipEntry } from '../lib/zip';
 import { renderToCanvas } from '../lib/pdfjs';
 import { viewSize } from '../lib/geometry';
-import { tr } from '../lib/i18n';
+import { fill, tr } from '../lib/i18n';
 import type { Annotation } from '../lib/types';
 
 const S = () => useStore.getState();
 
 /** Translate a message and fill in {placeholders}. */
 export function trf(s: string, vars: Record<string, string | number> = {}): string {
-  return tr(s).replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+  return fill(tr(s), vars);
 }
 
 /** store.run with a translated label; errors thrown by the library are translated too. */
@@ -353,6 +353,16 @@ export async function normalize(pages: number[], o: OrgT.NormalizeOptions) {
 export async function resize(pages: number[], o: OrgT.ResizeOptions) {
   if (!pages.length || !requirePermission('modify')) return;
   await run('Resizing pages…', async () => commitTransformed(await org.resizePages(S().bytes!, pages, o)));
+}
+
+/** Turn the content of pages by any angle (degrees clockwise), e.g. to straighten crooked scans by hand. */
+export async function turn(pages: number[], angle: number, fit: OrgT.TurnFit): Promise<boolean> {
+  if (!pages.length || !angle || !requirePermission('modify')) return false;
+  const done = await run('Rotating…', async () => {
+    await commitTransformed(await org.turnPages(S().bytes!, pages, angle, fit));
+    return true;
+  });
+  return !!done;
 }
 
 export async function addMargins(pages: number[], m: OpsT.Margins) {

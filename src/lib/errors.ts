@@ -42,9 +42,15 @@ export function isChunkLoadError(e: unknown): boolean {
   return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading (?:CSS )?chunk \S+ failed/i.test(msg);
 }
 
+/** pdf.js found no PDF in the file at all: it is empty, or another kind of file. */
+export const NOT_A_PDF = 'This file is empty or is not a PDF.';
+
 /** What to tell the user about `e` (an English key or an already translated message). */
 export function userMessage(e: unknown): string {
   if (isChunkLoadError(e)) return CHUNK_ERROR;
+  // pdf.js's own wording ("The PDF file is empty, i.e. its size is zero bytes.", "Invalid PDF
+  // structure.") is English only, and the second one says nothing to most people.
+  if ((e as { name?: unknown } | null)?.name === 'InvalidPDFException') return NOT_A_PDF;
   if (isTechnicalError(e)) return TECHNICAL_ERROR;
   return (e as Error)?.message || String(e);
 }

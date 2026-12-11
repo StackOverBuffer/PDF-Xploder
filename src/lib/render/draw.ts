@@ -6,6 +6,10 @@
 import { AnnotationMode, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
 import { renderSlot } from '../renderQueue';
 import { drawOffscreen, drawsOffscreen, noteMainRender } from './offscreen';
+import { pageBuffer } from './pageBuffer';
+
+/** Pages drawn here last keep what pdf.js decoded for them; older ones let go of it (see pageBuffer.ts). */
+const decoded = pageBuffer();
 
 export interface DrawAt {
   scale: number;
@@ -67,6 +71,7 @@ export function drawPage(
       throw e;
     } finally {
       slot?.done();
+      decoded.drawn(page);
     }
     if (cancelled) {
       canvas.width = canvas.height = 0;

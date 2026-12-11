@@ -575,7 +575,7 @@ export function describeRepair(r: RepairReport): string[] {
   if (r.pageTreeRebuilt) lines.push(tr('The page tree was broken and has been rebuilt.'));
   if (r.streamLengthsFixed) lines.push(tf('{n} stream length(s) corrected.', { n: r.streamLengthsFixed }));
   if (r.truncatedStreams) lines.push(tf('{n} stream(s) cut off: the data that was there is kept.', { n: r.truncatedStreams }));
-  if (r.objectsLost) lines.push(tf('{n} object(s) could not be read and were left out.', { n: r.objectsLost }));
-  if (r.missingObjects) lines.push(tf('{n} referenced object(s) are not in the file; viewers show them as empty.', { n: r.missingObjects }));
+  if (r.objectsLost) lines.push(tf('{n} object(s) could not be read and [was|were] left out.', { n: r.objectsLost }));
+  if (r.missingObjects) lines.push(tf('{n} referenced object(s) [is|are] not in the file; viewers show [it|them] as empty.', { n: r.missingObjects }));
   return lines;
 }

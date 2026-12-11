@@ -6,7 +6,7 @@ const DE: Record<string, string> = {
   'Open PDF…': 'PDF öffnen…', 'New blank': 'Neues leeres Dokument', 'Try a sample': 'Beispiel ausprobieren',
   '…or drop PDF files or images here. Each PDF opens in its own tab; images become a new document.':
     '…oder PDF-Dateien oder Bilder hier ablegen. Jedes PDF öffnet sich in einer eigenen Registerkarte, Bilder werden zu einem neuen Dokument.',
-  'From images': 'Aus Bildern', 'From Images…': 'Aus Bildern…',
+  'From images': 'Aus Bildern', 'From images…': 'Aus Bildern…',
 
   // dropping files and images
   'New document from {n} file(s)': 'Neues Dokument aus {n} Datei(en)', 'Open {n} file(s)': '{n} Datei(en) öffnen',
@@ -48,7 +48,7 @@ const DE: Record<string, string> = {
   'Burn all annotations into the page content': 'Alle Kommentare fest in den Seiteninhalt einbetten', 'Flatten all': 'Alle reduzieren',
   'Save a copy with comments burnt into the pages': 'Kopie speichern, deren Kommentare in die Seiten eingebrannt sind',
   'No comments yet. Use the Comment tab to highlight, draw, or add notes.':
-    'Noch keine Kommentare. Verwenden Sie die Registerkarte „Anmerkungen“, um Text hervorzuheben, zu zeichnen oder Notizen hinzuzufügen.',
+    'Noch keine Kommentare. Verwenden Sie die Registerkarte „Kommentar“, um Text hervorzuheben, zu zeichnen oder Notizen hinzuzufügen.',
   // review status of a comment (comments pane, summary)
   Accepted: 'Angenommen', Rejected: 'Abgelehnt', Cancelled: 'Zurückgezogen', Completed: 'Erledigt', Reopened: 'Wieder geöffnet',
   'Not reviewed': 'Nicht geprüft', 'Review status': 'Prüfstatus', All: 'Alle',
@@ -71,7 +71,7 @@ const DE: Record<string, string> = {
   'Exported {c} comment(s) and {f} field value(s).': '{c} Kommentar(e) und {f} Feldwert(e) exportiert.',
   'Imported {c} comment(s) and {f} field value(s).': '{c} Kommentar(e) und {f} Feldwert(e) importiert.',
   '{n} comment(s) could not be imported.': '{n} Kommentar(e) konnten nicht importiert werden.',
-  '{n} field(s) are not in this document.': '{n} Feld(er) gibt es in diesem Dokument nicht.',
+  '{n} field(s) [is|are] not in this document.': '{n} Feld(er) gibt es in diesem Dokument nicht.',
   'The file has no comments or form data for this document.': 'Die Datei enthält keine Kommentare oder Formulardaten für dieses Dokument.',
   'This is not an FDF or XFDF file.': 'Dies ist keine FDF- oder XFDF-Datei.', 'This is not an XFDF file.': 'Dies ist keine XFDF-Datei.',
   'This is not an FDF file.': 'Dies ist keine FDF-Datei.', 'This FDF file has no form data or comments.': 'Diese FDF-Datei enthält keine Formulardaten oder Kommentare.',
@@ -118,10 +118,10 @@ const DE: Record<string, string> = {
   Properties: 'Eigenschaften', 'Edit form': 'Formular bearbeiten',
   'Click a field to change its properties; drag it to move it, or use the field tools to add new ones.':
     'Klicken Sie auf ein Feld, um seine Eigenschaften zu ändern, ziehen Sie es, um es zu verschieben, oder fügen Sie mit den Feldwerkzeugen neue hinzu.',
-  'This document’s security settings do not allow changing form fields. Unlock it with the permissions password (Protect → Permissions).':
-    'Die Sicherheitseinstellungen dieses Dokuments erlauben keine Änderung von Formularfeldern. Entsperren Sie es mit dem Berechtigungskennwort (Schützen → Berechtigungen).',
-  'This document’s security settings do not allow changing form fields or filling them in. Unlock it with the permissions password (Protect → Permissions).':
-    'Die Sicherheitseinstellungen dieses Dokuments erlauben weder das Ändern noch das Ausfüllen von Formularfeldern. Entsperren Sie es mit dem Berechtigungskennwort (Schützen → Berechtigungen).',
+  'This document’s security settings do not allow changing form fields. Unlock it with the permissions password (Protect › Permissions).':
+    'Die Sicherheitseinstellungen dieses Dokuments erlauben keine Änderung von Formularfeldern. Entsperren Sie es mit dem Berechtigungskennwort (Schützen › Berechtigungen).',
+  'This document’s security settings do not allow changing form fields or filling them in. Unlock it with the permissions password (Protect › Permissions).':
+    'Die Sicherheitseinstellungen dieses Dokuments erlauben weder das Ändern noch das Ausfüllen von Formularfeldern. Entsperren Sie es mit dem Berechtigungskennwort (Schützen › Berechtigungen).',
   'Some fields are protected by the document:': 'Einige Felder sind durch das Dokument geschützt:',
   'read-only (dashed outline): cannot be filled in.': 'schreibgeschützt (gestrichelter Rahmen): können nicht ausgefüllt werden.',
   'with a locked value: cannot be filled in.': 'mit gesperrtem Wert: können nicht ausgefüllt werden.',
@@ -143,17 +143,17 @@ const DE: Record<string, string> = {
   Select: 'Auswahl', 'All content': 'Alle Inhalte', 'Text only': 'Nur Text', 'Images only': 'Nur Bilder', 'Shapes only': 'Nur Formen',
   'Changes are made to the page itself (not as comments) and can be undone with Ctrl+Z.':
     'Die Änderungen erfolgen direkt im Seiteninhalt (nicht als Kommentare) und können mit Strg+Z rückgängig gemacht werden.',
-  'Stamp text': 'Stempeltext', Border: 'Rahmen', Note: 'Notiz', 'Type your note…': 'Notiz eingeben…', 'Comment text': 'Kommentar', 'Add a comment…': 'Kommentar hinzufügen…',
+  'Stamp text': 'Stempeltext', Border: 'Rahmen', Note: 'Notiz', 'Type your note…': 'Notiz eingeben…', 'Add a comment…': 'Kommentar hinzufügen…',
   // fill & sign (Comment tab)
-  'Fill & Sign': 'Ausfüllen & Signieren', Check: 'Häkchen', Cross: 'Kreuz', Date: 'Datum', Initials: 'Paraphe',
+  'Fill & Sign': 'Ausfüllen & Signieren', 'Check mark': 'Häkchen', Cross: 'Kreuz', Date: 'Datum', Initials: 'Paraphe',
   'Keep as initials': 'Als Paraphe behalten',
-  'Draw or type your initials with the Signature tool first (Comment › Signature) and tick “Keep as initials”.': 'Zeichnen oder tippen Sie Ihre Paraphe zuerst mit dem Signaturwerkzeug (Anmerkungen › Signatur) und aktivieren Sie „Als Paraphe behalten“.',
+  'Draw or type your initials with the Signature tool first (Comment › Signature) and tick “Keep as initials”.': 'Zeichnen oder tippen Sie Ihre Paraphe zuerst mit dem Werkzeug Unterschrift (Kommentar › Unterschrift) und aktivieren Sie „Als Paraphe behalten“.',
   'The browser could not store the initials (storage full or disabled).': 'Der Browser konnte die Paraphe nicht speichern (Speicher voll oder deaktiviert).',
   // dynamic stamps
   'Approved (dynamic)': 'Genehmigt (dynamisch)', 'Reviewed (dynamic)': 'Geprüft (dynamisch)', 'Received (dynamic)': 'Eingegangen (dynamisch)',
-  'Redaction marks are only previews. Use': 'Schwärzungsmarkierungen sind nur eine Vorschau. Mit', 'Protect → Apply redactions': 'Schützen → Schwärzung anwenden',
+  'Redaction marks are only previews. Use': 'Schwärzungsmarkierungen sind nur eine Vorschau. Mit', 'Protect › Apply redactions': 'Schützen › Schwärzung anwenden',
   'to permanently remove the content underneath.': 'wird der Inhalt darunter dauerhaft entfernt.',
-  'Select an annotation to edit it, or pick a tool from the Comment tab.': 'Wählen Sie einen Kommentar zum Bearbeiten aus oder ein Werkzeug auf der Registerkarte „Anmerkungen“.',
+  'Select an annotation to edit it, or pick a tool from the Comment tab.': 'Wählen Sie einen Kommentar zum Bearbeiten aus oder ein Werkzeug auf der Registerkarte „Kommentar“.',
   'Author name': 'Name des Autors',
   // annotation types (src/lib/annotGeom.ts)
   Highlight: 'Hervorheben', Underline: 'Unterstreichen', Strikeout: 'Durchstreichen', Pencil: 'Stift', Rectangle: 'Rechteck', Ellipse: 'Ellipse', Line: 'Linie',
@@ -194,8 +194,8 @@ const DE: Record<string, string> = {
   'This document’s security settings do not allow changing form fields.': 'Die Sicherheitseinstellungen dieses Dokuments erlauben keine Änderung von Formularfeldern.',
   Locked: 'Gesperrt', 'The field cannot be moved, resized, deleted or changed until it is unlocked':
     'Das Feld kann erst nach dem Entsperren verschoben, in der Größe geändert, gelöscht oder geändert werden',
-  'This field has the PDF “Locked” flag: it cannot be moved, resized, deleted or changed until you untick Locked (or use Form → Unlock all). Filling it in still works.':
-    'Dieses Feld hat das PDF-Kennzeichen „Gesperrt“: Es kann erst verschoben, in der Größe geändert, gelöscht oder geändert werden, wenn Sie „Gesperrt“ deaktivieren (oder Formular → Alle entsperren verwenden). Ausfüllen ist weiterhin möglich.',
+  'This field has the PDF “Locked” flag: it cannot be moved, resized, deleted or changed until you untick Locked (or use Form › Unlock all). Filling it in still works.':
+    'Dieses Feld hat das PDF-Kennzeichen „Gesperrt“: Es kann erst verschoben, in der Größe geändert, gelöscht oder geändert werden, wenn Sie „Gesperrt“ deaktivieren (oder Formular › Alle entsperren verwenden). Ausfüllen ist weiterhin möglich.',
   Tooltip: 'QuickInfo', 'Shown when hovering the field': 'Wird angezeigt, wenn der Mauszeiger auf dem Feld steht', Behaviour: 'Verhalten', 'Read only': 'Schreibgeschützt',
   'The value cannot be changed when filling in the form': 'Der Wert kann beim Ausfüllen des Formulars nicht geändert werden', Required: 'Erforderlich',
   'Value locked': 'Wert gesperrt', "The field's value cannot be changed (annotation flag LockedContents)": 'Der Wert des Feldes kann nicht geändert werden (Kennzeichen LockedContents)',
@@ -207,7 +207,7 @@ const DE: Record<string, string> = {
   'Sort options': 'Optionen sortieren', 'Multiple selection': 'Mehrfachauswahl', 'Buttons:': 'Schaltflächen:', 'Add button': 'Schaltfläche hinzufügen', 'Delete field': 'Feld löschen',
   // fill blockers (src/lib/forms.ts) and form widgets
   'it is marked read-only': 'es ist schreibgeschützt', 'its value is locked': 'sein Wert ist gesperrt',
-  'it is a signature field (use Protect → Sign)': 'es ist ein Signaturfeld (verwenden Sie Schützen → Signieren)',
+  'it is a signature field (use Protect › Sign)': 'es ist ein Signaturfeld (verwenden Sie Schützen › Signieren)',
   'this field type cannot be filled in here': 'dieser Feldtyp kann hier nicht ausgefüllt werden',
   'the document’s security settings do not allow filling in forms': 'die Sicherheitseinstellungen des Dokuments erlauben kein Ausfüllen von Formularen',
   '{name}: cannot be filled in because {reasons}.': '{name}: kann nicht ausgefüllt werden, da {reasons}.',
@@ -239,19 +239,18 @@ const DE: Record<string, string> = {
   'Margin (pt)': 'Rand (pt)', 'Start number': 'Startnummer', 'Bates prefix': 'Bates-Präfix', 'Bates digits': 'Bates-Stellen',
   'Crop pages': 'Seiten zuschneiden', Crop: 'Zuschneiden', 'Margins in points (72 pt = 1 inch), measured on the page as displayed.':
     'Ränder in Punkt (72 pt = 1 Zoll), gemessen an der angezeigten Seite.',
-  'Split document': 'Dokument aufteilen', Split: 'Teilen', 'Pages per file': 'Seiten pro Datei',
+  'Split document': 'Dokument aufteilen', Split: 'Aufteilen', 'Pages per file': 'Seiten pro Datei',
   'Creates {n} file(s). Your browser may ask permission to download multiple files.': 'Erstellt {n} Datei(en). Ihr Browser fragt eventuell nach der Erlaubnis, mehrere Dateien herunterzuladen.',
-  'Document properties': 'Dokumenteigenschaften', Title: 'Titel', Author: 'Autor', Subject: 'Thema', Keywords: 'Stichwörter', Creator: 'Anwendung', Producer: 'PDF-Erzeuger',
+  'Document properties': 'Dokument\u00adeigenschaften', Title: 'Titel', Author: 'Autor', Subject: 'Thema', Keywords: 'Stichwörter', Creator: 'Anwendung', Producer: 'PDF-Erzeuger',
   'Go to page': 'Gehe zu Seite', Go: 'Gehe zu', 'Page (1–{count})': 'Seite (1–{count})',
   'Add signature': 'Unterschrift hinzufügen', 'Place signature': 'Unterschrift platzieren', Draw: 'Zeichnen', Type: 'Eingeben', Upload: 'Hochladen', Ink: 'Tinte',
   'Sign above with your mouse, pen or finger.': 'Unterschreiben Sie oben mit Maus, Stift oder Finger.', Clear: 'Löschen', 'Your name': 'Ihr Name',
   'Signature preview': 'Vorschau der Unterschrift',
   'This places a visual signature image. Cryptographic (certificate-based) digital signatures are on the roadmap.':
     'Hiermit wird ein Bild der Unterschrift platziert. Kryptografische (zertifikatbasierte) digitale Signaturen sind geplant.',
-  'Keyboard shortcuts': 'Tastenkürzel', Print: 'Drucken', 'Undo / Redo': 'Rückgängig / Wiederholen', Find: 'Suche', 'Zoom in / out': 'Vergrößern / Verkleinern',
-  'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)', 'Redo (Ctrl+Y)': 'Wiederholen (Strg+Y)',
+  'Keyboard shortcuts': 'Tastenkürzel', Print: 'Drucken', 'Undo / Redo': 'Rückgängig / Wiederholen', Find: 'Suchen', 'Zoom in / out': 'Vergrößern / Verkleinern',
   'Development version, built from the dev branch': 'Entwicklungsversion, erstellt aus dem dev-Branch',
-  'Delete selected annotation': 'Ausgewählten Kommentar löschen', 'Select tool / deselect': 'Auswahlwerkzeug / Auswahl aufheben', 'Edit comments': 'Anmerkungen bearbeiten',
+  'Delete selected annotation': 'Ausgewählten Kommentar löschen', 'Select tool / deselect': 'Auswahlwerkzeug / Auswahl aufheben', 'Edit comments': 'Kommentare bearbeiten',
   'Select text': 'Textauswahl', Snapshot: 'Bildschirmfoto', Hand: 'Hand', 'Previous / next page': 'Vorherige / nächste Seite',
   'Accessibility check': 'Barrierefreiheit prüfen', 'Checking…': 'Wird geprüft…', '{n} of {count} checks need attention.': '{n} von {count} Prüfungen erfordern Aufmerksamkeit.',
   'All checks passed.': 'Alle Prüfungen bestanden.', 'This is a quick structural check, not a full PDF/UA validation.': 'Dies ist eine schnelle Strukturprüfung, keine vollständige PDF/UA-Validierung.',
@@ -267,7 +266,7 @@ const DE: Record<string, string> = {
   'Real text': 'Echter Text', 'Page {pages} contains no text (scanned or image-only?).': 'Seite {pages} enthält keinen Text (gescannt oder nur Bilder?).',
   'Pages {pages} contain no text (scanned or image-only?).': 'Die Seiten {pages} enthalten keinen Text (gescannt oder nur Bilder?).',
   'Every page has extractable text.': 'Jede Seite enthält extrahierbaren Text.', 'Form field descriptions': 'Beschreibungen der Formularfelder',
-  '{n} field(s) have no tooltip: {names}.': '{n} Feld(er) ohne QuickInfo: {names}.', 'Every form field has a tooltip.': 'Jedes Formularfeld hat eine QuickInfo.',
+  '{n} field(s) [has|have] no tooltip: {names}.': '{n} Feld(er) ohne QuickInfo: {names}.', 'Every form field has a tooltip.': 'Jedes Formularfeld hat eine QuickInfo.',
   'Assistive technology access': 'Zugriff für Hilfstechnologien', 'Security settings allow screen readers to extract text.':
     'Die Sicherheitseinstellungen erlauben Bildschirmleseprogrammen, Text zu extrahieren.',
   'Security settings block text extraction for accessibility.': 'Die Sicherheitseinstellungen verhindern die Textextraktion für die Barrierefreiheit.',
@@ -314,8 +313,8 @@ const DE: Record<string, string> = {
   'Issued by {issuer}': 'Ausgestellt von {issuer}', 'This certificate is not valid today.': 'Dieses Zertifikat ist heute nicht gültig.', Hide: 'Ausblenden',
   'No certificate? Create a test certificate…': 'Kein Zertifikat? Testzertifikat erstellen…', 'test certificate': 'Testzertifikat', Contact: 'Kontakt',
   'A visible signature is placed on page {n} where you drew it.': 'Eine sichtbare Signatur wird auf Seite {n} an der aufgezogenen Stelle platziert.',
-  'Invisible signature. To show it on a page, use Protect → Sign and drag a box.':
-    'Unsichtbare Signatur. Um sie auf einer Seite anzuzeigen, verwenden Sie Schützen → Signieren und ziehen Sie einen Rahmen auf.',
+  'Invisible signature. To show it on a page, use Protect › Sign and drag a box.':
+    'Unsichtbare Signatur. Um sie auf einer Seite anzuzeigen, verwenden Sie Schützen › Signieren und ziehen Sie einen Rahmen auf.',
   'The signed file is downloaded and reopened; existing signatures stay valid.': 'Die signierte Datei wird heruntergeladen und erneut geöffnet; vorhandene Signaturen bleiben gültig.',
 
   // permissions (src/store/permissions.ts)
@@ -328,6 +327,7 @@ const DE: Record<string, string> = {
   // store messages, prompts and progress
   'Incorrect password. Try again:': 'Falsches Kennwort. Versuchen Sie es erneut:',
   'This document is password protected. Enter password:': 'Dieses Dokument ist kennwortgeschützt. Geben Sie das Kennwort ein:',
+  'This file is empty or is not a PDF.': 'Diese Datei ist leer oder keine PDF-Datei.',
   'This did not work: the document contains something PDF-Xploder cannot process here. Technical details are in the browser console.':
     'Das hat nicht geklappt: Das Dokument enthält etwas, das PDF-Xploder hier nicht verarbeiten kann. Technische Details stehen in der Browser-Konsole.',
   'This is an XFA form, a format only Adobe programs fully support: its fields cannot be shown or filled here. Saving keeps them unless you change the form fields.':
@@ -341,7 +341,7 @@ const DE: Record<string, string> = {
     'Dieses Dokument ist digital signiert. Beim Speichern Ihrer Änderungen wird die Datei neu geschrieben, wodurch die vorhandenen Signaturen ungültig werden: Sie werden entfernt, und ihre Felder können erneut signiert werden. Fortfahren?',
   'File name': 'Dateiname', 'A document must keep at least one page.': 'Ein Dokument muss mindestens eine Seite behalten.',
   'Delete {n} page(s)?': '{n} Seite(n) löschen?', 'There are no annotations to flatten.': 'Es gibt keine Kommentare zum Reduzieren.',
-  'Mark areas with the Redact tool first.': 'Markieren Sie zuerst Bereiche mit dem Schwärzungswerkzeug.',
+  'Mark the areas to redact first: Protect › Mark area.': 'Markieren Sie zuerst die zu schwärzenden Bereiche: Schützen › Bereich markieren.',
   'Apply redactions on {n} page(s)? Those pages will be converted to images: their text will no longer be selectable or searchable.':
     'Schwärzungen auf {n} Seite(n) anwenden? Diese Seiten werden in Bilder umgewandelt: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar.',
   'Redacted {n} page(s).': '{n} Seite(n) geschwärzt.',
@@ -396,12 +396,12 @@ const DE: Record<string, string> = {
   'Go to bookmark': 'Zum Lesezeichen gehen', 'Add bookmark': 'Lesezeichen hinzufügen', 'Add child bookmark': 'Untergeordnetes Lesezeichen hinzufügen',
   'Set destination to current view': 'Ziel auf aktuelle Ansicht setzen', Rename: 'Umbenennen', Bold: 'Fett', Italic: 'Kursiv',
   Default: 'Standard', 'Move up': 'Nach oben', 'Move down': 'Nach unten', Indent: 'Einrücken', Outdent: 'Ausrücken',
-  'Expand all': 'Alle erweitern', 'Collapse all': 'Alle reduzieren', Untitled: 'Ohne Titel', '(untitled)': '(ohne Titel)',
+  'Expand all': 'Alle aufklappen', 'Collapse all': 'Alle zuklappen', Untitled: 'Ohne Titel', '(untitled)': '(ohne Titel)',
   'Use + to add one for the current view.': 'Mit + fügen Sie eines für die aktuelle Ansicht hinzu.',
-  'Delete “{title}” and its {count} sub-bookmark(s)?': '„{title}“ und {count} untergeordnete(s) Lesezeichen löschen?',
+  'Delete “{title}” and its {count} sub-bookmark(s)?': '„{title}“ und {count} untergeordnete[s|] Lesezeichen löschen?',
   'Updating bookmarks…': 'Lesezeichen werden aktualisiert…',
   // dividing pages (Organize › Divide Pages)
-  'Divide Pages': 'Seiten teilen', 'Divide pages': 'Seiten teilen', Divide: 'Teilen', 'Divide into': 'Teilen in',
+  'Divide pages': 'Seiten unterteilen', Divide: 'Unterteilen', 'Divide into': 'Unterteilen in',
   'Cut pages into parts, such as the two pages of a scanned spread': 'Seiten in Teile zerlegen, etwa die zwei Seiten einer gescannten Doppelseite',
   'Left and right halves': 'Linke und rechte Hälfte', 'Top and bottom halves': 'Obere und untere Hälfte', 'Columns and rows': 'Spalten und Zeilen', Rows: 'Zeilen',
   'Find the gutter between the two pages': 'Bundsteg zwischen den beiden Seiten suchen',
@@ -412,7 +412,7 @@ const DE: Record<string, string> = {
   'Dividing pages…': 'Seiten werden geteilt…', 'Divided {n} page(s) into {m} pages.': '{n} Seite(n) in {m} Seiten geteilt.',
   'Choose at least two parts.': 'Wählen Sie mindestens zwei Teile.', 'The parts would be too small.': 'Die Teile wären zu klein.',
   // full screen and autoscroll (View › Reading)
-  'Full Screen': 'Vollbild', 'Full screen': 'Vollbild', 'Exit full screen': 'Vollbild beenden', Autoscroll: 'Automatisch blättern',
+  'Full screen': 'Vollbild', 'Exit full screen': 'Vollbild beenden', Autoscroll: 'Automatisch blättern',
   'One page at a time on the whole screen; arrow keys or a click turn the page, Esc leaves':
     'Eine Seite nach der anderen auf dem ganzen Bildschirm; Pfeiltasten oder ein Klick blättern um, Esc beendet',
   'Scroll through the document by itself; Space pauses, + and − change the speed':
@@ -428,7 +428,7 @@ const DE: Record<string, string> = {
   'PDF permissions are not encryption: the restrictions are a request by the author that PDF software honours. PDF-Xploder can lift them for this session without the permissions password.': 'PDF-Berechtigungen sind keine Verschlüsselung: Die Einschränkungen sind eine Vorgabe des Autors, an die sich PDF-Programme halten. PDF-Xploder kann sie für diese Sitzung ohne Berechtigungskennwort aufheben.',
   'The author set these restrictions on purpose. Circumventing protection of copyrighted works can be unlawful (in Germany § 95a UrhG). Only continue for your own documents or with the rights holder’s permission.': 'Der Autor hat diese Einschränkungen bewusst gesetzt. Das Umgehen von Schutzmaßnahmen an urheberrechtlich geschützten Werken kann rechtswidrig sein (§ 95a UrhG). Fahren Sie nur bei eigenen Dokumenten oder mit Zustimmung des Rechteinhabers fort.',
   'I am entitled to edit this document (e.g. it is my own, or the rights holder agreed).': 'Ich bin berechtigt, dieses Dokument zu bearbeiten (z. B. eigenes Dokument oder Zustimmung des Rechteinhabers).',
-  'Saving keeps the original encryption and restrictions unless you change the security under Protect → Password.': 'Beim Speichern bleiben die ursprüngliche Verschlüsselung und die Einschränkungen erhalten, sofern Sie die Sicherheit nicht unter Schützen → Kennwort ändern.',
+  'Saving keeps the original encryption and restrictions unless you change the security under Protect › Password.': 'Beim Speichern bleiben die ursprüngliche Verschlüsselung und die Einschränkungen erhalten, sofern Sie die Sicherheit nicht unter Schützen › Kennwort ändern.',
   'Lift restrictions': 'Einschränkungen aufheben', 'Restrictions lifted for this session.': 'Einschränkungen für diese Sitzung aufgehoben.',
   // Document tabs
   Documents: 'Dokumente', 'Close others': 'Andere schließen', 'Close tabs to the right': 'Rechte Tabs schließen', 'Close all': 'Alle schließen',
@@ -488,6 +488,7 @@ const DE: Record<string, string> = {
   'Find and replace…': 'Suchen und ersetzen…',
   'Search & redact': 'Suchen und schwärzen',
   'Find text and mark every match for redaction': 'Text suchen und jeden Treffer zum Schwärzen markieren',
+  'Apply redactions: remove what lies under the marks for good': 'Schwärzungen anwenden: entfernt endgültig, was unter den Markierungen liegt',
   'Whole words': 'Ganze Wörter',
   'Mark all matches for redaction': 'Alle Treffer zum Schwärzen markieren',
   'Replace': 'Ersetzen',
@@ -499,11 +500,11 @@ const DE: Record<string, string> = {
   'Replaced {n} occurrence(s) on {pages} page(s).': '{n} Vorkommen auf {pages} Seite(n) ersetzt.',
   'No matches in the page text that can be edited (text in comments, form fields or embedded graphics cannot be replaced).': 'Keine Treffer im bearbeitbaren Seitentext (Text in Kommentaren, Formularfeldern oder eingebetteten Grafiken kann nicht ersetzt werden).',
   'No matches.': 'Keine Treffer.',
-  'Marked {n} match(es) on {pages} page(s) for redaction. Check them, then use Protect → Apply.': '{n} Treffer auf {pages} Seite(n) zum Schwärzen markiert. Prüfen Sie sie und wählen Sie dann Schützen → Anwenden.',
+  'Marked {n} match(es) on {pages} page(s) for redaction. Check them, then use Protect › Apply.': '{n} Treffer auf {pages} Seite(n) zum Schwärzen markiert. Prüfen Sie sie und wählen Sie dann Schützen › Anwenden.',
   'The editor cannot reproduce some pages exactly (pages {list}): they would look slightly different after the change. Edit them anyway? Cancel leaves those pages unchanged.': 'Einige Seiten kann der Editor nicht exakt nachbilden (Seiten {list}): Sie sähen nach der Änderung etwas anders aus. Trotzdem bearbeiten? Abbrechen lässt diese Seiten unverändert.',
   'Session': 'Sitzung',
   'Recent': 'Zuletzt',
-  'Restore session': 'Sitzung wiederherstellen',
+  'Remember documents': 'Dokumente merken',
   'Keep the open documents, with unsaved changes, in this browser and reopen them at the next start (password-protected documents are not kept)': 'Die geöffneten Dokumente samt ungespeicherter Änderungen in diesem Browser aufbewahren und beim nächsten Start wieder öffnen (kennwortgeschützte Dokumente werden nicht aufbewahrt)',
   'No recent files': 'Keine zuletzt verwendeten Dateien',
   'Clear list': 'Liste leeren',
@@ -535,7 +536,7 @@ const DE: Record<string, string> = {
   'The scale the drawing was made at. To match a known length instead, measure it and choose “Set scale from this line” in its properties.': 'Der Maßstab, in dem die Zeichnung erstellt wurde. Um stattdessen an eine bekannte Länge anzupassen, messen Sie diese und wählen Sie in ihren Eigenschaften „Maßstab aus dieser Linie festlegen“.',
   'Unit': 'Einheit',
   '1 cm on paper is {v} {u} in reality.': '1 cm auf dem Papier entspricht {v} {u} in der Wirklichkeit.',
-  'Also apply to the {n} existing measurement(s)': 'Auch auf die {n} vorhandene(n) Messung(en) anwenden',
+  'Also apply to the {n} existing measurement(s)': 'Auch auf die {n} vorhandene[|n] Messung(en) anwenden',
   'Enter the real length of the measured line (for example a dimension printed on the drawing). All measurements in the document use the new scale.': 'Geben Sie die wirkliche Länge der gemessenen Linie ein (zum Beispiel ein auf der Zeichnung angegebenes Maß). Alle Messungen im Dokument verwenden dann den neuen Maßstab.',
   'Real length': 'Wirkliche Länge',
   'QR / Barcode': 'QR / Barcode',
@@ -574,13 +575,13 @@ const DE: Record<string, string> = {
   'Converting…': 'Wird umgewandelt…',
   'From Markdown': 'Aus Markdown',
   'Create a PDF from a Markdown or text file': 'Ein PDF aus einer Markdown- oder Textdatei erstellen',
-  'Blank Document': 'Leeres Dokument',
-  'From Markdown or Text File…': 'Aus Markdown- oder Textdatei…',
+  'Blank document': 'Leeres Dokument',
+  'From Markdown or text file…': 'Aus Markdown- oder Textdatei…',
   'A Markdown or text file is converted to pages first.': 'Eine Markdown- oder Textdatei wird zuerst in Seiten umgewandelt.',
 
   // batch processing (File › Batch)
   Batch: 'Stapel\u00adverarbeitung', 'Batch processing': 'Stapelverarbeitung',
-  'Process many PDF files at once: OCR, compress, watermark, Bates numbers': 'Viele PDF-Dateien auf einmal bearbeiten: OCR, Komprimieren, Wasserzeichen, Paginierung',
+  'Process many PDF files at once: OCR, compress, watermark, Bates numbers': 'Viele PDF-Dateien auf einmal bearbeiten: OCR, Komprimieren, Wasserzeichen, Bates-Nummern',
   'Download ZIP': 'ZIP herunterladen', Run: 'Ausführen', Files: 'Dateien', 'Remove all': 'Alle entfernen', Action: 'Aktion', Preset: 'Vorgabe',
   'Drop PDF files here, or choose them with “Add files…”.': 'Legen Sie PDF-Dateien hier ab oder wählen Sie sie mit „Dateien hinzufügen…“ aus.',
   'No file was processed.': 'Es wurde keine Datei verarbeitet.', 'Processing…': 'Wird verarbeitet…', Error: 'Fehler', 'Not processed': 'Nicht verarbeitet',
@@ -616,7 +617,7 @@ const DE: Record<string, string> = {
   'The resolution was reduced to {n} dpi: the browser limits the size of an image.': 'Die Auflösung wurde auf {n} dpi reduziert: Der Browser begrenzt die Größe eines Bildes.',
 
   // rasterize pages (Convert › Rasterize)
-  Rasterize: 'Zu Bild umwandeln', 'Rasterize pages': 'Seiten in Bilder umwandeln',
+  Rasterize: 'Rastern', 'Rasterize pages': 'Seiten rastern',
   'Turn the selected pages into images (text, fields and comments become part of the picture)': 'Die ausgewählten Seiten in Bilder umwandeln (Text, Felder und Kommentare werden Teil des Bildes)',
   'Rasterize {n} page(s)? They become images: their text will no longer be selectable or searchable, and form fields on them are removed. Comments on those pages are burnt into the image.':
     '{n} Seite(n) in Bilder umwandeln? Sie werden zu Bildern: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar, und Formularfelder auf ihnen werden entfernt. Kommentare auf diesen Seiten werden ins Bild eingebrannt.',
@@ -631,7 +632,7 @@ const DE: Record<string, string> = {
   'Detecting page orientation…': 'Seitenausrichtung wird erkannt…',
   'Turned {n} page(s) upright.': '{n} Seite(n) aufrecht gedreht.',
   'All pages are already upright.': 'Alle Seiten stehen bereits aufrecht.',
-  '{n} page(s) without recognisable text were left as they are.': '{n} Seite(n) ohne erkennbaren Text wurden unverändert gelassen.',
+  '{n} page(s) without recognisable text [was|were] left as [it is|they are].': '{n} Seite(n) ohne erkennbaren Text [wurde|wurden] unverändert gelassen.',
   'The document changed in the meantime; nothing was rotated.': 'Das Dokument wurde inzwischen geändert; es wurde nichts gedreht.',
   'Clean up scans': 'Scans bereinigen', 'Clean-up': 'Bereinigung', 'Cleaning up scans…': 'Scans werden bereinigt…',
   'Show text': 'Text zeigen',
@@ -646,8 +647,8 @@ const DE: Record<string, string> = {
   'Remove specks': 'Flecken entfernen', Off: 'Aus', Small: 'Klein', Medium: 'Mittel', Large: 'Groß', Brightness: 'Helligkeit', Contrast: 'Kontrast',
   'Preview of page {n}': 'Vorschau von Seite {n}', Before: 'Vorher', After: 'Nachher',
   'This page has no scanned image: clean-up leaves it as it is.': 'Diese Seite enthält kein gescanntes Bild: Die Bereinigung lässt sie unverändert.',
-  'Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with OCR Pages.':
-    'Nur das gescannte Bild jeder Seite wird geändert, abgesehen vom Zuschneiden auf das Papier: Erkannter Text (OCR) bleibt erhalten. Seiten mit erkanntem Text werden nicht begradigt, da ihr Text sonst nicht mehr passen würde: Begradigen Sie diese mit „Seiten OCR“.',
+  'Only the scanned image of each page changes, apart from cutting a page to its paper: any recognised (OCR) text stays as it is. Pages with recognised text are not straightened, since their text would no longer line up: straighten those with Rotate by any angle, which turns the text along with the scan.':
+    'Nur das gescannte Bild jeder Seite wird geändert, abgesehen vom Zuschneiden auf das Papier: Erkannter Text (OCR) bleibt erhalten. Seiten mit erkanntem Text werden nicht begradigt, da ihr Text sonst nicht mehr passen würde: Begradigen Sie diese mit „Um beliebigen Winkel drehen“, das den Text mit dem Scan dreht.',
   'Turn pages upright (automatic)': 'Seiten aufrecht drehen (automatisch)',
   'Find pages that lie sideways or upside down and turn them upright, by their text or the text lines in their picture':
     'Seiten finden, die quer oder auf dem Kopf liegen, und sie anhand ihres Textes oder der Textzeilen im Bild aufrecht drehen',
@@ -665,7 +666,7 @@ const DE: Record<string, string> = {
   'The document changed in the meantime; nothing was changed.': 'Das Dokument wurde inzwischen geändert; es wurde nichts geändert.',
   'None of these pages has a scanned image to clean up.': 'Keine dieser Seiten enthält ein gescanntes Bild, das bereinigt werden kann.',
   'Cleaned up {n} page(s).': '{n} Seite(n) bereinigt.',
-  '{n} page(s) without a scanned image were skipped.': '{n} Seite(n) ohne gescanntes Bild wurden übersprungen.',
+  '{n} page(s) without a scanned image [was|were] skipped.': '{n} Seite(n) ohne gescanntes Bild [wurde|wurden] übersprungen.',
   // detect form fields (Form › Detect fields)
   'Detect fields': 'Felder erkennen',
   'Propose form fields from the lines, boxes and labels on the pages': 'Formularfelder anhand der Linien, Kästchen und Beschriftungen auf den Seiten vorschlagen',
@@ -673,7 +674,7 @@ const DE: Record<string, string> = {
   'No new form fields were found.': 'Es wurden keine neuen Formularfelder gefunden.',
   'No form fields were found. This looks like a scan without text: run OCR first (Convert › OCR Pages), then detect again.':
     'Es wurden keine Formularfelder gefunden. Dies scheint ein Scan ohne Text zu sein: Führen Sie zuerst eine Texterkennung aus (Umwandeln › Seiten OCR) und erkennen Sie die Felder dann erneut.',
-  'Found {n} possible field(s). Check them, then accept them.': '{n} mögliche(s) Feld(er) gefunden. Prüfen Sie sie und übernehmen Sie sie dann.',
+  'Found {n} possible field(s). Check them, then accept them.': '{n} mögliche[s|] Feld(er) gefunden. Prüfen Sie [es|sie] und übernehmen Sie [es|sie] dann.',
   'Detected fields': 'Erkannte Felder',
   'Check the proposed fields on the pages. Accepted fields become real form fields; change a name or type first if needed.':
     'Prüfen Sie die vorgeschlagenen Felder auf den Seiten. Übernommene Felder werden zu echten Formularfeldern; ändern Sie bei Bedarf vorher Name oder Typ.',
@@ -726,6 +727,20 @@ const DE: Record<string, string> = {
   'Select two or more objects': 'Wählen Sie mindestens zwei Objekte aus',
   'Select three or more objects': 'Wählen Sie mindestens drei Objekte aus',
   'There are no comments yet': 'Es gibt noch keine Kommentare',
+  // Image from a web address
+  'Image from file…': 'Bild aus Datei…',
+  'Image from web address…': 'Bild aus Webadresse…',
+  'Insert image from web address': 'Bild aus Webadresse einfügen',
+  'Web address': 'Webadresse',
+  'Then click on the page to place the image.': 'Klicken Sie dann auf die Seite, um das Bild zu platzieren.',
+  'Only websites that allow it can be loaded from. If an image does not load, copy it in your browser (right-click › Copy image) and paste it here with Ctrl+V.': 'Bilder lassen sich nur von Websites laden, die das erlauben. Lädt ein Bild nicht, kopieren Sie es im Browser (Rechtsklick › Bild kopieren) und fügen Sie es hier mit Strg+V ein.',
+  'Enter a web address that starts with https://.': 'Geben Sie eine Webadresse ein, die mit https:// beginnt.',
+  'This address uses http://, which the browser does not allow here, and there is no https:// version. Copy the image in your browser and paste it with Ctrl+V instead.': 'Diese Adresse beginnt mit http://, was der Browser hier nicht erlaubt, und eine https://-Fassung gibt es nicht. Kopieren Sie das Bild stattdessen im Browser und fügen Sie es mit Strg+V ein.',
+  'You are offline. Connect to the internet to load an image from the web.': 'Sie sind offline. Stellen Sie eine Internetverbindung her, um ein Bild aus dem Web zu laden.',
+  'The server did not send the image (error {status}). Check the address.': 'Der Server hat das Bild nicht geliefert (Fehler {status}). Prüfen Sie die Adresse.',
+  'This address does not lead to an image. In your browser, right-click the image and choose “Copy image address”.': 'Diese Adresse führt nicht zu einem Bild. Klicken Sie im Browser mit der rechten Maustaste auf das Bild und wählen Sie „Bildadresse kopieren“.',
+  'The image is larger than 50 MB.': 'Das Bild ist größer als 50 MB.',
+  'The website does not allow other pages to load this image, or it could not be reached. Open the image in your browser, right-click it, choose “Copy image” and paste it here with Ctrl+V.': 'Die Website erlaubt anderen Seiten nicht, dieses Bild zu laden, oder sie ist nicht erreichbar. Öffnen Sie das Bild im Browser, klicken Sie mit der rechten Maustaste darauf, wählen Sie „Bild kopieren“ und fügen Sie es hier mit Strg+V ein.',
 };
 
 export default DE;

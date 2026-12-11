@@ -47,9 +47,9 @@ describe('accessibility check', () => {
 
 describe('ribbon helpers', () => {
   it('translates and formats zoom levels per language', () => {
-    expect(translate('de', 'Select Text')).toBe('Textauswahl');
+    expect(translate('de', 'Select text')).toBe('Textauswahl');
     expect(translate('de', 'No such label')).toBe('No such label');
-    expect(translate('en', 'Select Text')).toBe('Select Text');
+    expect(translate('en', 'Select text')).toBe('Select text');
     expect(formatPercent('de', 1.5814)).toBe('158%');
     expect(formatPercent('en', 1.5864)).toBe('159%');
     expect(formatPercent('de', 0.0525)).toBe('5,3%');

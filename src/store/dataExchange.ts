@@ -1,5 +1,5 @@
 /**
- * Review → Import / Export data: comments and form field values as FDF or XFDF files,
+ * Review › Import / Export data: comments and form field values as FDF or XFDF files,
  * to exchange them with Acrobat and other editors (the conversion is in lib/fdf.ts).
  */
 import { annotationsByPage, uid, useStore } from './store';
@@ -91,7 +91,7 @@ export async function importCommentData() {
     useStore.setState({ annotations, formValues: { ...cur.formValues, ...res.fields }, dirty: true });
     const parts = [tf('Imported {c} comment(s) and {f} field value(s).', { c: added + replaced, f: Object.keys(res.fields).length })];
     if (res.skipped) parts.push(tf('{n} comment(s) could not be imported.', { n: res.skipped }));
-    if (res.unknownFields.length) parts.push(tf('{n} field(s) are not in this document.', { n: res.unknownFields.length }));
+    if (res.unknownFields.length) parts.push(tf('{n} field(s) [is|are] not in this document.', { n: res.unknownFields.length }));
     s.notify(parts.join(' '), 'info', { undo: true });
   });
 }

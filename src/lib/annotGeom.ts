@@ -23,6 +23,9 @@ export function translatePatch(a: Annotation, dx: number, dy: number): Partial<A
       return { vertices: a.vertices.map((p) => movePt(p, dx, dy)) };
     case 'note':
       return { at: movePt(a.at, dx, dy) };
+    case 'text':
+      // A callout's arrow goes along.
+      return a.callout ? { rect: moveRect(a.rect, dx, dy), callout: movePt(a.callout, dx, dy) } : { rect: moveRect(a.rect, dx, dy) };
     default:
       return { rect: moveRect(a.rect, dx, dy) };
   }
@@ -102,11 +105,16 @@ export const ANNOT_LABELS: Record<Annotation['type'], string> = {
   polyline: 'Polyline',
   cloud: 'Cloud',
   text: 'Text box',
-  note: 'Sticky note',
+  note: 'Note',
   image: 'Image',
   stamp: 'Stamp',
   redact: 'Redaction mark',
 };
+
+/** The name a comment goes by: a text box with an arrow is a callout. */
+export function annotLabel(a: Annotation): string {
+  return a.type === 'text' && a.callout ? 'Callout' : ANNOT_LABELS[a.type];
+}
 
 export function annotSummary(a: Annotation): string {
   switch (a.type) {

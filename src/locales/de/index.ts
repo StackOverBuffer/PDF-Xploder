@@ -8,15 +8,27 @@ import DE_BOOKMARKS from './bookmarks';
 import DE_SPELLING from './spelling';
 import DE_HIDDEN from './hidden';
 import DE_OFFLINE from './offline';
+import DE_SAVING from './saving';
+import DE_COMPARE from './compare';
+import DE_CONSISTENCY from './consistency';
+import DE_STATISTICS from './statistics';
+import DE_FORMS from './forms';
+import DE_LAYOUT_AIDS from './layoutAids';
+import DE_FORM_SCRIPTS from './formScripts';
+import DE_TEXT_LINKS from './textLinks';
+import DE_LAYERS from './layers';
+import DE_ANNOT_TOOLS from './annotTools';
+import DE_WEB_FILES from './webFiles';
+import DE_PHOTOS from './photos';
 
-const DE_MAIN: Record<string, string> = {
+export const DE_MAIN: Record<string, string> = {
   // tabs
-  File: 'Datei', Home: 'Start', View: 'Ansicht', Comment: 'Anmerkungen', Protect: 'Schützen', Form: 'Formular',
+  File: 'Datei', Home: 'Start', View: 'Ansicht', Comment: 'Kommentar', Protect: 'Schützen', Form: 'Formular',
   Organize: 'Dokumentaufbau', Convert: 'Umwandeln', Share: 'Teilen', Review: 'Überprüfen', Accessibility: 'Barrierefreiheit',
   // Home
-  Tools: 'Werkzeuge', Hand: 'Hand', 'Select Text': 'Textauswahl', 'Edit Comments': 'Anmerkungen bearbeiten',
-  Snapshot: 'Bildschirmfoto', Clipboard: 'Zwischenablage', Find: 'Suche', Objects: 'Objekte',
-  'Edit Text': 'Text bearbeiten', 'Edit Objects': 'Objekte bearbeiten', Add: 'Hinzufügen', Select: 'Auswahl',
+  Tools: 'Werkzeuge', Hand: 'Hand', 'Select text': 'Textauswahl', 'Edit comments': 'Kommentare bearbeiten',
+  Snapshot: 'Bildschirmfoto', Clipboard: 'Zwischenablage', Find: 'Suchen', Objects: 'Objekte',
+  'Edit text': 'Text bearbeiten', 'Edit objects': 'Objekte bearbeiten', Add: 'Hinzufügen', Select: 'Auswahl',
   'Zoom out': 'Verkleinern', 'Zoom in': 'Vergrößern', 'Zoom level': 'Zoomfaktor', 'Actual size': 'Tatsächliche Größe',
   'Fit page': 'Ganze Seite', 'Fit width': 'Seitenbreite', 'Rotate view left': 'Ansicht nach links drehen',
   'Rotate view right': 'Ansicht nach rechts drehen', Bookmarks: 'Lesezeichen', Thumbnails: 'Seitenminiaturen',
@@ -39,7 +51,7 @@ const DE_MAIN: Record<string, string> = {
   // Organize
   Pages: 'Seiten', 'Rotate left': 'Links drehen', 'Rotate right': 'Rechts drehen', Rotate: 'Drehen', Insert: 'Einfügen',
   'Blank page': 'Leere Seite', 'From file': 'Aus Datei', Duplicate: 'Duplizieren', Delete: 'Löschen',
-  Extract: 'Extrahieren', Split: 'Teilen', Reverse: 'Umkehren', Crop: 'Zuschneiden', 'Page marks': 'Seitenmarkierungen',
+  Extract: 'Extrahieren', Split: 'Aufteilen', Reverse: 'Umkehren', Crop: 'Zuschneiden', 'Page marks': 'Seitenmarkierungen',
   Watermark: 'Wasserzeichen', 'Header/Footer': 'Kopf-/Fußzeile',
   // Edit content
   'Add to page': 'Zur Seite hinzufügen', Signature: 'Unterschrift',
@@ -56,17 +68,17 @@ const DE_MAIN: Record<string, string> = {
   Panes: 'Fenster', Search: 'Suche', Sidebar: 'Seitenleiste', Zoom: 'Zoom', Help: 'Hilfe', Shortcuts: 'Tastenkürzel',
   Language: 'Sprache', More: 'Weitere Optionen',
   // Convert
-  'OCR Pages': 'Seiten OCR', 'Recognise text in scanned pages (runs locally in the browser)': 'Text in gescannten Seiten erkennen (läuft lokal im Browser)',
-  'To image': 'In Bild', 'Region to image': 'Bereich als Bild', 'Flatten comments': 'Kommentare reduzieren',
+  'OCR Pages': 'Texterkennung', 'Recognise text in scanned pages (runs locally in the browser)': 'Text in gescannten Seiten erkennen (läuft lokal im Browser)',
+  'To image': 'Seiten als Bilder', 'Region to image': 'Bereich als Bild', 'Flatten comments': 'Kommentare reduzieren',
   'Flattened copy': 'Reduzierte Kopie',
   // Share
   Send: 'Senden', 'Share file': 'Datei teilen', Download: 'Herunterladen', 'Attach file': 'Datei anhängen',
   // Review
-  'Comments list': 'Kommentarliste', Validate: 'Prüfen', 'Document properties': 'Dokumenteigenschaften',
+  'Comments list': 'Kommentarliste', Validate: 'Prüfen', 'Document properties': 'Dokument\u00adeigenschaften',
   // Accessibility
   Check: 'Prüfen', 'Accessibility check': 'Barrierefreiheit prüfen', Reading: 'Lesen', 'Read aloud': 'Vorlesen',
   'Stop reading': 'Vorlesen beenden', Display: 'Anzeige', 'Invert colours': 'Farben umkehren',
 };
 
-const DE: Record<string, string> = { ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
+const DE: Record<string, string> = { ...DE_PHOTOS, ...DE_WEB_FILES, ...DE_ANNOT_TOOLS, ...DE_LAYERS, ...DE_TEXT_LINKS, ...DE_FORM_SCRIPTS, ...DE_LAYOUT_AIDS, ...DE_FORMS, ...DE_STATISTICS, ...DE_CONSISTENCY, ...DE_COMPARE, ...DE_SAVING, ...DE_OFFLINE, ...DE_SPELLING, ...DE_HIDDEN, ...DE_UI, ...DE_ORGANIZE, ...DE_CONTEXT, ...DE_OCR, ...DE_BOOKMARKS, ...DE_POLISH, ...DE_MAIN };
 export default DE;

@@ -60,7 +60,28 @@ export function tr(s: string): string {
 
 /** Translate (outside React, like tr) and fill `{name}` placeholders: tf('Page {n}', { n: 3 }). */
 export function tf(s: string, vars: Record<string, string | number>): string {
-  return tr(s).replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+  return fill(tr(s), vars);
+}
+
+/**
+ * Fill `{name}` placeholders, and settle "page(s)", "Seite(n)", "Datei(en)" by the number
+ * placed before them: "1 page", "3 pages". A "(s)" with no number before it stays as it is.
+ * Wording that changes more than an ending is written "[singular|plural]": "[was|were]".
+ */
+export function fill(s: string, vars: Record<string, string | number>): string {
+  let count: number | null = null;
+  return s.replace(/\{(\w+)\}|(\p{L})\((\p{Ll}{1,3})\)|\[([^|\]]*)\|([^\]]*)\]/gu, (m, k?: string, last?: string, ending?: string, one?: string, more?: string) => {
+    if (k !== undefined) {
+      if (!(k in vars)) return m;
+      const v = vars[k];
+      count = typeof v === 'number' ? v : count;
+      return String(v);
+    }
+    // "[was|were]": singular or plural wording, by the number before it.
+    if (one !== undefined) return count === 1 ? one : (more ?? '');
+    if (count === null) return m;
+    return count === 1 ? last! : last! + ending!;
+  });
 }
 
 /** Translation function for the current interface language. */
@@ -74,7 +95,36 @@ export function useT(): (s: string) => string {
  * (all already translated).
  */
 export function tooltip(text: string, keys?: string, why?: string | null | false): string {
-  return `${text}${keys ? ` (${keys})` : ''}${why ? `\n${why}` : ''}`;
+  return `${text}${keys ? ` (${keyLabel(keys)})` : ''}${why ? `\n${why}` : ''}`;
+}
+
+/** German keyboards label the keys differently (Strg, Umschalt, Entf…). */
+const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓'], [/^Space$/, 'Leertaste'], [/Home \/ End/, 'Pos1 / Ende']];
+
+/** A shortcut as written on the user's keyboard: "Ctrl+Shift+B" is "Strg+Umschalt+B" in German. */
+export function keyLabel(keys: string, lang: Lang = useLang.getState().lang): string {
+  return lang === 'de' ? DE_KEYS.reduce((s, [re, to]) => s.replace(re, to), keys) : keys;
+}
+
+/**
+ * The locale for dates and numbers: the interface language, in the browser's regional
+ * variant when it has one (en-GB, de-AT), so a German interface in an English browser
+ * still shows German dates.
+ */
+export function uiLocale(lang: Lang = useLang.getState().lang): string {
+  const nav = typeof navigator !== 'undefined' ? navigator.language : '';
+  if (nav && nav.toLowerCase().startsWith(lang)) return nav;
+  return lang === 'de' ? 'de-DE' : 'en-US';
+}
+
+/** A date and time as shown in lists (comments, signatures), in the interface language. */
+export function formatDateTime(d: Date | string | number): string {
+  return new Date(d).toLocaleString(uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** A date as shown in lists, in the interface language. */
+export function formatDate(d: Date | string | number): string {
+  return new Date(d).toLocaleDateString(uiLocale());
 }
 
 /** A zoom level as shown: whole percents (one decimal below 10%), e.g. "138%". */

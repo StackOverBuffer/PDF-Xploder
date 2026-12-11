@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { userMessage } from '../lib/errors';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
-import { uid, useStore } from '../store/store';
+import { isDefaultAuthor, uid, useStore } from '../store/store';
 import { useCan } from '../store/permissions';
 import * as cmd from '../store/commands';
 import { getMetadata, type Metadata } from '../lib/pdfOps';
 import { fixAccessibility, runAccessibilityCheck, saveInitials, summarizeComments } from '../store/extras';
 import type { CheckResult } from '../lib/accessibility';
-import { tf, useLang, useT } from '../lib/i18n';
+import { keyLabel, tf, useLang, useT } from '../lib/i18n';
+import { pickFile } from '../lib/download';
 import type { SignPlacement } from './SecurityDialogs';
 import type { Annotation } from '../lib/types';
 import type { OrganizeDialogName } from './OrganizeDialogs';
@@ -32,6 +33,8 @@ const OcrDialog = lazy(() => import('./OcrDialog').then((m) => ({ default: m.Ocr
 const ScaleDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.ScaleDialog })));
 const HiddenContentDialog = lazy(() => import('./HiddenContentDialog').then((m) => ({ default: m.HiddenContentDialog })));
 const CalibrateDialog = lazy(() => import('./MeasureDialogs').then((m) => ({ default: m.CalibrateDialog })));
+const ImageUrlDialog = lazy(() => import('./ImageUrlDialog').then((m) => ({ default: m.ImageUrlDialog })));
+const OpenUrlDialog = lazy(() => import('./OpenUrlDialog').then((m) => ({ default: m.OpenUrlDialog })));
 const BarcodeDialog = lazy(() => import('./BarcodeDialog').then((m) => ({ default: m.BarcodeDialog })));
 const OptimizeDialog = lazy(() => import('./OptimizeDialog').then((m) => ({ default: m.OptimizeDialog })));
 const RepairDialog = lazy(() => import('./RepairDialog').then((m) => ({ default: m.RepairDialog })));
@@ -43,9 +46,15 @@ const PrintDialog = lazy(() => import('./PrintDialog').then((m) => ({ default: m
 const BatchDialog = lazy(() => import('./BatchDialog').then((m) => ({ default: m.BatchDialog })));
 const ExportImageDialog = lazy(() => import('./ExportImageDialog').then((m) => ({ default: m.ExportImageDialog })));
 const ScanCleanupDialog = lazy(() => import('./ScanCleanupDialog').then((m) => ({ default: m.ScanCleanupDialog })));
+const StraightenDialog = lazy(() => import('./StraightenDialog').then((m) => ({ default: m.StraightenDialog })));
+const CompareDialog = lazy(() => import('./CompareDialog').then((m) => ({ default: m.CompareDialog })));
 const PrefsDialog = lazy(() => import('./PrefsDialog').then((m) => ({ default: m.PrefsDialog })));
+const StatisticsDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.StatisticsDialog })));
+const ExportTextDialog = lazy(() => import('./StatisticsDialog').then((m) => ({ default: m.ExportTextDialog })));
+const TextLinksDialog = lazy(() => import('./TextLinksDialog').then((m) => ({ default: m.TextLinksDialog })));
+const TurnPagesDialog = lazy(() => import('./TurnPagesDialog').then((m) => ({ default: m.TurnPagesDialog })));
 
-export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | OrganizeDialogName | BookmarkDialogName;
+export type DialogName = 'metadata' | 'signature' | 'shortcuts' | 'goto' | 'security' | 'permissions' | 'sign' | 'accessibility' | 'recompress' | 'optimize' | 'repair' | 'sanitize' | 'hiddenContent' | 'pdfa' | 'barcodes' | 'ocr' | 'print' | 'measureScale' | 'calibrate' | 'insertBarcode' | 'imageUrl' | 'openUrl' | 'preferences' | 'commentSummary' | 'exportImage' | 'batch' | 'scanCleanup' | 'straighten' | 'compare' | 'statistics' | 'exportText' | 'textLinks' | 'turnPages' | OrganizeDialogName | BookmarkDialogName;
 
 /**
  * What had focus when a dialog was asked for: a dialog that loads first (lazy) renders after
@@ -76,6 +85,9 @@ const ENTER_SUBMITS = new Set(['text', 'number', 'password', 'search', 'email', 
  * Enter in a single-line field presses the footer's primary button, as in desktop dialogs.
  * Opening it focuses its first field (unless a field asks for autoFocus), Tab and
  * Shift+Tab stay inside it, and closing it gives focus back to what opened it.
+ * A click beside it closes it only until the user has changed something in it (typed,
+ * picked an option or drawn): from then on the click only flashes the dialog, so the
+ * work is not lost by accident; Cancel, Esc and the close button still close it.
  */
 export function Modal({ title, children, onClose, footer, wide, className = '' }: { title: string; children: ReactNode; onClose: () => void; footer?: ReactNode; wide?: boolean; className?: string }) {
   const t = useT();
@@ -126,6 +138,25 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // Whether the user has changed anything in the dialog. Events from portals opened from
+  // it (such as a menu) reach it through React too.
+  const edited = useRef(false);
+  const markEdited = () => { edited.current = true; };
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(nudgeTimer.current), []);
+  const onBackdrop = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (!edited.current) return onClose();
+    // Keep the dialog and show that it is still waiting for an answer.
+    const dialog = self.current;
+    if (!dialog) return;
+    e.preventDefault();
+    dialog.classList.remove('nudge');
+    void dialog.offsetWidth; // restart the animation
+    dialog.classList.add('nudge');
+    clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = setTimeout(() => dialog.classList.remove('nudge'), 400);
+  };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
     const el = e.target;
@@ -136,8 +167,20 @@ export function Modal({ title, children, onClose, footer, wide, className = '' }
     primary.click();
   };
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={self} className={`modal ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className="modal-backdrop" onMouseDown={onBackdrop}>
+      <div
+        ref={self}
+        className={`modal ${wide ? 'wide' : ''} ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onInput={markEdited}
+        onChange={markEdited}
+        // Drawing (a signature, for example) counts as a change too.
+        onPointerDown={(e) => { if (e.target instanceof Element && e.target.closest('canvas')) markEdited(); }}
+      >
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('Close')} title={t('Close')}><X size={18} /></button>
@@ -254,7 +297,7 @@ interface Box {
 
 function SignatureDialog({ close }: { close: () => void }) {
   const [mode, setMode] = useState<'draw' | 'type' | 'upload'>('draw');
-  const [typed, setTyped] = useState(useStore.getState().author === 'Guest' ? '' : useStore.getState().author);
+  const [typed, setTyped] = useState(isDefaultAuthor(useStore.getState().author) ? '' : useStore.getState().author);
   const [font, setFont] = useState(SIG_FONTS[0]);
   const [color, setColor] = useState('#0d47a1');
   const [upload, setUpload] = useState<string | null>(null);
@@ -366,7 +409,7 @@ function SignatureDialog({ close }: { close: () => void }) {
             onPointerMove={(e) => { if (!drawing.current) return; const c = ctx(); c.lineTo(...pos(e)); c.stroke(); grow(...pos(e)); setHasInk(true); }}
             onPointerUp={() => (drawing.current = false)}
           />
-          <div className="row"><span className="muted small">{t('Sign above with your mouse, pen or finger.')}</span><span className="spacer" /><button disabled={!hasInk} onClick={() => { const c = canvas.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); inkBox.current = null; setHasInk(false); }}>{t('Clear')}</button></div>
+          <div className="row sig-draw-foot"><span className="muted small">{t('Sign above with your mouse, pen or finger.')}</span><span className="spacer" /><button disabled={!hasInk} onClick={() => { const c = canvas.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); inkBox.current = null; setHasInk(false); }}>{t('Clear')}</button></div>
         </>
       )}
       {mode === 'type' && (
@@ -377,33 +420,34 @@ function SignatureDialog({ close }: { close: () => void }) {
       )}
       {mode === 'upload' && (
         <div className="sig-upload">
-          <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setUpload(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(f); })); }} />
+          <div className="file-pick">
+            <button onClick={async () => { const [f] = await pickFile('image/*'); if (f) setUpload(await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(f); })); }}>{t('Choose file…')}</button>
+            {!upload && <span className="muted small">{t('No file chosen')}</span>}
+          </div>
           {upload && <img src={upload} alt={t('Signature preview')} />}
         </div>
       )}
-      <p className="muted small">{t('This places an image of your signature. For a certificate-based digital signature use Protect → Sign.')}</p>
+      <p className="muted small">{t('This places an image of your signature. For a certificate-based digital signature use Protect › Sign.')}</p>
       <CheckRow indent={false} checked={keepInitials} onChange={setKeepInitials}>{t('Keep as initials')}</CheckRow>
     </Modal>
   );
 }
 
 const SHORTCUTS: [string, string][] = [
-  ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+P', 'Print'], ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'], ['Ctrl+F', 'Find'], ['F7', 'Spelling'], ['Ctrl+K', 'Search commands'], ['Ctrl+G', 'Go to page'],
+  ['Ctrl+N', 'New blank document'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+P', 'Print'], ['Ctrl+Z / Ctrl+Y', 'Undo / Redo'], ['Ctrl+F', 'Find'], ['F7', 'Spelling'], ['Ctrl+K', 'Search commands'], ['Ctrl+G', 'Go to page'],
   ['Ctrl + / Ctrl −', 'Zoom in / out'], ['Ctrl+0', 'Fit width'], ['Delete', 'Delete selected annotation'], ['Esc', 'Select tool / deselect'],
-  ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['R', 'Rectangle'], ['O', 'Ellipse'],
-  ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['N', 'Sticky note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'], ['Alt+← / Alt+→', 'Back / forward'],
-  ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
+  ['V', 'Edit comments'], ['X', 'Select text'], ['G', 'Snapshot'], ['H', 'Hand'], ['Z', 'Zoom tool'], ['Shift+H', 'Highlight'], ['U', 'Underline'], ['K', 'Strikeout'], ['P', 'Pencil'], ['E', 'Eraser'], ['R', 'Rectangle'], ['O', 'Ellipse'],
+  ['L', 'Line'], ['A', 'Arrow'], ['Y', 'Polygon'], ['J', 'Polyline'], ['W', 'Cloud'], ['T', 'Text box'], ['Q', 'Callout'], ['N', 'Note'], ['S', 'Stamp'], ['PageUp / PageDown', 'Previous / next page'], ['Alt+← / Alt+→', 'Back / forward'],
+  ['← / →, Home / End', 'Ribbon tabs (when a tab has focus)'],
+  ['Ctrl+Shift+B', 'Add bookmark'], ['Ctrl+L', 'Full screen'], ['Ctrl+Shift+H', 'Autoscroll'], ['Space', 'Pause autoscroll'], ['+ / −', 'Autoscroll faster / slower'],
 ];
-
-/** German keyboards label the keys differently. */
-const DE_KEYS: [RegExp, string][] = [[/Ctrl/g, 'Strg'], [/Shift/g, 'Umschalt'], [/^Delete$/, 'Entf'], [/PageUp/g, 'Bild↑'], [/PageDown/g, 'Bild↓'], [/^Space$/, 'Leertaste']];
 
 function ShortcutsDialog({ close }: { close: () => void }) {
   const t = useT();
   const lang = useLang((l) => l.lang);
-  const keys = (k: string) => (lang === 'de' ? DE_KEYS.reduce((s, [re, to]) => s.replace(re, to), k) : k);
+  const keys = (k: string) => keyLabel(k, lang);
   return (
-    <Modal title={t('Keyboard shortcuts')} onClose={close}>
+    <Modal title={t('Keyboard shortcuts')} onClose={close} footer={<button className="primary" onClick={close}>{t('Close')}</button>}>
       <table className="shortcuts"><tbody>{SHORTCUTS.map(([k, v]) => <tr key={k}><td><kbd>{keys(k)}</kbd></td><td>{t(v)}</td></tr>)}</tbody></table>
     </Modal>
   );
@@ -484,8 +528,16 @@ function dialogFor(open: DialogName | null, close: () => void) {
     case 'exportImage': return <ExportImageDialog close={close} />;
     case 'batch': return <BatchDialog close={close} />;
     case 'scanCleanup': return <ScanCleanupDialog close={close} />;
+    case 'straighten': return <StraightenDialog close={close} />;
+    case 'compare': return <CompareDialog close={close} />;
+    case 'statistics': return <StatisticsDialog close={close} />;
+    case 'exportText': return <ExportTextDialog close={close} />;
+    case 'textLinks': return <TextLinksDialog close={close} />;
+    case 'turnPages': return <TurnPagesDialog close={close} />;
     case 'measureScale': return <ScaleDialog close={close} />;
     case 'insertBarcode': return <BarcodeDialog close={close} />;
+    case 'imageUrl': return <ImageUrlDialog close={close} />;
+    case 'openUrl': return <OpenUrlDialog close={close} />;
     case 'preferences': return <PrefsDialog close={close} />;
     case 'commentSummary': return <CommentSummaryDialog close={close} />;
     case 'calibrate': return <CalibrateDialog close={close} annotation={useDialog.getState().payload as Annotation} />;

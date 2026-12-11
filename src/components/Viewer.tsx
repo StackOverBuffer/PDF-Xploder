@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { styleFor, uid, useStore } from '../store/store';
 import { can } from '../store/permissions';
 import { pdfToView, viewRectToPdf, type VRect } from '../lib/geometry';
 import { PageView } from './PageView';
+import { useLayoutAids } from '../store/layoutAids';
 import { ViewScale } from './viewScale';
 import { routeDrop } from '../store/drop';
 import { dragSummary } from '../lib/dropFiles';
@@ -15,6 +16,9 @@ import { computeLayout, destinationScrollTop, GAP, isContinuous, PAD, rowAtY, ro
 import type { TextMarkupKind } from '../lib/types';
 import { registerPlaceProbe } from '../lib/viewHistory';
 import { fingers, penState, pinchFrame, pinchScale } from '../lib/penInput';
+
+/** View › Rulers, loaded when first shown. */
+const Rulers = lazy(() => import('./Rulers').then((m) => ({ default: m.Rulers })));
 
 const MARKUP: TextMarkupKind[] = ['highlight', 'underline', 'strikeout'];
 
@@ -94,6 +98,8 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const prefMode = usePrefs((p) => p.pageLayout);
   const prefCover = usePrefs((p) => p.coverPage);
   const mode = full ? 'single' : prefMode;
+  // Not in full screen, which shows the pages alone.
+  const rulers = useLayoutAids((a) => a.rulers) && !full;
   const cover = !full && prefCover;
   const ref = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<RowRange>({ r0: 0, r1: 1, m0: 0, m1: 1 + BUFFER });
@@ -481,53 +487,56 @@ export function Viewer({ pane = 0 }: { pane?: Pane }) {
   const endPan = () => (pan.current = null);
 
   return (
-    <div
-      ref={ref}
-      className={`viewer tool-${tool} ${fileDrop ? 'file-drag' : ''} ${split !== 'none' ? (active ? 'active' : 'inactive') : ''}`}
-      onScroll={onScroll}
-      onPointerDownCapture={() => activatePane(pane)}
-      onMouseUp={onMouseUp}
-      onCopy={(e) => {
-        if (can('copy')) return;
-        e.preventDefault();
-        useStore.getState().notify('Copying is not allowed by this document’s security settings.', 'error');
-      }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endPan}
-      onPointerCancel={endPan}
-      onDragOver={(e) => {
-        if (!isFileDrag(e) || !pagesRef.current) return;
-        e.preventDefault();
-        const target = dropTargetAt(e);
-        const hint = fileDropHint(dragSummary(e.dataTransfer), target.kind === 'gap' ? { kind: 'pages', at: target.at } : { kind: 'page', page: target.page });
-        e.dataTransfer.dropEffect = hint.ok ? 'copy' : 'none';
-        setFileDrop({ target, hint, x: e.clientX, y: e.clientY });
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDrop(null);
-      }}
-      onDrop={(e) => {
-        setFileDrop(null);
-        if (!e.dataTransfer.files.length || !pagesRef.current) return;
-        e.preventDefault();
-        const t = dropTargetAt(e);
-        routeDrop(e.dataTransfer, t.kind === 'gap' ? { kind: 'pages', at: t.at } : { kind: 'page', page: t.page, point: { x: t.vx, y: t.vy } });
-      }}
-    >
-      {/* A different document gets fresh page views, so nothing of the previous one can linger. */}
-      {/* Only pages near the viewport are mounted; the rest is empty space of the right height. */}
-      <ViewScale.Provider value={viewScale}>
-        <div className="pages" ref={pagesRef} key={docSession} style={{ height: layout.total, minWidth: layout.maxWidth + PAD * 2 }}>
-          {pageSlots(range, layout).map(({ page, visible }) => (
-            <div key={page} className="page-slot" style={{ top: layout.tops[page], transform: `translateX(${layout.lefts[page]}px)`, width: layout.widths[page] }}>
-              <PageView index={page} visible={visible} />
-            </div>
-          ))}
-          {fileDrop && <DropMarker target={fileDrop.target} layout={layout} />}
-        </div>
-      </ViewScale.Provider>
-      {fileDrop && <DropLabel hint={fileDrop.hint} x={fileDrop.x} y={fileDrop.y} />}
+    <div className={`viewer-frame ${rulers ? 'with-rulers' : ''}`}>
+      {rulers && <Suspense fallback={null}><Rulers viewer={ref} /></Suspense>}
+      <div
+        ref={ref}
+        className={`viewer tool-${tool} ${fileDrop ? 'file-drag' : ''} ${split !== 'none' ? (active ? 'active' : 'inactive') : ''}`}
+        onScroll={onScroll}
+        onPointerDownCapture={() => activatePane(pane)}
+        onMouseUp={onMouseUp}
+        onCopy={(e) => {
+          if (can('copy')) return;
+          e.preventDefault();
+          useStore.getState().notify('Copying is not allowed by this document’s security settings.', 'error');
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endPan}
+        onPointerCancel={endPan}
+        onDragOver={(e) => {
+          if (!isFileDrag(e) || !pagesRef.current) return;
+          e.preventDefault();
+          const target = dropTargetAt(e);
+          const hint = fileDropHint(dragSummary(e.dataTransfer), target.kind === 'gap' ? { kind: 'pages', at: target.at } : { kind: 'page', page: target.page });
+          e.dataTransfer.dropEffect = hint.ok ? 'copy' : 'none';
+          setFileDrop({ target, hint, x: e.clientX, y: e.clientY });
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileDrop(null);
+        }}
+        onDrop={(e) => {
+          setFileDrop(null);
+          if (!e.dataTransfer.files.length || !pagesRef.current) return;
+          e.preventDefault();
+          const t = dropTargetAt(e);
+          routeDrop(e.dataTransfer, t.kind === 'gap' ? { kind: 'pages', at: t.at } : { kind: 'page', page: t.page, point: { x: t.vx, y: t.vy } });
+        }}
+      >
+        {/* A different document gets fresh page views, so nothing of the previous one can linger. */}
+        {/* Only pages near the viewport are mounted; the rest is empty space of the right height. */}
+        <ViewScale.Provider value={viewScale}>
+          <div className="pages" ref={pagesRef} key={docSession} style={{ height: layout.total, minWidth: layout.maxWidth + PAD * 2 }}>
+            {pageSlots(range, layout).map(({ page, visible }) => (
+              <div key={page} className="page-slot" style={{ top: layout.tops[page], transform: `translateX(${layout.lefts[page]}px)`, width: layout.widths[page] }}>
+                <PageView index={page} visible={visible} />
+              </div>
+            ))}
+            {fileDrop && <DropMarker target={fileDrop.target} layout={layout} />}
+          </div>
+        </ViewScale.Provider>
+        {fileDrop && <DropLabel hint={fileDrop.hint} x={fileDrop.x} y={fileDrop.y} />}
+      </div>
     </div>
   );
 }

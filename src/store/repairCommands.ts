@@ -17,7 +17,7 @@ async function reopen(bytes: Uint8Array) {
   checkCancelled();
   const { fileName, fileHandle, fileStamp } = S();
   await S().openDocument(bytes, fileName, { handle: fileHandle, stamp: fileStamp });
-  if (S().bytes === bytes || S().originalBytes === bytes) useStore.setState({ dirty: true });
+  if (S().bytes === bytes || S().originalBytes === bytes) useStore.setState({ dirty: true, cleanMark: null });
 }
 
 /**
@@ -59,6 +59,7 @@ async function checkAsOpened(intact: RepairReport): Promise<RepairOutcome> {
   const { report } = await ops.repairPdf(original).catch(() => ({ report: intact }));
   checkCancelled();
   if (!report.damaged || report.pages !== s.pageIds.length) return { report: intact, applied: false };
-  useStore.setState({ dirty: true });
+  // Undo cannot bring back the damaged file on disk: the document stays unsaved.
+  useStore.setState({ dirty: true, cleanMark: null });
   return { report, applied: true };
 }

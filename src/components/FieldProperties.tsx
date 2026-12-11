@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Lock, Trash2, Plus } from 'lucide-react';
+import { Lock, Trash2, Plus, ImagePlus, ImageOff } from 'lucide-react';
 import { useStore } from '../store/store';
 import { useCan } from '../store/permissions';
-import { addRadioButton, deleteField, updateFieldProps } from '../store/commands';
-import { KIND_LABEL, type Alignment, type FieldInfo, type FieldPatch, type Visibility } from '../lib/forms';
-import { tf, useT } from '../lib/i18n';
+import { addRadioButton, chooseFieldImage, deleteField, setFieldImage, updateFieldProps } from '../store/commands';
+import { kindLabel, type Alignment, type FieldInfo, type FieldPatch, type Visibility } from '../lib/forms';
+import { tf, useLang, useT } from '../lib/i18n';
+import { DATE_FORMATS, defaultDateFormat } from '../lib/formDates';
 
 function Check({ label, checked, onChange, disabled, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
   return (
@@ -35,20 +36,22 @@ export function FieldProperties({ field }: { field: FieldInfo }) {
   // A locked field accepts no changes except unlocking it.
   const disabled = !canDesign || p.locked;
   const shortName = field.name.includes('.') ? field.name.slice(field.name.lastIndexOf('.') + 1) : field.name;
+  const lang = useLang((l) => l.lang);
+  const canFill = useCan('fillForms');
   const [optionsText, setOptionsText] = useState((p.options ?? []).join('\n'));
   useEffect(() => setOptionsText((p.options ?? []).join('\n')), [p.options]);
 
   return (
     <div className="props-body">
       <div className="props-head">
-        <b>{t(KIND_LABEL[field.kind])}</b>
+        <b>{t(kindLabel(field))}</b>
         <span className="muted small">{tf('{n} widget(s)', { n: field.widgets.length })}{field.widgets[0] ? ` · ${tf('page {n}', { n: field.widgets[0].page + 1 })}` : ''}</span>
       </div>
       {!canDesign && <p className="muted small">{t('This document’s security settings do not allow changing form fields.')}</p>}
 
       <div className="prop-group">
         <Check label={t('Locked')} checked={p.locked} disabled={!canDesign} onChange={(locked) => set({ locked })} hint={t('The field cannot be moved, resized, deleted or changed until it is unlocked')} />
-        {p.locked && <p className="muted small"><Lock size={11} /> {t('This field has the PDF “Locked” flag: it cannot be moved, resized, deleted or changed until you untick Locked (or use Form → Unlock all). Filling it in still works.')}</p>}
+        {p.locked && <p className="muted small"><Lock size={11} /> {t('This field has the PDF “Locked” flag: it cannot be moved, resized, deleted or changed until you untick Locked (or use Form › Unlock all). Filling it in still works.')}</p>}
       </div>
 
       <Committed label={t('Name')} value={shortName} disabled={disabled} onCommit={(name) => set({ name })} />
@@ -71,6 +74,35 @@ export function FieldProperties({ field }: { field: FieldInfo }) {
           <option value="printOnly">{t('Hidden but printable')}</option>
         </select>
       </label>
+
+      {field.kind === 'text' && (
+        <div className="prop-group">
+          <label className="prop">
+            <span className="prop-label">{t('Format')}</span>
+            <select value={p.dateFormat ? 'date' : 'none'} disabled={disabled || !!p.comb || !!p.multiline} onChange={(e) => set({ dateFormat: e.target.value === 'date' ? defaultDateFormat(lang) : '' })}>
+              <option value="none">{t('None (any text)')}</option>
+              <option value="date">{t('Date (with date picker)')}</option>
+            </select>
+          </label>
+          {p.dateFormat && (
+            <label className="prop">
+              <span className="prop-label">{t('Date format')}</span>
+              <select value={p.dateFormat} disabled={disabled} onChange={(e) => set({ dateFormat: e.target.value })}>
+                {[...new Set([p.dateFormat, ...DATE_FORMATS])].map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
+      {field.kind === 'image' && (
+        <div className="prop-group">
+          <span className="prop-label">{t('Image')}</span>
+          <p className="muted small">{t('People filling in the form click the field to choose a picture. Acrobat and other PDF readers show it too.')}</p>
+          <button disabled={!canFill || field.readOnly} onClick={() => chooseFieldImage(field.name)}><ImagePlus size={14} /> {t(field.hasImage ? 'Replace image…' : 'Choose image…')}</button>
+          {field.hasImage && <button disabled={!canFill || field.readOnly} onClick={() => setFieldImage(field.name, null)}><ImageOff size={14} /> {t('Remove image')}</button>}
+        </div>
+      )}
 
       {field.kind === 'text' && (
         <div className="prop-group">

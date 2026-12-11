@@ -6,12 +6,13 @@ import { hasRect, resizePatch, translatePatch, viewBounds, cloudEdges, cloudRadi
 import type { Annotation, PageGeom, Pt, Tool } from '../lib/types';
 import { NOTE_SIZE } from '../lib/types';
 import { useDialog } from './Dialogs';
-import { addField } from '../store/commands';
+import { addField, addPlaceholder } from '../store/commands';
 import { savedInitials, snapshotRegion } from '../store/extras';
 import { zoomAt, zoomToBox } from '../store/viewActions';
 import { stampViewSize, usePendingStamp } from '../store/contentActions';
 import { viewSize } from '../lib/geometry';
 import type { NewFieldKind } from '../lib/forms';
+import type { PlaceholderKind } from '../lib/placeholders';
 import { useLang, useT } from '../lib/i18n';
 import { formatSignedDate, materializeStampLabel } from '../lib/fillSign';
 import { formatMeasure, labelAnchor, measuredValue, type MeasureKind, type MeasureUnit } from '../lib/measure';
@@ -24,6 +25,12 @@ import { setPopupOpen } from '../store/popups';
 import { useSpell } from '../store/spellState';
 import { useDocLang } from '../lib/docLang';
 import { fingerMayDraw } from '../lib/penInput';
+import { endSnap, snapMovedBox, snapPagePoint } from '../store/layoutAids';
+import { calloutArrow, calloutLine, CALLOUT_WIDTH } from '../lib/callout';
+
+/** The eraser's code, loaded when the tool is first picked (see store/eraser). */
+let eraser: typeof import('../store/eraser') | null = null;
+const loadEraser = () => import('../store/eraser').then((m) => (eraser = m));
 
 interface Props {
   index: number;
@@ -35,12 +42,16 @@ interface Props {
 }
 
 const FIELD_TOOLS: Partial<Record<Tool, NewFieldKind>> = {
-  fieldText: 'text', fieldCheckbox: 'checkbox', fieldDropdown: 'dropdown', fieldList: 'list', fieldRadio: 'radio',
+  fieldText: 'text', fieldCheckbox: 'checkbox', fieldDropdown: 'dropdown', fieldList: 'list', fieldRadio: 'radio', fieldDate: 'date', fieldImage: 'image',
 };
-const DRAW_TOOLS: Tool[] = ['zoom', 'snapshot', 'ink', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'measureDistance', 'measurePerimeter', 'measureArea', 'text', 'note', 'stamp', 'signCheck', 'signCross', 'signDate', 'signInitials', 'redact', 'sign', ...(Object.keys(FIELD_TOOLS) as Tool[])];
+/** Fill & Sign › Placeholder tools: a box for whoever receives the file (click, or drag to size it). */
+const PLACEHOLDER_TOOLS: Partial<Record<Tool, PlaceholderKind>> = { placeholderSignature: 'signature', placeholderInitials: 'initials', placeholderDate: 'date', placeholderName: 'name' };
+const DRAW_TOOLS: Tool[] = ['zoom', 'snapshot', 'ink', 'eraser', 'callout', 'rect', 'ellipse', 'line', 'arrow', 'polygon', 'polyline', 'cloud', 'measureDistance', 'measurePerimeter', 'measureArea', 'text', 'note', 'stamp', 'signCheck', 'signCross', 'signDate', 'signInitials', 'redact', 'sign', ...(Object.keys(FIELD_TOOLS) as Tool[]), ...(Object.keys(PLACEHOLDER_TOOLS) as Tool[])];
 const EMPTY: Annotation[] = [];
 /** Tools that collect clicked points (double-click to finish). */
 const PATH_TOOLS: Tool[] = ['polygon', 'polyline', 'cloud', 'measurePerimeter', 'measureArea'];
+/** Tools whose points do not snap to guides and the grid: free drawing, and picking an area to view or copy. */
+const FREE_TOOLS: Tool[] = ['ink', 'eraser', 'zoom', 'snapshot'];
 
 type Draft =
   | { kind: 'ink'; points: Pt[] }
@@ -51,6 +62,8 @@ type Draft =
 type Drag =
   | { mode: 'move'; id: string; orig: Annotation; start: Pt; moved: boolean }
   | { mode: 'resize'; id: string; orig: VRect; annot: Annotation; start: Pt; moved: boolean }
+  /** A callout's arrow tip, dragged on its own. */
+  | { mode: 'tip'; id: string; annot: Annotation; start: Pt; moved: boolean }
   | null;
 
 /** SVG overlay that displays a page's annotations and handles drawing/selection. */
@@ -75,31 +88,49 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   /** Pointer position for the stamp preview that follows the mouse. */
   const [hover, setHover] = useState<Pt | null>(null);
 
-  const drawing = DRAW_TOOLS.includes(tool) && (FIELD_TOOLS[tool] ? canDesign : tool === 'sign' ? canSign : tool === 'snapshot' ? canCopy : tool === 'zoom' ? true : editable);
+  const drawing = DRAW_TOOLS.includes(tool) && (FIELD_TOOLS[tool] || PLACEHOLDER_TOOLS[tool] ? canDesign : tool === 'sign' ? canSign : tool === 'snapshot' ? canCopy : tool === 'zoom' ? true : editable);
 
   /** Pointer position in view space (scale 1). */
   const viewPt = (e: { clientX: number; clientY: number }): Pt => {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
+  /** Pointer position for placing or drawing, snapped to guides, the grid and other objects (View › Snap). */
+  const placePt = (e: { clientX: number; clientY: number; ctrlKey?: boolean; metaKey?: boolean }): Pt =>
+    FREE_TOOLS.includes(tool) ? viewPt(e) : snapPagePoint(index, geom, viewPt(e), scale, e);
 
   // ------------------------------------------------------------ drawing
   /** Where the previous click of a polygon/polyline/cloud landed, to detect the closing double click. */
   const lastClick = useRef<Pt | null>(null);
   const inkFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(inkFrame.current), []);
+  /** The eraser stroke under way: where it was last, and whether it erased anything yet (one undo step). */
+  const erasing = useRef<{ last: Pt | null; changed: boolean } | null>(null);
+  const eraseTo = (p: Pt) => {
+    const st = erasing.current;
+    if (!st || !eraser) return;
+    eraser.eraseAlong(pageId, geom, st.last, p, styleFor('eraser').width / 2, st);
+    st.last = p;
+  };
+  useEffect(() => {
+    if (tool === 'eraser' && !eraser) void loadEraser();
+  }, [tool]);
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
     // Once a pen has been used, fingers scroll and zoom instead (see penInput).
     if (!drawing || e.button !== 0 || !fingerMayDraw(e)) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    const p = viewPt(e);
+    const p = placePt(e);
     zoomOut.current = e.altKey;
     if (tool === 'stamp' && pending) {
       placePendingStamp(p);
       return;
     }
     if (tool === 'ink') setDraft({ kind: 'ink', points: [p] });
+    else if (tool === 'eraser') {
+      erasing.current = { last: null, changed: false };
+      eraseTo(p);
+    }
     else if (PATH_TOOLS.includes(tool)) {
       // A click near the previous one (a double click) closes the shape.
       const prev = lastClick.current;
@@ -120,9 +151,15 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (drag.current) return onDragMove(e);
-    if (tool === 'stamp' && drawing) setHover(viewPt(e));
+    if (tool === 'stamp' && drawing) setHover(placePt(e));
+    if (tool === 'eraser' && drawing) {
+      const p = viewPt(e);
+      setHover(p);
+      eraseTo(p);
+      return;
+    }
     if (!draft) return;
-    const p = viewPt(e);
+    const p = draft.kind === 'ink' ? viewPt(e) : placePt(e);
     if (draft.kind === 'ink') {
       // Collect every point, redraw once per frame.
       draft.points.push(p);
@@ -139,6 +176,8 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   };
 
   const onPointerUp = (e: RPointerEvent) => {
+    endSnap();
+    erasing.current = null;
     if (drag.current) {
       // Apply the last position before letting go.
       cancelAnimationFrame(moveFrame.current);
@@ -216,6 +255,27 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     store.select({ pageId, id: a.id });
   }
 
+  /**
+   * A callout: the arrow points at `tip`, the box sits where the drag ended (beside it,
+   * on the side the drag went), or up and to the right of a plain click. Then typed into.
+   */
+  function placeCallout(tip: Pt, end: Pt | null) {
+    const store = useStore.getState();
+    const st = styleFor('callout');
+    // Room for two lines; it can be resized like any text box.
+    const [w, h] = [180, Math.round(st.fontSize * 1.2 * 2 + 10)];
+    const at = end ?? { x: tip.x + 48, y: tip.y - 48 };
+    const page = viewSize(geom);
+    const left = Math.max(0, Math.min(page.width - w, at.x >= tip.x ? at.x : at.x - w));
+    const top = Math.max(0, Math.min(page.height - h, at.y - h / 2));
+    const rect = viewRectToPdf(geom, { left, top, width: w, height: h });
+    const a: Annotation = { ...base('callout'), type: 'text', rect, rot: geom.rotation, text: '', fontSize: st.fontSize, border: true, callout: viewToPdf(geom, tip) };
+    store.addAnnotation(index, a);
+    store.setTool('select');
+    store.select({ pageId, id: a.id });
+    store.setEditing(a.id);
+  }
+
   function placePendingStamp(p: Pt) {
     const s = pending!;
     const store = useStore.getState();
@@ -258,6 +318,10 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     const dx = Math.abs(d.end.x - d.start.x);
     const dy = Math.abs(d.end.y - d.start.y);
     const click = dx < 3 && dy < 3;
+    if (tool === 'callout') {
+      placeCallout(d.start, click ? null : d.end);
+      return;
+    }
     if (tool === 'line' || tool === 'arrow') {
       if (click) return;
       store.addAnnotation(index, { ...base(tool), type: tool, width: st.width, p1: viewToPdf(geom, d.start), p2: viewToPdf(geom, d.end) });
@@ -272,6 +336,9 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     const defaults: Record<string, [number, number]> = {
       text: [200, 40], stamp: [160, 50], rect: [100, 70], ellipse: [100, 70], redact: [120, 20], sign: [200, 60],
       fieldText: [180, 22], fieldCheckbox: [14, 14], fieldRadio: [14, 14], fieldDropdown: [140, 22], fieldList: [140, 60],
+      fieldDate: [120, 22], fieldImage: [120, 90],
+      // As PLACEHOLDER_SIZE in lib/placeholders (loaded on demand).
+      placeholderSignature: [180, 40], placeholderInitials: [60, 26], placeholderDate: [110, 22], placeholderName: [180, 22],
     };
     if (tool === 'zoom') {
       if (click) zoomAt(index, d.start, zoomOut.current ? 1 / 1.25 : 1.25);
@@ -297,6 +364,12 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
       const r = square && !click ? viewRectToPdf(geom, { ...box, width: Math.min(box.width, box.height), height: Math.min(box.width, box.height) }) : rect;
       store.setTool('select');
       addField(fieldKind, index, r);
+      return;
+    }
+    const placeholder = PLACEHOLDER_TOOLS[tool];
+    if (placeholder) {
+      store.setTool('select');
+      addPlaceholder(placeholder, index, rect);
       return;
     }
     switch (tool) {
@@ -385,7 +458,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
   }, [annots, pageId, index]);
 
   // ------------------------------------------------------------ selecting / moving
-  const startDrag = (e: RPointerEvent | PointerEvent, a: Annotation, mode: 'move' | 'resize') => {
+  const startDrag = (e: RPointerEvent | PointerEvent, a: Annotation, mode: 'move' | 'resize' | 'tip') => {
     if (tool !== 'select' || e.button !== 0) return;
     e.stopPropagation();
     useStore.getState().select({ pageId, id: a.id });
@@ -396,15 +469,17 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     drag.current =
       mode === 'move'
         ? { mode, id: a.id, orig: a, start, moved: false }
-        : { mode, id: a.id, orig: viewBounds(a, geom), annot: a, start, moved: false };
+        : mode === 'tip'
+          ? { mode, id: a.id, annot: a, start, moved: false }
+          : { mode, id: a.id, orig: viewBounds(a, geom), annot: a, start, moved: false };
   };
 
   // Pointer moves can come faster than frames: apply the latest one once per frame.
-  const pendingMove = useRef<{ clientX: number; clientY: number; shiftKey: boolean } | null>(null);
+  const pendingMove = useRef<{ clientX: number; clientY: number; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean } | null>(null);
   const moveFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(moveFrame.current), []);
   function onDragMove(e: RPointerEvent) {
-    pendingMove.current = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey };
+    pendingMove.current = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey };
     if (moveFrame.current) return;
     moveFrame.current = requestAnimationFrame(() => {
       moveFrame.current = 0;
@@ -413,7 +488,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     });
   }
 
-  function applyDragMove(e: { clientX: number; clientY: number; shiftKey: boolean }) {
+  function applyDragMove(e: { clientX: number; clientY: number; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
     const d = drag.current!;
     const p = viewPt(e);
     if (!d.moved) {
@@ -422,11 +497,28 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
       d.moved = true;
     }
     const store = useStore.getState();
+    if (d.mode === 'tip') {
+      // The arrow's tip snaps like any point placed on the page.
+      store.updateAnnotation(pageId, d.id, { callout: viewToPdf(geom, snapPagePoint(index, geom, p, scale, e, { annotation: d.id })) }, { history: false });
+      return;
+    }
     if (d.mode === 'move') {
+      // Its edges or middle line up with guides, the grid and other objects nearby.
+      const b = viewBounds(d.orig, geom);
+      const shift = snapMovedBox(index, geom, { ...b, left: b.left + p.x - d.start.x, top: b.top + p.y - d.start.y }, scale, e, { annotation: d.id });
+      p.x += shift.x;
+      p.y += shift.y;
       const a0 = viewToPdf(geom, d.start);
       const a1 = viewToPdf(geom, p);
-      store.updateAnnotation(pageId, d.id, translatePatch(d.orig, a1.x - a0.x, a1.y - a0.y), { history: false });
+      const patch = translatePatch(d.orig, a1.x - a0.x, a1.y - a0.y);
+      // A callout's box moves, its arrow keeps pointing where it did.
+      if (d.orig.type === 'text') delete (patch as { callout?: Pt }).callout;
+      store.updateAnnotation(pageId, d.id, patch, { history: false });
     } else {
+      // The corner being dragged lines up with guides, the grid and other objects nearby.
+      const corner = snapPagePoint(index, geom, { x: d.orig.left + d.orig.width + p.x - d.start.x, y: d.orig.top + d.orig.height + p.y - d.start.y }, scale, e, { annotation: d.id });
+      p.x = corner.x - d.orig.left - d.orig.width + d.start.x;
+      p.y = corner.y - d.orig.top - d.orig.height + d.start.y;
       const v = { ...d.orig, width: d.orig.width + p.x - d.start.x, height: d.orig.height + p.y - d.start.y };
       // Pictures, signatures and stamps keep their proportions (Shift: freely); shapes and
       // text boxes the other way round, as usual.
@@ -470,6 +562,8 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
     page.addEventListener('pointerdown', onDown);
     // Escape abandons a partly drawn polygon/polyline/cloud, or a move/resize in progress.
     const onCancel = () => {
+      endSnap();
+      erasing.current = null;
       setDraft(null);
       lastClick.current = null;
       const d = drag.current;
@@ -510,7 +604,11 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onPointerLeave={() => setHover(null)}
+      style={tool === 'eraser' && drawing ? { cursor: 'none' } : undefined}
+      onPointerLeave={() => {
+        setHover(null);
+        if (!drag.current && !draft) endSnap();
+      }}
       onDoubleClick={(e) => {
         // Here, not on the comment: the layer holds the pointer from the first click (dragging).
         if (tool !== 'select') return;
@@ -551,6 +649,7 @@ export const AnnotationLayer = memo(function AnnotationLayer({ index, pageId, ge
         </g>
       )}
       {tool === 'stamp' && drawing && hover && !draft && <StampPreview at={hover} scale={S} pending={pending} geom={geom} />}
+      {tool === 'eraser' && drawing && hover && <circle className="eraser-ring" cx={hover.x * S} cy={hover.y * S} r={(styleFor('eraser').width / 2) * S} fill="rgba(255,255,255,0.35)" stroke="#555" strokeWidth={1} strokeDasharray="3 2" pointerEvents="none" />}
     </svg>
   );
 });
@@ -683,6 +782,15 @@ function DraftShape({ draft, tool, scale: S }: { draft: NonNullable<Draft>; tool
       </g>
     );
   }
+  if (tool === 'callout') {
+    // The arrow from where it points to where the box goes.
+    return (
+      <g className="draft" stroke={st.color} strokeWidth={CALLOUT_WIDTH * S} fill="none">
+        <line x1={start.x * S} y1={start.y * S} x2={end.x * S} y2={end.y * S} />
+        <path d={arrowHead(end.x * S, end.y * S, start.x * S, start.y * S, 7 * S)} />
+      </g>
+    );
+  }
   if (tool === 'line' || tool === 'arrow') {
     return (
       <g className="draft" stroke={st.color} strokeWidth={st.width * S} strokeLinecap="round" fill="none">
@@ -702,7 +810,7 @@ function DraftShape({ draft, tool, scale: S }: { draft: NonNullable<Draft>; tool
 /** Annotations whose proportions resizing keeps unless Shift is held. */
 const KEEP_RATIO = new Set<Annotation['type']>(['image', 'stamp']);
 
-function Selection({ a, geom, scale: S, onResize }: { a?: Annotation; geom: PageGeom; scale: number; onResize: (e: RPointerEvent, a: Annotation, mode: 'move' | 'resize') => void }) {
+function Selection({ a, geom, scale: S, onResize }: { a?: Annotation; geom: PageGeom; scale: number; onResize: (e: RPointerEvent, a: Annotation, mode: 'move' | 'resize' | 'tip') => void }) {
   if (!a) return null;
   const v = viewBounds(a, geom);
   const pad = 3;
@@ -712,6 +820,10 @@ function Selection({ a, geom, scale: S, onResize }: { a?: Annotation; geom: Page
       {hasRect(a) && (
         <rect className="handle annot" x={(v.left + v.width) * S - 5} y={(v.top + v.height) * S - 5} width={10} height={10} onPointerDown={(e) => onResize(e, a, 'resize')} />
       )}
+      {a.type === 'text' && a.callout && (() => {
+        const tip = pdfToView(geom, a.callout);
+        return <circle className="handle annot callout-tip" cx={tip.x * S} cy={tip.y * S} r={5} style={{ cursor: 'crosshair' }} onPointerDown={(e) => onResize(e, a, 'tip')} />;
+      })()}
     </g>
   );
 }
@@ -821,11 +933,26 @@ const AnnotShape = memo(function AnnotShape({ a, pageId, geom, scale: S, editing
       if (!editing && keepsAppearance(a)) return <ForeignStamp a={{ ...a, rot: 0 }} geom={geom} scale={S} />;
       const fg = frameGeom(geom, a.rot);
       const v = pdfRectToView(fg, a.rect);
-      return (
+      const box = (
         <g transform={`matrix(${frameMatrix(geom, fg, S).join(' ')})`}>
           <foreignObject x={v.left} y={v.top} width={v.width} height={v.height} opacity={a.opacity}>
             <TextBox a={a} pageId={pageId} scale={1} editing={editing} />
           </foreignObject>
+        </g>
+      );
+      const line = a.callout ? calloutLine(a.rect, a.callout) : [];
+      if (!line.length) return box;
+      // A callout: the line and its arrow, drawn as in the saved file (see appearance).
+      const pts = line.map(view).map((q) => `${q.x},${q.y}`).join(' ');
+      const head = [calloutArrow(line[1], line[0], CALLOUT_WIDTH)[0], line[0], calloutArrow(line[1], line[0], CALLOUT_WIDTH)[1]].map(view).map((q) => `${q.x},${q.y}`).join(' ');
+      return (
+        <g>
+          <g opacity={a.opacity} fill="none" stroke={a.color} strokeWidth={CALLOUT_WIDTH * S} strokeLinejoin="round">
+            <polyline points={pts} />
+            <polyline points={head} />
+            <polyline points={pts} stroke="transparent" strokeWidth={8} />
+          </g>
+          {box}
         </g>
       );
     }
@@ -897,6 +1024,8 @@ function TextBox({ a, pageId, scale, editing }: { a: Extract<Annotation, { type:
     lineHeight: 1.2,
     padding: 4 * scale,
     border: a.border ? `${scale}px solid ${a.color}` : undefined,
+    // A callout covers what is under its box (as in Acrobat and PDF-XChange), so it can be read.
+    background: a.callout ? '#ffffff' : undefined,
   };
   useEffect(() => {
     if (editing) ref.current?.focus();

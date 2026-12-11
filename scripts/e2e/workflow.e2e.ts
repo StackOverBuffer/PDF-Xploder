@@ -153,7 +153,10 @@ describe('open, comment, fill, save, reopen, sign', () => {
     await ribbonTab(page, 'Protect');
     await page.getByRole('button', { name: 'Sign invisibly', exact: true }).click();
     const dialog = page.locator('.modal').filter({ hasText: 'Sign with a certificate' });
-    await dialog.locator('input[type="file"]').setInputFiles(SIGNER_P12);
+    const chooser = page.waitForEvent('filechooser');
+    await dialog.getByRole('button', { name: 'Choose file…', exact: true }).click();
+    await (await chooser).setFiles(SIGNER_P12);
+    await dialog.getByText('signer.p12').waitFor();
     await dialog.locator('input[type="password"]').fill(SIGNER_PASSWORD);
     await dialog.getByRole('button', { name: 'Open', exact: true }).click();
     await dialog.locator('.identity').waitFor();

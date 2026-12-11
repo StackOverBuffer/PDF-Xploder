@@ -18,6 +18,7 @@ import {
   PDFString,
   PDFTextField,
   type PDFField,
+  type PDFFont,
   degrees,
   drawObject,
   popGraphicsState,
@@ -419,10 +420,31 @@ import { addInsertedFileBookmark, copiedOutline, outlineOf } from './outline';
 import { loadForEdit } from './pageTree';
 export type { FieldValue };
 
+/**
+ * Sets a text field's value as other readers let it be filled in: a maximum length of 0 (or
+ * less), which Acrobat and pdf.js treat as no limit, is dropped, and a value longer than a real
+ * limit (from a form script or imported data) is cut to it. pdf-lib would refuse either, and
+ * the whole save with it.
+ */
+export function setFieldText(f: PDFTextField, text: string) {
+  const max = f.getMaxLength();
+  if (max !== undefined && max <= 0) f.acroField.dict.delete(PDFName.of('MaxLen'));
+  else if (max !== undefined && text.length > max) text = text.slice(0, max);
+  f.setText(text);
+}
+
 export async function setFormValues(
   bytes: Uint8Array,
   values: Record<string, FieldValue>,
-  opts: { flatten?: boolean } = {},
+  opts: {
+    flatten?: boolean;
+    /**
+     * Text fields' values as their format scripts show them ("1,234.50 €" for 1234.5): drawn
+     * in the fields' appearances, so other readers, print and flattening show them so, while
+     * the value stays the plain one, as Acrobat saves it.
+     */
+    display?: Record<string, string>;
+  } = {},
 ): Promise<Uint8Array> {
   const doc = await load(bytes);
   const form = doc.getForm();
@@ -430,14 +452,16 @@ export async function setFormValues(
   dropXfa(doc);
   for (const [name, value] of Object.entries(values)) {
     const f = form.getField(name);
-    if (f instanceof PDFTextField) f.setText(String(value));
+    if (f instanceof PDFTextField) setFieldText(f, String(value));
     else if (f instanceof PDFCheckBox) (value ? f.check() : f.uncheck());
     else if (f instanceof PDFRadioGroup) (value ? f.select(String(value)) : f.clear());
     else if (f instanceof PDFDropdown) (value ? f.select(String(value)) : f.clear());
     else if (f instanceof PDFOptionList) f.select(Array.isArray(value) ? value : [String(value)]);
   }
   // Helvetica only covers WinAnsi; use Noto Sans for appearances when values need more.
-  const needsUnicode = Object.values(values).some((v) => [v].flat().some((x) => typeof x === 'string' && /[^\x00-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(x)));
+  const display = opts.display ?? {};
+  const needsUnicode = [...Object.values(values), ...Object.values(display)].some((v) => [v].flat().some((x) => typeof x === 'string' && /[^\x00-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/.test(x)));
+  let unicodeFont: PDFFont | undefined;
   if (needsUnicode) {
     const fontBytes = await loadFontBytes('sans');
     if (fontBytes) {
@@ -453,7 +477,8 @@ export async function setFormValues(
           /* the whole font */
         }
       }
-      form.updateFieldAppearances(await doc.embedFont(sansBytes, { subset: false }));
+      unicodeFont = await doc.embedFont(sansBytes, { subset: false });
+      form.updateFieldAppearances(unicodeFont);
       // Values Noto Sans cannot show (✓, Chinese, Japanese, Korean…) get the first font
       // that has all their characters, cut down to the characters of the values using it.
       const byFont = new Map<FontKey, { bytes: Uint8Array; fields: PDFField[]; text: string }>();
@@ -478,6 +503,22 @@ export async function setFormValues(
         for (const f of fields) (f as PDFTextField).updateAppearances(font);
       }
     }
+  }
+  for (const [name, text] of Object.entries(display)) {
+    const f = form.getFieldMaybe(name);
+    if (!(f instanceof PDFTextField) || !(name in values) || text === String(values[name])) continue;
+    const value = String(values[name]);
+    try {
+      f.setText(text);
+      f.updateAppearances(unicodeFont ?? form.getDefaultFont());
+    } catch {
+      // Longer than the field allows (its maximum length): the plain value's appearance.
+      setFieldText(f, value);
+      continue;
+    }
+    // The value itself stays the plain one; the appearance just drawn is kept on save.
+    f.acroField.setValue(PDFHexString.fromText(value));
+    form.markFieldAsClean(f.ref);
   }
   if (opts.flatten) form.flatten();
   return save(doc);
@@ -569,10 +610,13 @@ export async function importForEditing(
   return { bytes: await save(doc), annotations: res.annotations, count: res.count };
 }
 
-/** Replace pages with full-page images (used for secure redaction). Images are PNG bytes in view orientation. */
+/**
+ * Replace pages with full-page images (secure redaction, rasterising, straightened photos).
+ * Images are PNG or JPEG bytes in view orientation; `size` gives the page a new size in points.
+ */
 export async function replacePagesWithImages(
   bytes: Uint8Array,
-  images: { index: number; png: Uint8Array }[],
+  images: { index: number; png?: Uint8Array; jpg?: Uint8Array; size?: { width: number; height: number } }[],
 ): Promise<{ bytes: Uint8Array; removedFields: string[] }> {
   const doc = await load(bytes);
   const redacted = new Set(images.map(({ index }) => doc.getPage(index).ref.toString()));
@@ -602,9 +646,10 @@ export async function replacePagesWithImages(
       for (let k = widgets.length - 1; k >= 0; k--) if (hit[k]) field.acroField.removeWidget(k);
     }
   }
-  for (const { index, png } of images) {
+  for (const { index, png, jpg, size } of images) {
     const page = doc.getPage(index);
-    const vs = viewSize(geomOf(page));
+    // A new size (a straightened photo) or the page's size as shown.
+    const vs = size ?? viewSize(geomOf(page));
     // The same page object with new content, so bookmarks, links and named destinations
     // that point at the page keep working. Every other entry goes: thumbnails, actions,
     // piece info and the annotations (links, widgets) could all leak what was on it.
@@ -616,7 +661,7 @@ export async function replacePagesWithImages(
     // pdf-lib remembers the old content stream and normalisation per page: start afresh.
     (node as unknown as { normalized: boolean }).normalized = false;
     Object.assign(page as unknown as Record<string, unknown>, { contentStream: undefined, contentStreamRef: undefined });
-    const img = await doc.embedPng(png);
+    const img = jpg ? await doc.embedJpg(jpg) : await doc.embedPng(png!);
     page.drawImage(img, { x: 0, y: 0, width: vs.width, height: vs.height });
   }
   if (fieldRemoved) dropXfa(doc);

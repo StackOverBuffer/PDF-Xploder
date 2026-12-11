@@ -1,6 +1,6 @@
 /**
- * Comments and form data as FDF and XFDF files, the formats Acrobat (Comment → Import /
- * Export, Prepare Form → Import / Export data) and other editors exchange them in.
+ * Comments and form data as FDF and XFDF files, the formats Acrobat (Comment › Import /
+ * Export, Prepare Form › Import / Export data) and other editors exchange them in.
  *
  * Both directions go through native annotation dictionaries, so the existing reading and
  * writing code does the conversion to and from the model (annotIO):

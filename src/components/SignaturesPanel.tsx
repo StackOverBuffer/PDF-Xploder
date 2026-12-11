@@ -4,7 +4,7 @@ import { useCan, usePermState } from '../store/permissions';
 import type { SigStatus } from '../lib/signature';
 import { useDialog } from './Dialogs';
 import { ACTION_LABELS, allowed, type Action } from '../store/permissions';
-import { tf, useLang, useT } from '../lib/i18n';
+import { formatDate, formatDateTime, tf, useLang, useT } from '../lib/i18n';
 
 /** Labels are English translation keys. */
 export const STATUS: Record<SigStatus, { label: string; icon: typeof ShieldCheck; cls: string }> = {
@@ -39,11 +39,11 @@ export function SignaturesPanel() {
                 </div>
                 <div className="comment-text">{t(sig.detail)}</div>
                 <dl className="sig-details small">
-                  {sig.signedAt && <><dt>{t('Signed')}</dt><dd>{sig.signedAt.toLocaleString()}</dd></>}
+                  {sig.signedAt && <><dt>{t('Signed')}</dt><dd>{formatDateTime(sig.signedAt)}</dd></>}
                   {sig.reason && <><dt>{t('Reason')}</dt><dd>{sig.reason}</dd></>}
                   {sig.location && <><dt>{t('Location')}</dt><dd>{sig.location}</dd></>}
                   {sig.issuer && <><dt>{t('Issuer')}</dt><dd>{sig.issuer}{sig.selfSigned ? ` (${t('self-signed')})` : ''}</dd></>}
-                  {sig.certValidTo && <><dt>{t('Certificate')}</dt><dd>{t('valid')} {sig.certValidFrom?.toLocaleDateString()} – {sig.certValidTo.toLocaleDateString()}</dd></>}
+                  {sig.certValidTo && <><dt>{t('Certificate')}</dt><dd>{t('valid')} {(sig.certValidFrom && formatDate(sig.certValidFrom))} – {formatDate(sig.certValidTo)}</dd></>}
                   {sig.algorithm && <><dt>{t('Algorithm')}</dt><dd>{sig.algorithm}</dd></>}
                   <dt>{t('Field')}</dt><dd>{sig.fieldName}{sig.page !== undefined ? ` · ${tf('page {n}', { n: sig.page + 1 })}` : ` · ${t('invisible')}`}</dd>
                 </dl>

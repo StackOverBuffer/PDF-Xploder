@@ -9,7 +9,7 @@
  * and removing them keeps the rest of the line exactly where it was (each removed glyph
  * becomes a gap of its own width).
  */
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, PDFStream, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream, type PDFPage } from '@cantoo/pdf-lib';
 import { readPage, writePage, type PageContent } from './content/page';
 import { boxOf } from './content/glyphs';
 import { maxScale, mul } from './content/matrix';
@@ -17,6 +17,7 @@ import { isName, isStr, str, type Op, type Operand } from './content/syntax';
 import type { ContentObject, TextRun } from './content/objects';
 import type { FontInfo } from './content/fonts';
 import type { Rect } from './types';
+import { layerVisibility } from './layers';
 
 export type HiddenKind =
   /** Under a filled box or picture drawn over it in the page content. */
@@ -169,12 +170,8 @@ function pageFacts(page: PDFPage, doc: PDFDocument) {
     const mask = d.lookup(N('ImageMask'));
     return d.has(N('SMask')) || d.has(N('Mask')) || (mask !== undefined && mask.toString() === 'true');
   };
-  // Layers switched off in the default view.
-  const off = new Set<string>();
-  const oc = doc.catalog.lookup(N('OCProperties'));
-  const d = oc instanceof PDFDict ? oc.lookup(N('D')) : undefined;
-  const offArr = d instanceof PDFDict ? d.lookup(N('OFF')) : undefined;
-  if (offArr instanceof PDFArray) for (const r of offArr.asArray()) if (r instanceof PDFRef) off.add(r.toString());
+  // Layers switched off in the default view (with /BaseState OFF, every layer not in /ON).
+  const off = new Set([...layerVisibility(doc)].filter(([, shown]) => !shown).map(([ref]) => ref));
   return { fillAlpha, softMask, imageSeeThrough, off };
 }
 

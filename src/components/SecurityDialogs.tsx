@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { ShieldCheck, KeyRound, FileKey2, Check, X as XIcon } from 'lucide-react';
-import { useStore } from '../store/store';
+import { isDefaultAuthor, useStore } from '../store/store';
 import { signDocument } from '../store/commands';
 import { ACTION_LABELS, allowed, type Action, usePermState } from '../store/permissions';
 import { ALL_PERMISSIONS, allPermissionsGranted, type Algorithm, type Permissions, type SecuritySettings } from '../lib/security';
 import { createTestCertificate, readP12, type Identity } from '../lib/signature';
-import { downloadBlob, fileBytes } from '../lib/download';
+import { downloadBlob, fileBytes, pickFile } from '../lib/download';
 import type { Rect } from '../lib/types';
 import { CheckRow, Modal } from './Dialogs';
-import { tf, tr, useT } from '../lib/i18n';
+import { formatDate, tf, tr, useT } from '../lib/i18n';
 
 function UnlockForm({ onDone }: { onDone: () => void }) {
   const [pw, setPw] = useState('');
@@ -43,7 +43,7 @@ function LiftWithoutPassword({ onDone }: { onDone: () => void }) {
       <p className="small">{t('PDF permissions are not encryption: the restrictions are a request by the author that PDF software honours. PDF-Xploder can lift them for this session without the permissions password.')}</p>
       <p className="small">{t('The author set these restrictions on purpose. Circumventing protection of copyrighted works can be unlawful (in Germany § 95a UrhG). Only continue for your own documents or with the rights holder’s permission.')}</p>
       <CheckRow indent={false} checked={entitled} onChange={setEntitled}>{t('I am entitled to edit this document (e.g. it is my own, or the rights holder agreed).')}</CheckRow>
-      <p className="muted small">{t('Saving keeps the original encryption and restrictions unless you change the security under Protect → Password.')}</p>
+      <p className="muted small">{t('Saving keeps the original encryption and restrictions unless you change the security under Protect › Password.')}</p>
       <div className="row">
         <span />
         <button
@@ -274,11 +274,13 @@ export function SecurityDialog({ close }: { close: () => void }) {
 export interface SignPlacement {
   page: number;
   rect: Rect;
+  /** An empty signature field (a "Sign here" placeholder) to sign in. */
+  field?: string;
 }
 
 function TestCertificateForm({ onCreated }: { onCreated: (p12: Uint8Array, password: string, name: string) => void }) {
   const author = useStore.getState().author;
-  const [name, setName] = useState(author === 'Guest' ? '' : author);
+  const [name, setName] = useState(isDefaultAuthor(author) ? '' : author);
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
@@ -317,6 +319,8 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
   const [location, setLocation] = useState('');
   const [contactInfo, setContact] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  // The file would be saved encrypted, which signing cannot do yet: say so before a certificate is picked.
+  const encrypted = useStore((s) => (s.securityChanged ? !!s.security : !!s.keepEncryption));
 
   const load = async (bytes = p12, pw = password) => {
     setError('');
@@ -342,19 +346,22 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
       title={t('Sign with a certificate')}
       wide
       onClose={close}
-      footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!identity} onClick={sign}><FileKey2 size={14} /> {t('Sign and save')}</button></>}
+      footer={<><button onClick={close}>{t('Cancel')}</button><button className="primary" disabled={!identity || encrypted} onClick={sign}><FileKey2 size={14} /> {t('Sign and save')}</button></>}
     >
-      <label className="row"><span>{t('Certificate')}</span>
-        <input type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const bytes = await fileBytes(f);
-          setP12(bytes);
-          setFileName(f.name);
-          setIdentity(null);
-        }} />
-      </label>
-      {fileName && <p className="muted small">{fileName}</p>}
+      {encrypted && <p className="warn-text small">{t('Remove password protection before signing (signing encrypted files is not supported yet).')}</p>}
+      <div className="row"><span>{t('Certificate')}</span>
+        <div className="file-pick">
+          <button onClick={async () => {
+            const [f] = await pickFile('.p12,.pfx,application/x-pkcs12');
+            if (!f) return;
+            const bytes = await fileBytes(f);
+            setP12(bytes);
+            setFileName(f.name);
+            setIdentity(null);
+          }}>{t('Choose file…')}</button>
+          <span className="muted small">{fileName || t('No file chosen')}</span>
+        </div>
+      </div>
       <label className="row"><span>{t('Password')}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => {
         // Enter opens the certificate; it must not also press Sign and save.
         if (e.key === 'Enter') { e.preventDefault(); load(); }
@@ -363,7 +370,7 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
       {identity && (
         <div className="identity">
           <b>{identity.name}</b>{identity.email ? ` <${identity.email}>` : ''}
-          <div className="muted small">{tf('Issued by {issuer}', { issuer: identity.issuer })}{identity.issuer === identity.name ? ` (${t('self-signed')})` : ''} · {t('valid')} {identity.notBefore.toLocaleDateString()} – {identity.notAfter.toLocaleDateString()}</div>
+          <div className="muted small">{tf('Issued by {issuer}', { issuer: identity.issuer })}{identity.issuer === identity.name ? ` (${t('self-signed')})` : ''} · {t('valid')} {formatDate(identity.notBefore)} – {formatDate(identity.notAfter)}</div>
           {expired && <div className="warn-text small">{t('This certificate is not valid today.')}</div>}
         </div>
       )}
@@ -373,7 +380,7 @@ export function SignDialog({ close, placement }: { close: () => void; placement?
       <label className="row"><span>{t('Location')}</span><input value={location} onChange={(e) => setLocation(e.target.value)} /></label>
       <label className="row"><span>{t('Contact')}</span><input value={contactInfo} onChange={(e) => setContact(e.target.value)} /></label>
       <p className="muted small">
-        {placement ? tf('A visible signature is placed on page {n} where you drew it.', { n: placement.page + 1 }) : t('Invisible signature. To show it on a page, use Protect → Sign and drag a box.')}{' '}
+        {placement?.field ? tf('The signature goes into the field “{name}” on page {n}.', { name: placement.field, n: placement.page + 1 }) : placement ? tf('A visible signature is placed on page {n} where you drew it.', { n: placement.page + 1 }) : t('Invisible signature. To show it on a page, use Protect › Sign and drag a box.')}{' '}
         {t('The signed file is downloaded and reopened; existing signatures stay valid.')}
       </p>
     </Modal>

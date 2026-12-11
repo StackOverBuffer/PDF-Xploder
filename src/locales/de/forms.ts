@@ -1,0 +1,47 @@
+/** German strings of the date fields, image fields and tab order (Form tab). Keys are the English text. */
+const DE: Record<string, string> = {
+  'Image field': 'Bildfeld',
+  'Tab order': 'Tab-Reihenfolge',
+  'A text field with a date picker': 'Ein Textfeld mit Kalender zur Datumsauswahl',
+  'A field that people fill in with a picture': 'Ein Feld, in das beim Ausfüllen ein Bild eingefügt wird',
+  'Set the order the Tab key moves through the fields': 'Festlegen, in welcher Reihenfolge die Tabulatortaste durch die Felder springt',
+  'Date field tool': 'Werkzeug Datumsfeld',
+  'Image field tool': 'Werkzeug Bildfeld',
+  'Drag a box for the new date field.': 'Ziehen Sie einen Rahmen für das neue Datumsfeld auf.',
+  'Drag a box for the new image field.': 'Ziehen Sie einen Rahmen für das neue Bildfeld auf.',
+  'Click to replace the image': 'Klicken, um das Bild zu ersetzen',
+  'Click to choose an image': 'Klicken, um ein Bild auszuwählen',
+  'Choose a date': 'Datum auswählen',
+  'None (any text)': 'Keines (beliebiger Text)',
+  'Date (with date picker)': 'Datum (mit Kalender)',
+  'Date format': 'Datumsformat',
+  'People filling in the form click the field to choose a picture. Acrobat and other PDF readers show it too.':
+    'Beim Ausfüllen klickt man auf das Feld und wählt ein Bild aus. Acrobat und andere PDF-Programme zeigen es ebenfalls an.',
+  'Choose image…': 'Bild auswählen…',
+  'Remove image': 'Bild entfernen',
+  'Adding image…': 'Bild wird eingefügt…',
+  'Removing image…': 'Bild wird entfernt…',
+  'Changing tab order…': 'Tab-Reihenfolge wird geändert…',
+  'Tab order on page {n}': 'Tab-Reihenfolge auf Seite {n}',
+  'By rows (left to right, top to bottom)': 'Nach Zeilen (von links nach rechts, von oben nach unten)',
+  'By columns (top to bottom, left to right)': 'Nach Spalten (von oben nach unten, von links nach rechts)',
+  'By document structure': 'Nach Dokumentstruktur',
+  'As listed (set by hand)': 'Wie aufgelistet (manuell)',
+  'Show tab numbers on the fields': 'Tab-Nummern an den Feldern anzeigen',
+  'Earlier in the tab order': 'In der Tab-Reihenfolge nach vorn',
+  'Later in the tab order': 'In der Tab-Reihenfolge nach hinten',
+  'Move {name} up': '{name} nach oben verschieben',
+  'Move {name} down': '{name} nach unten verschieben',
+  'Moving a field up or down switches this page to “As listed”.': 'Wenn Sie ein Feld nach oben oder unten verschieben, gilt für diese Seite „Wie aufgelistet“.',
+  // Fill & Sign › Placeholder
+  Placeholder: 'Platzhalter',
+  'Mark where the recipient signs, initials, dates or writes their name. Saved as form fields, so Acrobat shows them too.':
+    'Markieren, wo der Empfänger unterschreibt, paraphiert, das Datum oder seinen Namen einträgt. Wird als Formularfeld gespeichert, daher auch in Acrobat sichtbar.',
+  'Sign here': 'Hier unterschreiben',
+  'Adding placeholder…': 'Platzhalter wird eingefügt…',
+  'Added the form field “{name}”. To move, resize or delete it: Form › Edit form.': 'Formularfeld „{name}“ eingefügt. Verschieben, Größe ändern oder löschen: Formular › Formular bearbeiten.',
+  'Click to sign here': 'Klicken, um hier zu unterschreiben',
+  'The signature goes into the field “{name}” on page {n}.': 'Die Signatur kommt in das Feld „{name}“ auf Seite {n}.',
+};
+
+export default DE;

@@ -210,7 +210,7 @@ export function toolPermission(tool: Tool) {
   if (tool === 'select' || tool === 'selectText' || tool === 'hand' || tool === 'content' || tool === 'zoom') return null;
   if (tool === 'snapshot') return 'copy' as const;
   if (tool === 'sign') return 'fillForms' as const;
-  if (tool.startsWith('field')) return 'designForms' as const;
+  if (tool.startsWith('field') || tool.startsWith('placeholder')) return 'designForms' as const;
   if (tool.startsWith('content')) return 'modify' as const;
   return 'annotate' as const;
 }

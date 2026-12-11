@@ -25,6 +25,7 @@
     "src/lib/barcode",
     "src/lib/printLayout",
     "src/lib/formDetect",
+    "src/lib/placeholders",
     "src/store/fieldDetect",
     "src/components/FieldDetect",
     "src/locales/de/",
@@ -34,6 +35,12 @@
     "src/lib/content/fonts",
     "src/lib/content/ops",
     "node_modules/@cantoo/pdf-lib/dist/standard-fonts",
+    "standard-fonts/Courier",
+    "standard-fonts/Helvetica",
+    "standard-fonts/Times-",
+    "standard-fonts/Symbol",
+    "standard-fonts/ZapfDingbats",
+    "node_modules/html-entities",
     "src/lib/content/paragraph",
     "src/lib/content/reflow",
     "src/store/paragraphCommands",
@@ -49,6 +56,8 @@
     "src/components/PropertiesTabs",
     "src/components/ScanCleanupDialog",
     "src/store/scanCommands",
+    "src/components/StraightenDialog",
+    "src/store/photoCommands",
     "dictionar",
     "node_modules/nspell",
     "hunspell",
@@ -73,7 +82,13 @@
     "src/components/ContentProperties",
     "src/components/FieldProperties",
     "src/components/OrganizeTab",
-    "src/components/BookmarksTab"
+    "src/components/BookmarksTab",
+    "src/components/Rulers",
+    "src/components/PageGuides",
+    "src/store/formScripts.ts",
+    "src/lib/formScripts/engine",
+    "src/lib/formScripts/worker",
+    "pdf.sandbox"
   ],
   "allowedWhenIdle": [
     "src/locales/de/"
@@ -95,7 +110,7 @@
       "scrollSettleMs": 1000,
       "searchMs": 1000,
       "saveMs": 4500,
-      "peakMemoryMB": 5000
+      "peakMemoryMB": 4300
     }
   }
 }

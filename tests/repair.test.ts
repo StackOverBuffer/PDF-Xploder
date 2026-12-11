@@ -76,7 +76,7 @@ describe('repairPdf', () => {
     const { bytes, report } = await repairPdf(bytesOf(damaged));
     expect(report.xrefBroken).toBe(true);
     expect(report.xrefEntriesWrong).toBeGreaterThan(3);
-    expect(describeRepair(report)[0]).toMatch(/^The index pointed to the wrong place for \d+ object\(s\)/);
+    expect(describeRepair(report)[0]).toMatch(/^The index pointed to the wrong place for \d+ objects?:/);
     await expectSound(bytes);
   });
 
@@ -202,10 +202,10 @@ describe('repairPdf', () => {
     expect(lines).toEqual([
       '12 bytes of junk before the PDF header were removed.',
       'The file was cut off before its end.',
-      'The index pointed to the wrong place for 4 object(s): it has been rebuilt.',
-      '2 stream length(s) corrected.',
-      '1 stream(s) cut off: the data that was there is kept.',
-      '1 object(s) could not be read and were left out.',
+      'The index pointed to the wrong place for 4 objects: it has been rebuilt.',
+      '2 stream lengths corrected.',
+      '1 stream cut off: the data that was there is kept.',
+      '1 object could not be read and was left out.',
     ]);
   });
 });

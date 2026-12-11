@@ -1,6 +1,8 @@
 /** German strings: themes, preferences, progress and other finishing touches. Keys are the English text. */
 const DE: Record<string, string> = {
   'All tabs': 'Alle Registerkarten',
+  Ribbon: 'Menüband',
+  'Ribbon tabs (when a tab has focus)': 'Registerkarten des Menübands (wenn eine Registerkarte den Fokus hat)',
   Interface: 'Oberfläche',
   Theme: 'Design',
   'Light or dark interface': 'Helle oder dunkle Oberfläche',
@@ -13,7 +15,7 @@ const DE: Record<string, string> = {
   Appearance: 'Darstellung',
   Documents: 'Dokumente',
   'Zoom when opening': 'Zoom beim Öffnen',
-  'Restore open documents at the next start': 'Offene Dokumente beim nächsten Start wiederherstellen',
+  'Remember documents: reopen them at the next start': 'Dokumente merken: beim nächsten Start wieder öffnen',
   Window: 'Fenster',
   'Pane widths, open panes and the ribbon tab are remembered.': 'Breite und Auswahl der Seitenbereiche sowie die Registerkarte werden gespeichert.',
   'Reset layout': 'Layout zurücksetzen',
@@ -38,7 +40,7 @@ const DE: Record<string, string> = {
   'Draw your signature first.': 'Bitte zuerst unterschreiben.',
   'Choose an image first.': 'Bitte zuerst ein Bild auswählen.',
   'Could not place the signature': 'Die Unterschrift konnte nicht platziert werden',
-  'This places an image of your signature. For a certificate-based digital signature use Protect → Sign.': 'Hiermit wird ein Bild Ihrer Unterschrift platziert. Für eine digitale Signatur mit Zertifikat: Schützen → Signieren.',
+  'This places an image of your signature. For a certificate-based digital signature use Protect › Sign.': 'Hiermit wird ein Bild Ihrer Unterschrift platziert. Für eine digitale Signatur mit Zertifikat: Schützen › Signieren.',
   // selecting overlapping objects
   Group: 'Gruppe',
   // in-app questions
@@ -65,8 +67,7 @@ const DE: Record<string, string> = {
   'Open the popups of all comments that contain text': 'Die Popups aller Kommentare mit Text öffnen',
   'Open Popup': 'Popup öffnen',
   'Close Popup': 'Popup schließen',
-  'Open All Popups': 'Alle Popups öffnen',
-  'Close All Popups': 'Alle Popups schließen',
+  
   'Close popup': 'Popup schließen',
   'Add a comment…': 'Kommentar hinzufügen…',
   'Comment text': 'Kommentartext',
@@ -77,8 +78,8 @@ const DE: Record<string, string> = {
   Facing: 'Doppelseite',
   'Continuous facing': 'Doppelseite fortlaufend',
   'Cover page': 'Deckblatt',
-  Split: 'Teilen',
-  'No split': 'Nicht teilen',
+  Split: 'Aufteilen',
+  'No split': 'Nicht aufteilen',
   'Side by side': 'Nebeneinander',
   'One above the other': 'Übereinander',
   'One page at a time; the wheel turns the page at its end': 'Eine Seite nach der anderen; am Seitenende blättert das Mausrad weiter',
@@ -148,7 +149,7 @@ const DE: Record<string, string> = {
     'Kommentare, Formularfelder und Weblinks bleiben. Um auch Kommentare zu entfernen, reduzieren Sie sie zuerst; versteckten Text entfernen Sie mit Schwärzen.',
   'This document is digitally signed. Sanitizing it invalidates the signatures.': 'Dieses Dokument ist digital signiert. Durch das Bereinigen werden die Signaturen ungültig.',
   '{n} script(s)': '{n} Skript(e)', '{n} form submit or remote action(s)': '{n} Formularversand- oder externe Aktion(en)', '{n} attachment(s)': '{n} Anlage(n)',
-  '{n} hidden item(s)': '{n} versteckte(s) Element(e)', Removed: 'Entfernt',
+  '{n} hidden item(s)': '{n} versteckte[s|] Element(e)', Removed: 'Entfernt',
   'The metadata was kept, because the file is PDF/A, which requires it.': 'Die Metadaten wurden behalten, weil die Datei PDF/A ist und sie dort vorgeschrieben sind.',
   'Nothing to remove: the document has none of the chosen items.': 'Nichts zu entfernen: Das Dokument enthält keines der gewählten Elemente.',
   // PDF/A
@@ -196,8 +197,8 @@ const DE: Record<string, string> = {
   'The page tree was broken and has been rebuilt.': 'Der Seitenbaum war beschädigt und wurde neu aufgebaut.',
   '{n} stream length(s) corrected.': '{n} Stream-Länge(n) korrigiert.',
   '{n} stream(s) cut off: the data that was there is kept.': '{n} Stream(s) abgeschnitten: Die vorhandenen Daten bleiben erhalten.',
-  '{n} object(s) could not be read and were left out.': '{n} Objekt(e) waren unlesbar und wurden weggelassen.',
-  '{n} referenced object(s) are not in the file; viewers show them as empty.': '{n} referenzierte(s) Objekt(e) fehlen in der Datei; Betrachter zeigen sie als leer an.',
+  '{n} object(s) could not be read and [was|were] left out.': '{n} Objekt(e) [war|waren] unlesbar und [wurde|wurden] weggelassen.',
+  '{n} referenced object(s) [is|are] not in the file; viewers show [it|them] as empty.': '{n} referenzierte[s|] Objekt(e) [fehlt|fehlen] in der Datei; Betrachter zeigen [es|sie] als leer an.',
   'This file was damaged and has been repaired: {n} page(s) recovered. Save it to keep the repair.': 'Diese Datei war beschädigt und wurde repariert: {n} Seite(n) gerettet. Speichern Sie sie, um die Reparatur zu behalten.',
   'This document is damaged: it is open read-only. File › Repair can rebuild it.': 'Dieses Dokument ist beschädigt und daher schreibgeschützt geöffnet. Datei › Reparieren kann es neu aufbauen.',
   // Save notices changes made to the file elsewhere

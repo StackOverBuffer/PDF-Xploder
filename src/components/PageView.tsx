@@ -7,6 +7,7 @@ import { PopupLayer } from './PopupLayer';
 import { ViewScale } from './viewScale';
 import { WidgetLayer } from './WidgetLayer';
 import { ContentLayer } from './ContentLayer';
+import { GuideLayer } from './GuideLayer';
 import { registerTextLayer } from '../lib/textSelection';
 import { PRIORITY } from '../lib/renderQueue';
 import { docKey, keepCanvas, takeCanvas } from '../lib/pageCache';
@@ -300,6 +301,7 @@ export const PageView = memo(function PageView({ index, visible }: Props) {
       >
         <div className="canvas-host" ref={canvasHost} />
         <div className="detail-host" ref={detailHost} />
+        {visible && <GuideLayer index={index} scale={scale} width={w} height={h} />}
         <div className="textLayer" ref={textRef} />
         {visible && <WidgetLayer index={index} geom={geom} scale={scale} />}
         {visible && pageId && <AnnotationLayer index={index} pageId={pageId} geom={geom} scale={scale} width={w} height={h} />}

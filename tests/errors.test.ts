@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { TECHNICAL_ERROR, isTechnicalError, userMessage } from '../src/lib/errors';
+import { NOT_A_PDF, TECHNICAL_ERROR, isTechnicalError, userMessage } from '../src/lib/errors';
 import { translate } from '../src/lib/i18n';
 
 describe('error messages for people', () => {
@@ -26,7 +26,14 @@ describe('error messages for people', () => {
     }
   });
 
+  it('says so in plain words when a file is empty or not a PDF (pdf.js’s own messages are English only)', () => {
+    for (const m of ['The PDF file is empty, i.e. its size is zero bytes.', 'Invalid PDF structure.']) {
+      expect(userMessage(Object.assign(new Error(m), { name: 'InvalidPDFException' }))).toBe(NOT_A_PDF);
+    }
+  });
+
   it('has a German translation', () => {
     expect(translate('de', TECHNICAL_ERROR)).not.toBe(TECHNICAL_ERROR);
+    expect(translate('de', NOT_A_PDF)).not.toBe(NOT_A_PDF);
   });
 });

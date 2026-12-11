@@ -7,10 +7,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Search } from 'lucide-react';
-import { loadLanguage, useT } from '../lib/i18n';
+import { keyLabel, loadLanguage, useT } from '../lib/i18n';
 import { dedupe, recentCommands, rememberCommand, searchCommands, type CommandEntry } from '../lib/commandSearch';
 import { HarvestContext, type Harvest } from './ribbonParts';
-import { RibbonTab, TABS, type RibbonTabProps } from './Ribbon';
+import { preloadRibbonTabs, RibbonTab, TABS, type RibbonTabProps } from './Ribbon';
 
 type TabProps = Omit<RibbonTabProps, 'tab'>;
 
@@ -44,6 +44,8 @@ export function CommandSearch(props: TabProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [entries, setEntries] = useState<CommandEntry[] | null>(null);
+  // The tabs that load on first use (Organize, Bookmarks) must be loaded before they are listed.
+  const [tabsLoaded, setTabsLoaded] = useState(false);
   const [sel, setSel] = useState(0);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
 
@@ -66,6 +68,8 @@ export function CommandSearch(props: TabProps) {
 
   const show = () => {
     loadLanguage('de').then(() => setDeReady(1));
+    // Without them (their code could not be fetched) the other tabs' commands are still listed.
+    if (!tabsLoaded) preloadRibbonTabs().catch((e) => console.warn('Ribbon tabs did not load', e)).then(() => setTabsLoaded(true));
     const r = input.current!.getBoundingClientRect();
     setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
     setOpen(true);
@@ -97,7 +101,7 @@ export function CommandSearch(props: TabProps) {
         aria-controls="cmdsearch-list"
         aria-activedescendant={open && results[sel] ? `cmd-${sel}` : undefined}
         aria-label={t('Search commands')}
-        placeholder={`${t('Search commands')} (Ctrl+K)`}
+        placeholder={`${t('Search commands')} (${keyLabel('Ctrl+K')})`}
         value={query}
         onFocus={show}
         onBlur={close}
@@ -120,7 +124,7 @@ export function CommandSearch(props: TabProps) {
           }
         }}
       />
-      {open && !entries && <Harvester {...props} onDone={setEntries} />}
+      {open && tabsLoaded && !entries && <Harvester {...props} onDone={setEntries} />}
       {open && pos &&
         createPortal(
           <div className="cmdsearch-pop" style={{ top: pos.top, right: pos.right }} onMouseDown={(e) => e.preventDefault()}>

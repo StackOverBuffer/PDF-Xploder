@@ -30,6 +30,28 @@ Playwright's Chromium is installed once with `npx playwright install chromium`.
 must stay where they are dropped, frame by frame, until the page shows them there (never jump back
 to where they came from meanwhile), and the saved file must hold them at their new place.
 
+`formScripts.e2e.ts`: a form with Acrobat-style scripts. Filling it in formats an amount, refuses a
+letter in a number field and calculates the total; the saved file holds the plain values; no request
+leaves the app; and a field whose script never ends is stopped with a message while the page keeps working.
+
+`renderSave.e2e.ts`: saving must not change how a document looks. Four documents (the app's
+sample, a file of drawings and pictures with an embedded font, a turned and a cropped page, a page
+of comments and filled fields written by another editor, and the form above; made by
+`renderFixtures.ts` and `fixtures.ts`) are each opened, edited and saved twice: once after changing
+the title in Document properties (the whole file is rewritten, nothing drawn changes), once after
+adding a rectangle comment. Every page of the original and of the saved file is then drawn in
+Node.js with pdf.js on `@napi-rs/canvas` (`render.ts`, already installed with pdfjs-dist) and compared
+pixel by pixel:
+
+1. the page without comments and fields, and the page with them outside their rectangles, may
+   differ in at most 0.05 % of its pixels (in practice none do);
+2. inside each comment or field of the original, at most 20 % of what it draws may change: the app
+   redraws the comments it can edit, which can move an outline by a pixel, but a comment that
+   disappears or changes colour changes all of it.
+
+The comment the test adds is left out. When a page fails, its drawing before and after saving and a
+picture of the differences (red: changed, blue: left out) are written to `.e2e/failures/render/`.
+
 Each test starts with a fresh browser context: no restored session, no service worker. The open and
 save dialogs of the File System Access API are switched off, so files go through the file input and
 downloads. A page error fails the test. When a test fails, a screenshot of the page is written to

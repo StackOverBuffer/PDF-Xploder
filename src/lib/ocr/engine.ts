@@ -5,6 +5,7 @@
 import type Tesseract from 'tesseract.js';
 import { coreFile, ocrPaths } from './config';
 import { fetchPinned, IntegrityError } from '../offline/verify';
+import { tf, tr } from '../i18n';
 import type { OcrLine, OcrPage, OcrWord } from './types';
 
 export type ImageInput = Tesseract.ImageLike;
@@ -44,8 +45,8 @@ function fetchLang(code: string): Promise<Uint8Array> {
     p = fetchPinned(ocrPaths().langUrl(code)).then(
       ({ bytes }) => new Uint8Array(bytes),
       (e) => {
-        if (e instanceof IntegrityError) throw new Error(`OCR language data “${code}” does not match its expected checksum and was not used.`);
-        throw new Error(`Could not load OCR language data “${code}” (${e instanceof Error ? e.message : String(e)})`);
+        if (e instanceof IntegrityError) throw new Error(tf('OCR language data “{code}” does not match its expected checksum and was not used.', { code }));
+        throw new Error(tf('Could not load OCR language data “{code}” ({error})', { code, error: e instanceof Error ? e.message : String(e) }));
       },
     );
     p.catch(() => langData.delete(code));
@@ -62,8 +63,8 @@ async function checkedScript(url: string): Promise<string> {
     const { bytes } = await fetchPinned(url);
     return URL.createObjectURL(new Blob([bytes], { type: 'application/javascript' }));
   } catch (e) {
-    if (e instanceof IntegrityError) throw new Error('The OCR engine download does not match its expected checksum and was not used.');
-    throw new Error(`Could not load the OCR engine (${e instanceof Error ? e.message : String(e)})`);
+    if (e instanceof IntegrityError) throw new Error(tr('The OCR engine download does not match its expected checksum and was not used.'));
+    throw new Error(tf('Could not load the OCR engine ({error})', { error: e instanceof Error ? e.message : String(e) }));
   }
 }
 

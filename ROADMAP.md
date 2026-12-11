@@ -10,14 +10,14 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 
 1. ✅ **Interleave duplex scans and booklet printing**: done (Organize › Interleave Pages… combines a front-sides and a back-sides scan, in reverse order too, for stacks that were re-fed; Print › Imposition: Booklet orders the pages so two-sided printing folds them into a saddle-stitched booklet; Poster tiles a page over several sheets with an overlap for gluing; Save as PDF stores every print layout — N-up, booklet, poster — as a file).
 2. ✅ **Optimize / compress documents**: done (File › Compress, Share › Compress): presets plus custom quality and resolution, images downsampled by their resolution on the page, CMYK/JPEG 2000 images converted through pdf.js (except for the print preset), duplicate fonts and images merged, unused objects, thumbnails and metadata removed, object streams; size before and after with Undo. Still open: subsetting fully embedded fonts.
-3. **Compare documents**: side by side, with a word-level text diff from the text layer, a raster-difference overlay for changed areas, and a change list that jumps between edits.
+3. ✅ **Compare documents**: done (Review › Compare documents: side by side or overlaid, a word-level text diff from the text layer with pages paired by their text, changed pictures and layout found by comparing the rendered pages, differing pixels tinted, and a change list that jumps between edits). Still open: a comparison report as a PDF, and ignoring case or punctuation.
 4. **Pattern-based redaction**: find and redact personal data by pattern — IBAN and credit-card numbers with checksum validation, phone numbers, email addresses, custom regex — review the matches on the page, then apply them like Find & Redact; plus redaction code sets and blurred/pixelated overlays.
 5. ✅ **Fill & Sign and dynamic stamps**: done (Comment › Fill & Sign: check, cross, date and initials tools for forms without fields; Stamp menu: dynamic variants of Approved, Reviewed and Received that fill in author and date when placed).
-6. 🟡 **Comment workflow**: review status (accepted, rejected…), comment summary, FDF/XFDF import and export (review status, comment summary and CSV export done; FDF/XFDF still open).
+6. ✅ **Comment workflow**: done (review status (accepted, rejected…), comment summary, CSV export, and Review › Import data / Export data: comments, replies, review states and form field values as FDF or XFDF, read and written the way Acrobat does).
 7. 🟡 **Batch processing**: one action (OCR, watermark, compress, Bates numbers) on many files, results as a ZIP — done (File › Batch: files in any order, one at a time, a status per file, password-protected files skipped, Bates numbers continued across the files). Still open: a saved chain of several actions, and the same DOM-free editing code as a Node command-line tool and an opt-in MCP server over stdio (Stirling-PDF's pipelines, REST API and MCP server show the demand for exactly this).
 8. ✅ **Whole-document outputs**: greyscale (Convert › Greyscale), sanitize (Protect › Sanitize), extract all images (Convert › Extract images, as a ZIP), rasterize pages (Convert › Rasterize) and export pages as PNG/JPEG/WebP/TIFF (Convert › To image) are done.
 9. ✅ **Auto-detect form fields**: done (Form › Detect fields: text, date, check box, radio and signature fields proposed from underscores, box glyphs, labelled rules, empty boxes and table cells, combs, and the rulings of scans with a text layer; reviewed on the page and in a list, accepted in one undoable step).
-10. ✅ **Scan cleanup and auto-rotate**: done (Convert › Auto-rotate turns pages upright by their text layer or, for scans, by the text lines in the picture; Convert › Clean up scans: pages turned upright, skewed scans straightened and cut to the paper edges automatically, adaptive black and white, speck removal, dark-border removal, brightness and contrast, with a before/after preview).
+10. ✅ **Scan cleanup and auto-rotate**: done (Convert › Auto-rotate turns pages upright by their text layer or, for scans, by the text lines in the picture; Convert › Clean up scans: pages turned upright, skewed scans straightened and cut to the paper edges automatically, adaptive black and white, speck removal, dark-border removal, brightness and contrast, with a before/after preview; Convert › Straighten photos: the edges of a photographed sheet found and its perspective taken out, corners adjustable by hand, the page sized like the real paper).
 11. **Export to Word and Excel, extract tables**: best-effort .docx (headings, paragraphs, lists, tables) from the text layer — good enough to keep editing, not a pixel-perfect reproduction — and extract tables from digital pages and OCR output into .xlsx/.csv.
 12. **More interface languages**: French, Spanish and Dutch first, from community translations of the existing locale files.
 13. **Smaller jobs**: ✅ divide pages (Organize › Divide Pages: cut scanned double-page spreads back into single pages), multi-page TIFF, HEIC and SVG as imported pages, emails (EML) to PDF, and ✅ full-screen reading with autoscroll (View › Full Screen, View › Autoscroll).
@@ -26,7 +26,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 
 | Feature | Status |
 |---|---|
-| Add Placeholder Tool | ⬜ |
+| Add Placeholder Tool | ✅ (Comment › Fill & Sign › Placeholder: sign here, initials, date and name boxes, saved as form fields; click a sign-here box to sign in it) |
 | Enhanced 3D Plugin | ⬜ (3D/PRC rendering is a large separate project) |
 | Enhanced Open/Save File Dialog Boxes | 🟡 system open/save dialogs; Save writes back to the opened file in Chrome/Edge (download elsewhere); drag & drop to open |
 | FreeSign Tool | 🟡 signature images (drawn, typed or uploaded) as comments |
@@ -71,7 +71,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Create Customized Dynamic Stamps (and via JavaScript console) | 🟡 (dynamic variants of standard stamps; no appearance editor) |
 | Cross Section Support for 3D PDFs | ⬜ |
 | Customize/Localize the Fonts Used for Default Stamps | ⬜ |
-| Export Comments to Data File (FDF/XFDF) / Export Selected Comments | ⬜ |
+| Export Comments to Data File (FDF/XFDF) / Export Selected Comments | 🟡 Review › Export data / Import data, all comments as FDF or XFDF; not yet only the selected ones |
 | Export Measurements to CSV | ✅ |
 | Fit Box by Text Content | ⬜ |
 | Flatten Comments | ✅ |
@@ -149,9 +149,9 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Identify Forms Automatically | ✅ Form › Detect fields: proposals from text, lines, boxes and rulings, reviewed and accepted on the page |
 | Reset Forms | 🟡 discard unsaved form edits |
 | Rename Duplicated Form Fields | ⬜ |
-| Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | ⬜ |
+| Import/Export Form Data (FDF/XFDF/XML/CSV), Use CSV Files to Populate Forms | 🟡 FDF and XFDF (Review › Import data / Export data, together with the comments); not yet XML, CSV or filling forms from a CSV file |
 | Email Form Data | ⬜ |
-| Calculate / Validate Values (JavaScript) | ⬜ (run the form's scripts in a sandbox) |
+| Calculate / Validate Values (JavaScript) | ✅ the form's calculations (in its calculation order), formatting, keystroke checks and validation run as it is filled in, in pdf.js's sandbox (QuickJS in WebAssembly, in a worker; no access to the page, the network or files); a script that never ends is stopped; can be turned off in Preferences |
 | Field Tab Order | ⬜ |
 
 ## 8. User interface
@@ -214,7 +214,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Redact Documents | ✅ |
 | Find and Redact, Redaction Code Sets, Blurred/Pixelated Overlays | 🟡 find and redact (exact boxes around every match); ⬜ pattern-based redaction (IBAN, credit card with checksum validation, email, phone, custom regex) with a review list; ⬜ code sets; ⬜ blurred/pixelated overlays |
 | Sanitize Documents | ✅ scripts (JavaScript, launch actions, XFA), form submission and remote actions, attachments, metadata, thumbnails and private data, each optional |
-| Compare Documents | ⬜ side by side, word-level text diff plus a raster-difference overlay; change list jumps between edits |
+| Compare Documents | ✅ side by side or overlaid, word-level text diff plus a raster-difference overlay; change list jumps between edits; ⬜ comparison report |
 | Layers Pane, Add/Edit/Merge/Remove/Reorder Layers, Links to Layers, Flatten Layers | 🟡 objects can be moved to existing or new layers; ⬜ layers pane |
 | Attachments, Comments, Signatures, Thumbnails, Properties Panes | ✅ |
 | Content, Destinations, Links, History, 3D Model Tree Panes | ⬜ |
@@ -241,6 +241,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Add JavaScript | ⬜ |
 | Convert Document Colours | 🟡 greyscale: page content, forms, comment appearances, gradients and images; ⬜ other colour conversions, spot colours |
 | Deskew / Enhance Scanned Pages | ✅ deskew with OCR; Convert › Clean up scans (automatic upright turning, straightening and cutting to the paper, adaptive black and white, specks, dark borders, brightness, contrast) and Convert › Auto-rotate |
+| Correct Scans: Perspective Correction of Photographed Pages | ✅ Convert › Straighten photos: the sheet's edges found automatically on pages that are a picture, four corners to drag (or move with the arrow keys), the perspective taken out and the page sized like the real sheet (its proportions from the photo, A4 or Letter when close); comments are burnt in like Rasterize |
 | Rasterize Pages | ✅ Convert › Rasterize (comments are burnt into the image first) |
 | Recompress Document Images | ✅ whole document (File › Compress) or one image (context menu) |
 | View/Edit Document Properties | ✅ |
@@ -302,6 +303,7 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Word Count / Document Statistics | ⬜ |
 | Automation for scripts and AI agents (MCP server) | ⬜ the editing code in `src/lib/` is DOM-free (`bytes → bytes`), so a Node command-line tool and an opt-in MCP server over stdio can reuse it: open, inspect, extract text, organize pages, comment, fill forms, protect, save. Later, tools in the open app through WebMCP where browsers support it |
 | Corpus test in CI (open, render and save the pdf.js test files; check saved files with qpdf) | ✅ all ~1,100 files in the pdf.js repository: every page drawn, comments imported, saved, reopened and checked with qpdf, in about 2 minutes; new problems fail CI (`scripts/corpus/`) |
+| Render check in CI (pages drawn before and after saving, compared pixel by pixel) | ✅ the sample, drawings and pictures, comments and fields from another editor and a form, saved after a property change and after a new comment; every page drawn with pdf.js before and after and compared, in the end-to-end job (`scripts/e2e/renderSave.e2e.ts`) |
 | Continuous Zoom | ✅ Ctrl+wheel |
 | Shell extensions, Terminal Server, command line, ARM64, Windows 11 corners, WebDAV, DocuSign, Azure Purview, tab-title and close-button options, recycle bin, WebP/MRC/PRC import… | 🚫 desktop/Windows-specific or third-party services |
 
@@ -336,6 +338,6 @@ Roughly in order of everyday usefulness versus effort (callouts are still open f
 | Enhanced OCR Engine | ✅ |
 | Create and Edit Fillable Forms | ✅ |
 | Create Customized Dynamic Stamps | 🟡 (dynamic variants of standard stamps; no appearance editor) |
-| Compare Documents | ⬜ |
+| Compare Documents | ✅ |
 | Identify Forms Automatically | ✅ |
-| Add Placeholder Tool | ⬜ |
+| Add Placeholder Tool | ✅ (Comment › Fill & Sign › Placeholder: sign here, initials, date and name boxes, saved as form fields; click a sign-here box to sign in it) |

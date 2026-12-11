@@ -117,7 +117,9 @@ jobs:
   # End-to-end (scripts/e2e/): Chromium drives the production build the way a user does: open a
   # form, add a note and a rectangle, fill in the fields, save, reopen the saved file, and sign it
   # with a certificate. Each saved file is also checked in Node.js (pdf-lib and the app's own
-  # signature check). A failing test leaves a screenshot in the "e2e-failures" artifact.
+  # signature check). Sample documents are saved after an edit and every page is drawn before
+  # and after saving and compared pixel by pixel (renderSave.e2e.ts). A failing test leaves a
+  # screenshot, and for a page that changed its drawings and differences, in the "e2e-failures" artifact.
   e2e:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'

@@ -129,6 +129,24 @@ export function imageFromClipboard(data: DataTransfer | null): File | null {
   return null;
 }
 
+/** A pasted image address (copied image link or web content): the image is downloaded and inserted like a pasted picture. */
+export async function insertImageFromUrl(url: URL) {
+  const content = S().tool === 'content';
+  if (!requirePermission(content ? 'modify' : 'annotate')) return;
+  const { fetchImageFromUrl, imageUrlMessage, ImageUrlError } = await import('../lib/imageUrl');
+  let blob: Blob;
+  try {
+    blob = await fetchImageFromUrl(url);
+  } catch (e) {
+    return S().notify(tf(imageUrlMessage(e), { status: e instanceof ImageUrlError ? (e.status ?? '') : '' }), 'error');
+  }
+  try {
+    await insertImageBlob(blob);
+  } catch {
+    S().notify('This address does not lead to an image. In your browser, right-click the image and choose “Copy image address”.', 'error');
+  }
+}
+
 /**
  * Put an image on the current page, centred and selected so it can be moved
  * and resized: as page content with the Edit Content tool (or `as: 'content'`),
@@ -144,7 +162,7 @@ export async function insertImageBlob(blob: Blob, as: 'auto' | 'comment' | 'cont
 
 // ---------------------------------------------------------------- comments
 
-/** The comments as a generated PDF document (Review → Summarize comments). */
+/** The comments as a generated PDF document (Review › Summarize comments). */
 export async function summarizeComments(o: { includeReplies: boolean }) {
   const s = S();
   const byPage = s.pageIds.flatMap((id, i) => (s.annotations[id]?.length ? [{ page: i + 1, list: s.annotations[id] }] : []));
@@ -157,7 +175,7 @@ export async function summarizeComments(o: { includeReplies: boolean }) {
   });
 }
 
-/** The comments as a CSV file for spreadsheets (Review → Export comments CSV). */
+/** The comments as a CSV file for spreadsheets (Review › Export comments CSV). */
 export async function exportCommentsCsv() {
   const s = S();
   const { commentBody, commentsCsv } = await import('../lib/commentSummary');
@@ -181,19 +199,18 @@ export async function exportCommentsCsv() {
 export async function shareFile() {
   const s = S();
   if (!s.pdf) return;
-  await s.run('Preparing file…', async () => {
+  const file = await s.run('Preparing file…', async () => {
     const bytes = await buildFileForSave();
-    const file = new File([bytes as BlobPart], s.fileName || 'document.pdf', { type: 'application/pdf' });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: file.name });
-      } catch (e) {
-        if ((e as Error).name !== 'AbortError') throw e;
-      }
-    } else {
+    return new File([bytes as BlobPart], s.fileName || 'document.pdf', { type: 'application/pdf' });
+  });
+  if (!file) return;
+  const { shareOrDownload } = await import('../lib/share');
+  await shareOrDownload(file, {
+    confirm: () => ask({ title: 'Share file', message: tf('“{name}” is ready to share.', { name: file.name }), ok: 'Share' }),
+    download: (why) => {
       downloadBlob(file, file.name, 'application/pdf');
-      S().notify('This browser cannot share files directly, so the PDF was downloaded for you to send.');
-    }
+      S().notify(why);
+    },
   });
 }
 
@@ -221,7 +238,7 @@ export async function attachFiles() {
 }
 
 export async function deleteAttachment(a: att.AttachmentInfo) {
-  if (!requirePermission('modify') || !(await ask({ message: tf('Remove the attachment “{name}”?', { name: a.fileName }), ok: 'Remove', danger: true }))) return;
+  if (!requirePermission('modify') || !(await ask({ title: 'Remove attachment', message: tf('Remove the attachment “{name}”?', { name: a.fileName }), ok: 'Remove', danger: true }))) return;
   await S().run('Removing attachment…', async () => {
     await S().commitBytes(await att.removeAttachment(S().bytes!, a.key));
     useExtras.setState((x) => ({ attachmentsVersion: x.attachmentsVersion + 1 }));

@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronRight } from 'lucide-react';
-import { useT } from '../lib/i18n';
+import { keyLabel, useT } from '../lib/i18n';
 
 export type MenuItem =
   | {
@@ -190,7 +190,7 @@ export function Menu({ anchor, items, onClose, side, root = true }: Props) {
           >
             <span className="rmenu-icon">{it.checked ? <Check size={14} /> : it.icon}</span>
             <span className="rmenu-label">{t(it.label)}{it.value && <b> {it.value}</b>}</span>
-            {it.hint && <span className="rmenu-hint">{t(it.hint)}</span>}
+            {it.hint && <span className="rmenu-hint">{keyLabel(t(it.hint))}</span>}
             {it.submenu && <ChevronRight className="rmenu-arrow" size={14} />}
           </button>
         );

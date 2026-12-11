@@ -1,15 +1,19 @@
 /** User-level commands: glue between UI, the store and pdf operations. */
 import type * as OpsT from '../lib/pdfOps';
 import * as forms from '../lib/forms';
-import { annotationsByPage, hasSignatures, reportProgress, uid, useStore, whenIdle } from './store';
+import { allowCancel, annotationsByPage, hasSignatures, reportProgress, uid, useStore, whenIdle } from './store';
 import { rememberRecent, type RecentFile } from './session';
 import { baseName, downloadBlob, fileBytes, pickFile, readAsDataUrl } from '../lib/download';
 import { viewRectToPdf, viewSize } from '../lib/geometry';
-import { ops, org, sec } from '../lib/worker';
+import { ops, opsForOutput, org, secForOutput } from '../lib/worker';
 import { OPEN_ACCEPT, TEXT_ACCEPT, isPdfFile, pdfNameFor, textKind } from '../lib/textImport';
 import { requirePermission } from './permissions';
-import { tf, tr } from '../lib/i18n';
+import { formDisplay } from './formScriptState';
+import { tf, tr, useLang } from '../lib/i18n';
+import { defaultDateFormat } from '../lib/formDates';
 import { ask, askText, choose } from '../lib/ask';
+import { checkSavedFile, describeProblemForReport, fieldNames, type SaveExpectation, type SaveProblem } from '../lib/saveCheck';
+import { crashReport } from '../lib/crashReport';
 import { currentStamp, diskState, droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, stampOf, writeToHandle } from '../lib/fileAccess';
 import type { SignOptions } from '../lib/signature';
 import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
@@ -81,6 +85,29 @@ export async function openFromDialog() {
   if (files.length) await openFiles(files);
 }
 
+/** Open a downloaded PDF in a new tab (File › Open › From web address; no file to save back to, so Save asks where). */
+export async function openDownloadedPdf(bytes: Uint8Array, name: string) {
+  await whenIdle();
+  await S().run('Opening…', () => S().openInNewTab(bytes, name));
+}
+
+/** A pasted PDF link: the file is downloaded and opened in a new tab. */
+export async function openPdfFromUrl(url: URL) {
+  const { fetchPdfFromUrl, pdfUrlMessage } = await import('../lib/pdfUrl');
+  const { ImageUrlError } = await import('../lib/imageUrl');
+  const file = await S().run('Downloading…', async (signal) => {
+    allowCancel();
+    try {
+      return await fetchPdfFromUrl(url, { signal });
+    } catch (e) {
+      if (signal.aborted) throw e;
+      S().notify(tf(pdfUrlMessage(e), { status: e instanceof ImageUrlError ? (e.status ?? '') : '' }), 'error');
+      return undefined;
+    }
+  });
+  if (file) await openDownloadedPdf(file.bytes, file.name);
+}
+
 /** File › New › From Markdown or Text: convert files into new documents. */
 export async function newFromTextFiles() {
   const files = await pickFile(TEXT_ACCEPT, true);
@@ -94,29 +121,35 @@ export async function newDocument() {
 /** The document bytes with pending form edits applied (annotations not included). */
 export async function currentBytes(): Promise<Uint8Array> {
   const s = S();
-  return Object.keys(s.formValues).length ? ops.setFormValues(s.bytes!, s.formValues) : s.bytes!;
+  return Object.keys(s.formValues).length ? ops.setFormValues(s.bytes!, s.formValues, { display: formDisplay(s.formValues) }) : s.bytes!;
 }
 
 /** The document with annotations and form values, unencrypted (for print, export, extract…). */
-export async function buildOutput(flatten = false): Promise<Uint8Array> {
-  return ops.exportWithAnnotations(await currentBytes(), annotationsByPage(S()), { flatten, author: S().author, privateData: S().privateData });
+export async function buildOutput(flatten = false, forOutput = false): Promise<Uint8Array> {
+  return (forOutput ? opsForOutput : ops).exportWithAnnotations(await currentBytes(), annotationsByPage(S()), { flatten, author: S().author, privateData: S().privateData });
 }
 
 /**
  * The bytes to write when saving. An unchanged document is written back
  * byte-for-byte, so signatures and encryption survive; otherwise the
  * document is rebuilt and the security settings applied.
+ *
+ * The last step runs with opsForOutput or secForOutput: the editing worker keeps no
+ * copy of a file that only leaves the editor. Steps before it keep theirs, so the next
+ * step finds the file in the worker instead of getting a copy.
  */
 export async function buildFileForSave(): Promise<Uint8Array> {
   const s = S();
   if (unchangedSinceOpen()) return s.originalBytes!;
-  let out = await buildOutput();
   // The user agreed to break the signatures (confirmBreakingSignatures): they are cleared
   // rather than left behind as broken ones.
-  if (await hasSignatures(s)) out = await ops.dropStaleSignatures(out);
-  if (s.securityChanged) return s.security ? sec.encrypt(out, s.security) : out;
+  const dropSignatures = await hasSignatures(s);
   // Untouched security: encrypt exactly like the opened file (works without the owner password).
-  if (s.keepEncryption && s.originalBytes) return sec.reencryptLike(out, s.originalBytes, s.keepEncryption.password);
+  const encrypt = s.securityChanged ? !!s.security : !!(s.keepEncryption && s.originalBytes);
+  let out = await buildOutput(false, !dropSignatures && !encrypt);
+  if (dropSignatures) out = await (encrypt ? ops : opsForOutput).dropStaleSignatures(out);
+  if (s.securityChanged) return s.security ? secForOutput.encrypt(out, s.security) : out;
+  if (s.keepEncryption && s.originalBytes) return secForOutput.reencryptLike(out, s.originalBytes, s.keepEncryption.password);
   return out;
 }
 
@@ -147,10 +180,74 @@ function warnPdfA1Transparency() {
   s.notify(tr('This file claims PDF/A-1, which does not allow transparency: its highlights and see-through comments make it fail PDF/A-1 validation.'), 'error');
 }
 
+/** What the saved file must hold: the editor's pages, comments and form fields. */
+async function saveExpectation(): Promise<SaveExpectation> {
+  const s = S();
+  const fields = s.pdf ? await fieldNames(s.pdf).catch(() => []) : [];
+  const passwords = [s.security?.userPassword, s.keepEncryption?.password, s.lock?.userPassword].filter((p): p is string => typeof p === 'string');
+  return { pages: s.pageIds.length, commentsPerPage: annotationsByPage(s).map((l) => l.length), fields, passwords };
+}
+
+/** The problem in the user's language. */
+function problemMessage(p: SaveProblem): string {
+  switch (p.kind) {
+    case 'unreadable':
+      return tr('The new file could not be read back.');
+    case 'password':
+      return tr('The new file does not open with its password.');
+    case 'pages':
+      return tf('The new file has {found} pages instead of {expected}.', { found: p.found, expected: p.expected });
+    case 'comments':
+      return tf('Comments are missing on page {page} of the new file.', { page: p.page });
+    case 'fields': {
+      const names = p.missing.slice(0, 5).join(', ') + (p.missing.length > 5 ? ', …' : '');
+      return tf('Form fields are missing from the new file: {names}.', { names });
+    }
+  }
+}
+
+/**
+ * The new file failed its check: nothing was written or downloaded. Say so, offer the new
+ * file as a separate download (to look at, or to keep anyway) and an error report to copy.
+ */
+async function saveCheckFailed(out: Uint8Array, problem: SaveProblem, handle: FileSystemFileHandle | null, name: string) {
+  console.warn('The saved file failed its check', problem);
+  const report = crashReport({
+    area: `save check (${handle ? 'write to file' : 'download'})`,
+    error: { name: 'SaveCheckError', message: describeProblemForReport(problem) },
+  });
+  const kept = handle
+    ? tf('“{name}” was left unchanged.', { name: handle.name })
+    : tr('The file was not downloaded.');
+  const download = await ask({
+    title: 'Save check failed',
+    message: `${tr('PDF-Xploder reads every file back before saving it, and this one did not pass:')} ${problemMessage(problem)}\n\n${kept} ${tr('Your changes are still open here. You can download the new file separately to look at it.')}`,
+    ok: 'Download new file',
+    cancel: 'Close',
+    extra: {
+      label: 'Copy error report',
+      done: 'Copied',
+      run: () => navigator.clipboard.writeText(report).then(() => true, () => false),
+    },
+  });
+  if (download) downloadBlob(out, `${baseName(name)}-${tr('unchecked')}.pdf`);
+}
+
 /** Build the file and write it to `handle`, or download it as `name` when there is none or writing fails. */
 async function writeOut(handle: FileSystemFileHandle | null, name: string) {
+  let failed: { out: Uint8Array; problem: SaveProblem } | null = null;
   await S().run('Saving…', async () => {
+    // The file as opened goes back byte for byte: there is nothing new to check.
+    const verbatim = unchangedSinceOpen();
+    const expect = verbatim ? null : await saveExpectation();
     const out = await buildFileForSave();
+    if (expect) {
+      const problem = await checkSavedFile(out, expect).catch((e): SaveProblem => ({ kind: 'unreadable', error: String(e) }));
+      if (problem) {
+        failed = { out, problem };
+        return;
+      }
+    }
     warnPdfA1Transparency();
     if (handle) {
       try {
@@ -170,6 +267,8 @@ async function writeOut(handle: FileSystemFileHandle | null, name: string) {
     downloadBlob(out, name);
     S().markSaved();
   });
+  const f = failed as { out: Uint8Array; problem: SaveProblem } | null;
+  if (f) await saveCheckFailed(f.out, f.problem, handle, name);
 }
 
 /** Save: write back to the opened file where the browser allows it (Chrome, Edge), else download. */
@@ -452,7 +551,7 @@ export async function setMetadata(m: OpsT.Metadata) {
 export async function fillForm(flatten = false) {
   if (!requirePermission(flatten ? 'modify' : 'fillForms')) return;
   await S().run(flatten ? 'Flattening form…' : 'Updating form…', async () =>
-    S().commitBytes(await ops.setFormValues(S().bytes!, S().formValues, { flatten }), undefined, undefined, {}),
+    S().commitBytes(await ops.setFormValues(S().bytes!, S().formValues, { flatten, display: formDisplay(S().formValues) }), undefined, undefined, {}),
   );
 }
 
@@ -487,7 +586,7 @@ export async function applyRedactions() {
   const s = S();
   const byPage = annotationsByPage(s);
   const pages = byPage.flatMap((l, i) => (l.some((a) => a.type === 'redact') ? [i] : []));
-  if (!pages.length) return s.notify('Mark areas with the Redact tool first.');
+  if (!pages.length) return s.notify('Mark the areas to redact first: Protect › Mark area.');
   if (!(await ask({ title: 'Apply redactions', message: tf('Apply redactions on {n} page(s)? Those pages will be converted to images: their text will no longer be selectable or searchable.', { n: pages.length }), ok: 'Apply', danger: true }))) return;
   await s.run('Applying redactions…', async () => {
     const flat = await ops.exportWithAnnotations(await currentBytes(), byPage.map((l, i) => (pages.includes(i) ? l : [])), { flatten: true, burnRedactions: true });
@@ -614,14 +713,16 @@ export async function insertImageFromFile() {
   if (!requirePermission('annotate')) return;
   const [f] = await pickFile('image/*');
   if (!f) return;
-  await S().run('Loading image…', async () => {
-    const img = await normaliseImage(await readAsDataUrl(f));
-    // Like a stamp: it hangs on the pointer until a click places it (at most 60% of the page).
-    const vs = viewSizeOf(S().currentPage);
-    const k = Math.min(0.75, (vs.width * 0.6) / img.width, (vs.height * 0.6) / img.height);
-    const { placeCustomStamp } = await import('./contentActions');
-    placeCustomStamp({ id: uid('image'), name: f.name, src: img.src, width: img.width * k, height: img.height * k });
-  });
+  await S().run('Loading image…', () => holdImage(f, f.name));
+}
+
+/** An image that hangs on the pointer like a stamp until a click places it (at most 60% of the page). */
+export async function holdImage(blob: Blob, name: string) {
+  const img = await normaliseImage(await readAsDataUrl(blob));
+  const vs = viewSizeOf(S().currentPage);
+  const k = Math.min(0.75, (vs.width * 0.6) / img.width, (vs.height * 0.6) / img.height);
+  const { placeCustomStamp } = await import('./contentActions');
+  placeCustomStamp({ id: uid('image'), name, src: img.src, width: img.width * k, height: img.height * k });
 }
 
 // ---------------------------------------------------------------- security
@@ -660,9 +761,21 @@ function moveFormValue(from: string, to: string | null): Record<string, OpsT.Fie
 export async function addField(kind: forms.NewFieldKind, page: number, rect: Rect) {
   if (!requirePermission('designForms')) return;
   await S().run('Adding field…', async () => {
-    const { bytes, name } = await forms.createField(S().bytes!, kind, page, rect);
+    const { bytes, name } = await forms.createField(S().bytes!, kind, page, rect, undefined, { dateFormat: defaultDateFormat(useLang.getState().lang) });
     await S().commitBytes(bytes);
     useStore.setState({ formDesign: true, selectedField: { name, widget: 0 }, selected: null });
+  });
+}
+
+/** Fill & Sign › Placeholder: a sign-here, initials, date or name box for whoever receives the file. */
+export async function addPlaceholder(kind: import('../lib/placeholders').PlaceholderKind, page: number, rect: Rect) {
+  if (!requirePermission('designForms')) return;
+  await S().run('Adding placeholder…', async () => {
+    const ph = await import('../lib/placeholders');
+    const lang = useLang.getState().lang;
+    const { bytes, name } = await ph.addPlaceholder(S().bytes!, kind, page, rect, { label: tr(ph.PLACEHOLDER_LABEL[kind]), dateFormat: defaultDateFormat(lang) });
+    await S().commitBytes(bytes);
+    S().notify(tf('Added the form field “{name}”. To move, resize or delete it: Form › Edit form.', { name }));
   });
 }
 
@@ -680,7 +793,7 @@ export async function updateFieldProps(name: string, patch: forms.FieldPatch) {
 
 export async function deleteField(name: string) {
   if (!requirePermission('designForms')) return;
-  if (!(await ask({ message: tf('Delete the form field “{name}”?', { name }), ok: 'Delete', danger: true }))) return;
+  if (!(await ask({ title: 'Delete form field', message: tf('Delete the form field “{name}”?', { name }), ok: 'Delete', danger: true }))) return;
   await S().run('Deleting field…', async () => {
     await S().commitBytes(await forms.deleteField(S().bytes!, name), undefined, undefined, moveFormValue(name, null));
     useStore.setState({ selectedField: null });
@@ -690,6 +803,29 @@ export async function deleteField(name: string) {
 export async function moveFieldWidget(name: string, widget: number, rect: Rect) {
   if (!requirePermission('designForms')) return;
   await S().run('Moving field…', async () => S().commitBytes(await forms.setWidgetRect(S().bytes!, name, widget, rect)));
+}
+
+/** Put an image into an image field: from a picked file, or out of it (null). */
+export async function setFieldImage(name: string, file: Blob | null) {
+  if (!requirePermission('fillForms')) return;
+  let image: { bytes: Uint8Array; png: boolean } | null = null;
+  if (file) {
+    const { imageBytes } = await import('./content');
+    image = imageBytes((await normaliseImage(await readAsDataUrl(file))).src);
+  }
+  await S().run(file ? 'Adding image…' : 'Removing image…', async () => S().commitBytes(await forms.setFieldImage(S().bytes!, name, image)));
+}
+
+/** Form › Image field: choose the picture to put in it. */
+export async function chooseFieldImage(name: string) {
+  const [f] = await pickFile('image/*');
+  if (f) await setFieldImage(name, f);
+}
+
+/** Set the tab order of a page (Form › Tab order). */
+export async function setTabOrder(page: number, mode: forms.TabMode, order?: string[]) {
+  if (!requirePermission('designForms')) return;
+  await S().run('Changing tab order…', async () => S().commitBytes(await forms.setTabOrder(S().bytes!, page, mode, order)));
 }
 
 export async function addRadioButton(name: string) {

@@ -6,10 +6,13 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 import { CDN_PINS } from './src/lib/offline/pinned';
+import { lazyStandardFonts } from './scripts/vite/standardFonts';
 
 /**
  * Serve pdf.js's character maps (CJK and other CID fonts) and standard font
- * data (non-embedded fonts like Arial) and the image decoders (wasm) under pdfjs/ in dev and the build.
+ * data (non-embedded fonts like Arial) and the image decoders (wasm) under pdfjs/ in dev and the build,
+ * and the interpreter for scripts in forms (QuickJS: quickjs-eval.js and .wasm), which the form script
+ * worker loads when a form with scripts is opened (src/lib/formScripts).
  */
 function pdfjsAssets(): Plugin {
   const root = fileURLToPath(new URL('./node_modules/pdfjs-dist/', import.meta.url));
@@ -21,7 +24,7 @@ function pdfjsAssets(): Plugin {
         const m = /\/pdfjs\/(cmaps|standard_fonts|wasm)\/([\w.-]+)$/.exec((req.url ?? '').split('?')[0]);
         if (!m) return next();
         try {
-          res.setHeader('Content-Type', m[2].endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream');
+          res.setHeader('Content-Type', m[2].endsWith('.wasm') ? 'application/wasm' : m[2].endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
           res.end(readFileSync(`${root}${m[1]}/${m[2]}`));
         } catch {
           next();
@@ -31,9 +34,7 @@ function pdfjsAssets(): Plugin {
     generateBundle() {
       for (const dir of dirs) {
         for (const f of readdirSync(root + dir)) {
-          // quickjs: pdf.js's engine for scripts in forms, which the app does not run.
-          if (f.includes('quickjs') || f.includes('QUICKJS')) continue;
-          if (/\.(bcmap|pfb|ttf|otf|wasm)$/.test(f) || f.startsWith('LICENSE')) this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${f}`, source: readFileSync(`${root}${dir}/${f}`) });
+          if (/\.(bcmap|pfb|ttf|otf|wasm)$/.test(f) || f === 'quickjs-eval.js' || f.startsWith('LICENSE')) this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${f}`, source: readFileSync(`${root}${dir}/${f}`) });
         }
       }
     },
@@ -110,7 +111,7 @@ function pwa(): Plugin {
 export default defineConfig({
   // Served from a sub-path on GitHub Pages (e.g. /PDF-Xploder/); see .github/workflows/pages.yml.
   base: process.env.BASE_PATH || '/',
-  plugins: [react(), pdfjsAssets(), pwa()],
+  plugins: [react(), lazyStandardFonts(), pdfjsAssets(), pwa()],
   define: { 'import.meta.env.VITE_APP_CHANNEL': JSON.stringify(channel) },
   resolve: {
     alias: [
@@ -122,6 +123,8 @@ export default defineConfig({
       // pdf-lib's colour parsing with sRGB only, instead of every colour space (src/lib/vendor/culoriRgb.ts).
       // Exactly "culori": the stand-in itself imports "culori/fn".
       { find: /^culori$/, replacement: fileURLToPath(new URL('./src/lib/vendor/culoriRgb.ts', import.meta.url)) },
+      // XML escaping only, instead of every HTML entity name (src/lib/vendor/xmlEntities.ts).
+      { find: /^html-entities$/, replacement: fileURLToPath(new URL('./src/lib/vendor/xmlEntities.ts', import.meta.url)) },
     ],
   },
   build: {
@@ -138,7 +141,7 @@ export default defineConfig({
     },
   },
   // The PDF worker loads fonts and other parts on demand: it has to be a module.
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [lazyStandardFonts()] },
   optimizeDeps: { esbuildOptions: { target: 'es2022' } },
   // Parallel checkouts of this repository (git worktrees) share one node_modules through
   // a junction: give each checkout its own vite cache, so concurrent test or build runs

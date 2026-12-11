@@ -23,7 +23,7 @@ const IN_WORKER: Record<WorkerModule, Set<string>> = {
   org: new Set([
     'assemblePages', 'splitBySize', 'splitByRanges', 'splitByBookmarks', 'setPageLabels', 'getPageLabels', 'resizePages', 'removePageMarks',
     'overlayPages', 'normalizePages', 'insertImagePages', 'imagesToDocument', 'insertBlankPages', 'findDuplicatePages', 'findBlankPages', 'addWatermarkMark',
-    'addMargins', 'addHeadersFooters', 'addBates', 'addBackground', 'markdownToPdf', 'textToPdf', 'dividePages',
+    'addMargins', 'turnPages', 'addHeadersFooters', 'addBates', 'addBackground', 'markdownToPdf', 'textToPdf', 'dividePages',
   ]),
   sec: new Set(['encrypt', 'reencryptLike', 'decrypt', 'inspectEncryption']),
   content: new Set(['objectsOnPage', 'findMatches', 'rewriteForCheck', 'editPageContent', 'replaceInPages']),
@@ -34,7 +34,7 @@ const IN_WORKER: Record<WorkerModule, Set<string>> = {
 let worker: Worker | null = null;
 let failed = false;
 let seq = 0;
-const pending = new Map<number, { mod: WorkerModule; fn: string; args: unknown[]; resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+const pending = new Map<number, { mod: WorkerModule; fn: string; args: unknown[]; keep: boolean; resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 
 function getWorker(): Worker | null {
   if (worker || failed || typeof Worker === 'undefined' || typeof document === 'undefined') return worker;
@@ -80,7 +80,7 @@ const keyOf = new WeakMap<Uint8Array, string>();
 let keySeq = 0;
 let workerHas = new Set<string>();
 
-function send(w: Worker, mod: WorkerModule, fn: string, args: unknown[], byRef: boolean): Promise<unknown> {
+function send(w: Worker, mod: WorkerModule, fn: string, args: unknown[], byRef: boolean, keep = true): Promise<unknown> {
   const id = ++seq;
   const keys: Record<number, string> = {};
   const sent = args.map((a, i) => {
@@ -92,18 +92,18 @@ function send(w: Worker, mod: WorkerModule, fn: string, args: unknown[], byRef: 
     return a;
   });
   return new Promise<unknown>((resolve, reject) => {
-    pending.set(id, { mod, fn, args, resolve, reject });
+    pending.set(id, { mod, fn, args, keep, resolve, reject });
     // Arguments are copied: the caller keeps its bytes (undo history, the open document).
-    w.postMessage({ id, mod, fn, args: sent, keys, lang: useLang.getState().lang });
+    w.postMessage({ id, mod, fn, args: sent, keys, lang: useLang.getState().lang, ...(keep ? {} : { keep: false }) });
   });
 }
 
-function call(mod: WorkerModule, fn: string, args: unknown[], local: (...a: unknown[]) => unknown): Promise<unknown> {
+function call(mod: WorkerModule, fn: string, args: unknown[], local: (...a: unknown[]) => unknown, keep = true): Promise<unknown> {
   const w = getWorker();
   if (!w) return Promise.resolve(local(...args));
-  return send(w, mod, fn, args, true)
+  return send(w, mod, fn, args, true, keep)
     // The worker let go of a document meanwhile: send it in full.
-    .catch((e: Error) => (e.message === MISSING_REF ? send(w, mod, fn, args, false) : Promise.reject(e)))
+    .catch((e: Error) => (e.message === MISSING_REF ? send(w, mod, fn, args, false, keep) : Promise.reject(e)))
     .catch((e: Error) => (e.message === 'retry-local' ? local(...args) : Promise.reject(e)));
 }
 
@@ -112,12 +112,12 @@ function call(mod: WorkerModule, fn: string, args: unknown[], local: (...a: unkn
  * the module: bundled module namespaces are frozen, and a Proxy may not return
  * anything but a frozen property's own value.) Exported for tests.
  */
-export function routed<T extends object>(mod: WorkerModule, real: T): T {
+export function routed<T extends object>(mod: WorkerModule, real: T, keep = true): T {
   const out: Record<string, unknown> = { ...(real as Record<string, unknown>) };
   for (const name of IN_WORKER[mod]) {
     const f = out[name];
     if (typeof f !== 'function') throw new Error(`${mod}.${name} is not a function`);
-    out[name] = (...args: unknown[]) => call(mod, name, args, f as (...a: unknown[]) => unknown);
+    out[name] = (...args: unknown[]) => call(mod, name, args, f as (...a: unknown[]) => unknown, keep);
   }
   return out as unknown as T;
 }
@@ -125,6 +125,15 @@ export function routed<T extends object>(mod: WorkerModule, real: T): T {
 export const ops = routed('ops', realOps);
 export const org = routed('org', realOrg);
 export const sec = routed('sec', realSec);
+
+/**
+ * The same functions for a file that only leaves the editor (the last step of building a
+ * file to save): the worker hands the result over without keeping a copy of it for a next
+ * operation that never comes. For a 300 MB scan that copy was 300 MB more while saving, and
+ * stayed held after it.
+ */
+export const opsForOutput = routed('ops', realOps, false);
+export const secForOutput = routed('sec', realSec, false);
 /**
  * Like routed, for a module that is only loaded when a function has to run here (no worker,
  * or the worker gave up): the page-content engine stays out of the start-up bundle.
@@ -219,7 +228,7 @@ export function cancelWorkerJobs(since = 0): void {
     }
     const w = getWorker();
     if (!w) p.reject(new Error('retry-local'));
-    else send(w, p.mod, p.fn, p.args, false).then(p.resolve, p.reject);
+    else send(w, p.mod, p.fn, p.args, false, p.keep).then(p.resolve, p.reject);
   }
 }
 

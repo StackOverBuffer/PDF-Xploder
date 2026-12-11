@@ -18,6 +18,7 @@ export function PrefsDialog({ close }: { close: () => void }) {
   const zoom = usePrefs((p) => p.defaultZoom);
   const session = useSession((x) => x.enabled);
   const background = usePrefs((p) => p.backgroundDrawing);
+  const formScripts = usePrefs((p) => p.formScripts);
   return (
     <Modal title={t('Preferences')} onClose={close} footer={<button className="primary" onClick={close}>{t('Close')}</button>}>
       <h3 className="prefs-heading">{t('Appearance')}</h3>
@@ -45,9 +46,12 @@ export function PrefsDialog({ close }: { close: () => void }) {
       <label className="row"><span>{t('Author name')}</span>
         <input value={author} onChange={(e) => useStore.getState().setAuthor(e.target.value)} />
       </label>
-      <CheckRow checked={session} onChange={(v) => void setSessionEnabled(v)}>{t('Restore open documents at the next start')}</CheckRow>
+      <CheckRow checked={session} onChange={(v) => void setSessionEnabled(v)}>{t('Remember documents: reopen them at the next start')}</CheckRow>
       <CheckRow title={t('Complex pages (plans, maps) are drawn in a background thread, so scrolling and zooming stay smooth. Uses more memory.')} checked={background !== 'off'} onChange={(v) => setPrefs({ backgroundDrawing: v ? 'auto' : 'off' })}>
         {t('Draw complex pages in the background (experimental)')}
+      </CheckRow>
+      <CheckRow title={t('Scripts in forms add up totals, format numbers and dates and check what is entered. They run in a sandbox on this device, without access to the internet, your files or the rest of the app.')} checked={formScripts} onChange={(v) => setPrefs({ formScripts: v })}>
+        {t('Run form calculations and checks (form scripts)')}
       </CheckRow>
       <h3 className="prefs-heading">{t('Offline use')}</h3>
       <OfflinePrefs />
