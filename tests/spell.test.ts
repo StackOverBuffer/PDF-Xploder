@@ -92,3 +92,14 @@ describe('page words', () => {
     expect(pageWords([run('Hallo', 0, 100), run('Welt', 40, 100)], measure).map((w) => w.word)).toEqual(['Hallo', 'Welt']);
   });
 });
+
+describe('pageWords on turned text', () => {
+  it('gives the box of a word in text going up the page', () => {
+    const measure = (s: string) => s.length;
+    const [w] = pageWords([{ str: 'Hello', rect: { x: 100, y: 197, w: 50, h: 16 }, turn: { angle: Math.PI / 2, x: 100, y: 200 } }], measure);
+    expect(w.rect.x).toBeCloseTo(87);
+    expect(w.rect.y).toBeCloseTo(200);
+    expect(w.rect.w).toBeCloseTo(16);
+    expect(w.rect.h).toBeCloseTo(50);
+  });
+});

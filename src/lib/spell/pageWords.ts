@@ -4,11 +4,14 @@
  * and words hyphenated at the end of a line are checked whole.
  */
 import type { Rect } from '../types';
+import { runRect } from '../geometry';
 import { excerpt, words } from './text';
 
 export interface Run {
   str: string;
+  /** Upright along the text; turned text has `turn` (see TextRun in pdfjs.ts). */
   rect: Rect;
+  turn?: { angle: number; x: number; y: number };
 }
 
 export interface PageWord {
@@ -58,9 +61,9 @@ function boxOf(line: Line, at: number, len: number, measure: Measure): Rect {
     const share = (s: string) => (total ? measure(s) / total : s.length / Math.max(1, run.str.length));
     const x0 = share(run.str.slice(0, a)) * run.rect.w;
     const w = share(run.str.slice(a, b)) * run.rect.w;
-    rects.push({ x: run.rect.x + x0, y: run.rect.y, w: Math.max(2, w), h: run.rect.h });
+    rects.push(runRect(run, { x: run.rect.x + x0, y: run.rect.y, w: Math.max(2, w), h: run.rect.h }));
   }
-  if (!rects.length) return line.pieces[0].run.rect;
+  if (!rects.length) return runRect(line.pieces[0].run, line.pieces[0].run.rect);
   const x = Math.min(...rects.map((r) => r.x));
   const y = Math.min(...rects.map((r) => r.y));
   return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };

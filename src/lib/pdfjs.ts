@@ -3,6 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import type { PageGeom, Rect } from './types';
 import { normRot } from './geometry';
+export { runRect } from './geometry';
 import { forgetOffscreen, rememberSource } from './render/offscreen';
 import { IMAGE_MAX_AREA_BYTES } from './render/protocol';
 
@@ -136,8 +137,14 @@ export async function pageGeoms(pdf: PDFDocumentProxy): Promise<PageGeom[]> {
 
 export interface TextRun {
   str: string;
-  /** Bounding box in user space. */
+  /**
+   * Box in user space, upright along the text. For turned text (`turn`), the box as if
+   * the text were turned upright about the start of its baseline: pass it, or a part of
+   * it, through `runRect` for the box on the page.
+   */
   rect: Rect;
+  /** Text not written left to right: its angle (radians, counter-clockwise) about (x, y). */
+  turn?: { angle: number; x: number; y: number };
 }
 
 /** Text runs of a page with approximate user-space boxes, for searching. */
@@ -148,7 +155,11 @@ export async function pageTextRuns(page: PDFPageProxy): Promise<TextRun[]> {
     if (!('str' in item) || !item.str) continue;
     const [a, b, , , e, f] = item.transform as number[];
     const fontHeight = Math.hypot(a, b) || item.height;
-    runs.push({ str: item.str, rect: { x: e, y: f - fontHeight * 0.2, w: item.width, h: fontHeight * 1.15 } });
+    const run: TextRun = { str: item.str, rect: { x: e, y: f - fontHeight * 0.2, w: item.width, h: fontHeight * 1.15 } };
+    // Turned text (a turned page, a vertical label): the width runs along the baseline.
+    const angle = Math.atan2(b, a);
+    if (Math.abs(angle) > 1e-3) run.turn = { angle, x: e, y: f };
+    runs.push(run);
   }
   return runs;
 }

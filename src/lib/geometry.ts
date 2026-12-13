@@ -121,3 +121,15 @@ export function frameMatrix(g: PageGeom, frame: PageGeom, scale: number): [numbe
   const py = map(0, 1);
   return [(px.x - o.x) * scale, (px.y - o.y) * scale, (py.x - o.x) * scale, (py.y - o.y) * scale, o.x * scale, o.y * scale];
 }
+
+/** The box on the page of a box given in a run's own upright frame (see TextRun.rect in pdfjs.ts). */
+export function runRect(run: { turn?: { angle: number; x: number; y: number } }, r: Rect): Rect {
+  if (!run.turn) return r;
+  const { angle, x, y } = run.turn;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const pts = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].map(([px, py]) => [x + (px - x) * cos - (py - y) * sin, y + (px - x) * sin + (py - y) * cos]);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+}
