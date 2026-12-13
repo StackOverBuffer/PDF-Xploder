@@ -522,9 +522,15 @@ function transformFileAnnots(page: PDFPage, m: M, turned = false) {
     const r = d.lookupMaybe(N('Rect'), PDFArray);
     if (r) {
       const [x0, y0, x1, y1] = nums(r);
+      // A link covers the turned text it lay over: its area turns with it, as quadrilaterals.
+      const link = d.lookup(N('Subtype'))?.toString() === '/Link';
+      if (turned && link && !d.has(N('QuadPoints'))) {
+        const [l, b, rt, t] = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
+        d.set(N('QuadPoints'), ctx.obj([l, t, rt, t, l, b, rt, b]));
+      }
       // Turned by any angle, an appearance drawn in the box (a field, a stamp) stays upright: the box moves without
-      // growing. Boxes around points (highlights, ink, lines) grow to hold the turned points.
-      const upright = turned && !['InkList', ...pairs].some((key) => d.has(N(key)));
+      // growing. Boxes around points (highlights, ink, lines) and links grow to hold the turned points.
+      const upright = turned && !link && !['InkList', ...pairs].some((key) => d.has(N(key)));
       d.set(N('Rect'), ctx.obj(box((upright ? moveRect : mapRect)(m, { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }))));
     }
     for (const key of pairs) {
