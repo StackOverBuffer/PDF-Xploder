@@ -6,6 +6,7 @@
 import { PDFDocument, PDFRef, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject, rectangle, clip, endPath } from '@cantoo/pdf-lib';
 import { baseName } from './download';
 import { load, stampNewDocument } from './pdfOps';
+import { pageEmbedder } from './pageCopy';
 import { uprightMatrix } from './organize';
 import { inv, mul, type M } from './content/matrix';
 import { normRot } from './geometry';
@@ -230,6 +231,7 @@ export async function buildPrintPdf(source: Uint8Array | PDFDocument, sheets: Sh
   const out = await PDFDocument.create();
   stampNewDocument(out);
   const embedded = new Map<number, { ref: PDFRef; g: PageGeom }>();
+  const embedPage = pageEmbedder(out, src);
   for (const sheet of sheets) {
     const page = out.addPage([sheet.width, sheet.height]);
     for (const it of sheet.items) {
@@ -240,7 +242,7 @@ export async function buildPrintPdf(source: Uint8Array | PDFDocument, sheets: Sh
       if (!sp.node.Contents()) continue;
       if (!embedded.has(it.page)) {
         const c = sp.getCropBox();
-        const form = await out.embedPage(sp, { left: c.x, bottom: c.y, right: c.x + c.width, top: c.y + c.height });
+        const form = await embedPage(sp, { left: c.x, bottom: c.y, right: c.x + c.width, top: c.y + c.height });
         // Form space is the crop box moved to the origin.
         embedded.set(it.page, { ref: form.ref, g: { view: [0, 0, form.width, form.height], rotation: normRot(sp.getRotation().angle) } });
       }
