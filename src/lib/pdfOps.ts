@@ -4,6 +4,7 @@
  * snapshots for undo/redo. Nothing here touches the DOM, so it is unit-testable.
  */
 import {
+  PDFBool,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
@@ -19,6 +20,7 @@ import {
   PDFTextField,
   type PDFField,
   type PDFFont,
+  type PDFForm,
   degrees,
   drawObject,
   popGraphicsState,
@@ -32,6 +34,7 @@ import { createTextEngine, fontCovering, loadFontBytes, loadFontkit, type FontKe
 import { subsetFont } from './subset';
 import { importAnnotations, writeNativeAnnotation } from './annotIO';
 import { copyPages } from './pageCopy';
+import { flattenForm } from './formFlatten';
 import { tf } from './i18n';
 
 export async function load(bytes: Uint8Array): Promise<PDFDocument> {
@@ -448,6 +451,10 @@ export async function setFormValues(
 ): Promise<Uint8Array> {
   const doc = await load(bytes);
   const form = doc.getForm();
+  // A form whose writer asks readers to draw the fields themselves (/NeedAppearances, as
+  // many fill-in tools leave it) has appearances that may not show its values: flattening
+  // paints appearances, so they are drawn anew from the values first.
+  if (opts.flatten && form.acroForm.dict.lookup(PDFName.of('NeedAppearances')) === PDFBool.True) values = { ...shownValues(form), ...values };
   // Values now live in the standard fields: XFA data would disagree with them.
   dropXfa(doc);
   for (const [name, value] of Object.entries(values)) {
@@ -520,8 +527,22 @@ export async function setFormValues(
     f.acroField.setValue(PDFHexString.fromText(value));
     form.markFieldAsClean(f.ref);
   }
-  if (opts.flatten) form.flatten();
+  if (opts.flatten) {
+    form.updateFieldAppearances();
+    flattenForm(doc);
+  }
   return save(doc);
+}
+
+/** The values of the fields whose appearance shows text (text fields, dropdowns, lists). */
+function shownValues(form: PDFForm): Record<string, FieldValue> {
+  const out: Record<string, FieldValue> = {};
+  for (const f of form.getFields()) {
+    if (f instanceof PDFTextField) out[f.getName()] = f.getText() ?? '';
+    else if (f instanceof PDFDropdown) out[f.getName()] = f.getSelected()[0] ?? '';
+    else if (f instanceof PDFOptionList && f.getSelected().length) out[f.getName()] = f.getSelected();
+  }
+  return out;
 }
 
 /** Paint form fields into the page content (their current appearances), e.g. for N-up printing. */
@@ -531,7 +552,7 @@ export async function flattenFormFields(bytes: Uint8Array): Promise<Uint8Array> 
   if (!form.getFields().length) return bytes;
   // The values burn into the pages; XFA data would still carry them as editable fields.
   dropXfa(doc);
-  form.flatten({ updateFieldAppearances: false });
+  flattenForm(doc);
   return save(doc);
 }
 
