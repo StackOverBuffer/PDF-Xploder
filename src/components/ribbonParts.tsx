@@ -104,28 +104,30 @@ export function Btn(props: BtnProps) {
   const tip = tooltip(title ? t(title) : text, keys, why);
   const open = () => setAnchor(anchor ? null : ref.current!.getBoundingClientRect());
   const split = !!menu && !!onClick;
+  // A big split button looks like a big menu button ("Label ⌄"): the icon runs the command,
+  // the label with its caret below opens the menu, as in Office.
+  const bigSplit = split && size === 'big';
   const caret = <ChevronDown className="caret" size={10} />;
   return (
     // A disabled button gets no mouse events in some browsers: the wrapper shows its tooltip.
-    <div ref={ref} className={`rbtn-wrap size-${size} ${split ? 'split' : ''} ${active ? 'active' : ''}`} title={disabled ? tip : undefined}>
+    <div ref={ref} className={`rbtn-wrap size-${size} ${split ? 'rbtn-split' : ''} ${active ? 'active' : ''}`} title={disabled ? tip : undefined}>
       <button
         className={`rbtn size-${size} ${active ? 'active' : ''}`}
         disabled={disabled}
         title={tip}
-        aria-label={size === 'icon' ? name : undefined}
+        aria-label={size === 'icon' || bigSplit ? name : undefined}
         aria-pressed={active}
         aria-haspopup={menu && !onClick ? 'menu' : undefined}
         aria-expanded={menu && !onClick ? !!anchor : undefined}
         onClick={onClick ?? open}
       >
         {icon}
-        {size !== 'icon' && <span className="rlabel">{text}{menu && !onClick && caret}</span>}
+        {size !== 'icon' && !bigSplit && <span className="rlabel">{menu && !onClick ? withCaret(text, caret) : text}</span>}
         {size === 'icon' && menu && !onClick && caret}
       </button>
       {split && (
         <button className="rbtn-caret" disabled={disabled} title={tip} aria-label={`${name} – ${t('More')}`} aria-haspopup="menu" aria-expanded={!!anchor} onClick={open}>
-          {size === 'big' && <span className="rlabel-hidden">{text}</span>}
-          {caret}
+          {bigSplit ? <span className="rlabel">{withCaret(text, caret)}</span> : caret}
         </button>
       )}
       {anchor && menu && <Menu anchor={rectAnchor(anchor)} items={wrapClose(typeof menu === 'function' ? menu() : menu, () => {
@@ -133,6 +135,17 @@ export function Btn(props: BtnProps) {
             closeFold?.();
           })} onClose={() => setAnchor(null)} />}
     </div>
+  );
+}
+
+/** A label with its menu caret kept on the line of the last word, never wrapped alone. */
+function withCaret(text: string, caret: ReactNode): ReactNode {
+  const cut = Math.max(text.lastIndexOf(' '), text.lastIndexOf('-')) + 1;
+  return (
+    <>
+      {cut > 0 && text.slice(0, cut)}
+      <span className="rlabel-tail">{text.slice(cut)}{caret}</span>
+    </>
   );
 }
 
