@@ -92,7 +92,9 @@ function paintWidget(doc: PDFDocument, page: PDFPage, widget: PDFDict, field?: P
   const [y0, y1] = [Math.min(r[1], r[3]), Math.max(r[1], r[3])];
   const [bx0, by0, bx1, by1] = box;
   if (!(bx1 > bx0 && by1 > by0 && x1 > x0 && y1 > y0)) return;
-  // An appearance is a form XObject, even where its writer left out /Subtype.
+  // An appearance is a form XObject, even where its writer left out /Type and /Subtype:
+  // without /Subtype /Form, readers refuse to draw it on the page.
+  if (!stream.dict.has(N('Type'))) stream.dict.set(N('Type'), N('XObject'));
   if (!stream.dict.has(N('Subtype'))) stream.dict.set(N('Subtype'), N('Form'));
   const ref = doc.context.getObjectRef(stream) ?? doc.context.register(stream);
   const name = page.node.newXObject('FlatWidget', ref);
