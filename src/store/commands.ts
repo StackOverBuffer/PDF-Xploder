@@ -16,7 +16,7 @@ import { checkSavedFile, describeProblemForReport, fieldNames, type SaveExpectat
 import { crashReport } from '../lib/crashReport';
 import { currentStamp, diskState, droppedHandles, ensureWritable, pickPdfHandles, pickSaveHandle, stampOf, writeToHandle } from '../lib/fileAccess';
 import type { SignOptions } from '../lib/signature';
-import { closePdf, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
+import { closePdf, countFields, openPdf, renderToCanvas, type PDFPageProxy } from '../lib/pdfjs';
 import { encodeTiff } from '../lib/tiff';
 import { zip, type ZipEntry } from '../lib/zip';
 import { IMAGE_MAX_AREA_BYTES } from '../lib/render/protocol';
@@ -550,6 +550,11 @@ export async function setMetadata(m: OpsT.Metadata) {
 /** Write the pending form values into the document, optionally flattening the form. */
 export async function fillForm(flatten = false) {
   if (!requirePermission(flatten ? 'modify' : 'fillForms')) return;
+  // Without fields there is nothing to paint: say so, rather than seem to do nothing (and
+  // quietly drop the data of an XFA form, whose fields the app cannot draw).
+  if (flatten && S().pdf && !(await countFields(S().pdf!).catch(() => 1))) {
+    return S().notify(S().xfa === 'pure' ? 'This XFA form cannot be flattened here: only Adobe programs can draw its fields.' : 'This document has no form fields to flatten.');
+  }
   await S().run(flatten ? 'Flattening form…' : 'Updating form…', async () =>
     S().commitBytes(await ops.setFormValues(S().bytes!, S().formValues, { flatten, display: formDisplay(S().formValues) }), undefined, undefined, {}),
   );
