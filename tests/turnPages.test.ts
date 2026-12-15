@@ -135,6 +135,33 @@ describe('turning page content by any angle', () => {
   });
 });
 
+describe('links on turned pages', () => {
+  it('turn their area with the text they lie over', async () => {
+    const doc = await PDFDocument.load(await page());
+    const link = doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [20, 245, 120, 262] });
+    doc.getPage(0).node.set(PDFName.of('Annots'), doc.context.obj([doc.context.register(link)]));
+    const res = await org.turnPages(await doc.save(), [0], 10, 'keep');
+    const out = await PDFDocument.load(res.bytes);
+    const d = out.getPage(0).node.lookup(PDFName.of('Annots'), PDFArray).lookup(0, PDFDict);
+    const nums = (k: string) => d.lookup(PDFName.of(k), PDFArray).asArray().map((n) => (n as PDFNumber).asNumber());
+    const m = res.transforms[0]!.m;
+    const corners = [[20, 262], [120, 262], [20, 245], [120, 245]].map(([x, y]) => apply(m, x, y));
+    const q = nums('QuadPoints');
+    corners.forEach((c, k) => {
+      close(q[2 * k], c.x);
+      close(q[2 * k + 1], c.y);
+    });
+    // The box holds the turned corners, so readers without quadrilaterals still cover the text.
+    const [x0, y0, x1, y1] = nums('Rect');
+    for (const c of corners) {
+      expect(c.x).toBeGreaterThanOrEqual(x0 - 1e-6);
+      expect(c.x).toBeLessThanOrEqual(x1 + 1e-6);
+      expect(c.y).toBeGreaterThanOrEqual(y0 - 1e-6);
+      expect(c.y).toBeLessThanOrEqual(y1 + 1e-6);
+    }
+  });
+});
+
 describe('angle helpers', () => {
   it('normalises angles', () => {
     expect(normAngle(370)).toBe(10);
