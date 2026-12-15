@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, StandardFonts, type PDFForm, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFBool, PDFDict, PDFDocument, PDFStream, PDFHexString, PDFName, PDFNumber, StandardFonts, type PDFForm, type PDFPage } from '@cantoo/pdf-lib';
 import * as ops from '../src/lib/pdfOps';
+import { appearanceMissesResources } from '../src/lib/formFlatten';
 
 /** The page's text as pdf.js reads it: each piece with where it starts (user space). */
 async function words(bytes: Uint8Array): Promise<{ str: string; x: number; y: number }[]> {
@@ -78,6 +79,31 @@ describe('flattening a form', () => {
     expect(w.x).toBeLessThan(74);
     expect(w.y).toBeGreaterThanOrEqual(100);
     expect(w.y).toBeLessThan(300);
+  });
+
+  it('paints an appearance its writer left without /Subtype /Form', async () => {
+    const bytes = await form((_doc, f) => {
+      const ap = f.getTextField('name').acroField.getWidgets()[0].getNormalAppearance();
+      (f.doc.context.lookup(ap) as PDFStream).dict.delete(PDFName.of('Subtype'));
+    });
+    expect((await words(await flatten(bytes))).map((w) => w.str).join(' ')).toContain('Drawn value');
+  });
+
+  it('draws a field anew from its value when its appearance uses a font it does not carry', async () => {
+    const bytes = await form((doc, f) => {
+      const w = f.getTextField('name').acroField.getWidgets()[0];
+      const ap = doc.context.stream('/Tx BMC q BT /TT7 1 Tf 12 0 0 12 2 4 Tm (Drawn value) Tj ET Q EMC', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 24], Resources: {} });
+      w.dict.set(PDFName.of('AP'), doc.context.obj({ N: doc.context.register(ap) }));
+    });
+    const flat = await flatten(bytes);
+    const [w] = (await words(flat)).filter((x) => x.str.includes('Drawn value'));
+    expect(w.y).toBeGreaterThan(300);
+    expect(w.y).toBeLessThan(324);
+    // Drawn with the field's own font, which the page now carries.
+    const doc = await PDFDocument.load(flat);
+    const xobjects = doc.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict);
+    const drawn = xobjects.keys().map((k) => doc.context.lookup(xobjects.get(k)) as PDFStream);
+    expect(drawn.some((s) => !appearanceMissesResources(s) && s.dict.lookup(PDFName.of('BBox')) !== undefined)).toBe(true);
   });
 
   it('paints and removes widgets the form does not list', async () => {

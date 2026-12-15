@@ -5,7 +5,7 @@
  * appearance's /Matrix (a field Acrobat turned with its page landed beside its box), and a
  * widget whose appearance it could not find lost its value without a word.
  */
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, PDFStream, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import { normalAppearance, transformedBox } from './foreignAppearance';
 
 const N = PDFName.of;
@@ -25,6 +25,58 @@ function appearanceOf(widget: PDFDict, field: PDFDict | undefined): PDFStream | 
   for (let d: PDFDict | undefined = field ?? widget, i = 0; d && v === undefined && i < 32; d = d.lookup(N('Parent')) as PDFDict | undefined, i++) v = d.lookup(N('V'));
   const state = (v instanceof PDFName ? states.lookup(v) : undefined) ?? states.lookup(N('Off'));
   return state instanceof PDFStream ? state : undefined;
+}
+
+function contentOf(stream: PDFStream): string {
+  let bytes: Uint8Array;
+  if (stream instanceof PDFRawStream) bytes = stream.dict.has(N('Filter')) ? decodePDFRawStream(stream).decode() : stream.contents;
+  else bytes = (stream as PDFStream & { getUnencodedContents?(): Uint8Array }).getUnencodedContents?.() ?? stream.getContents();
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return out;
+}
+
+const DEVICE_SPACES = new Set(['DeviceGray', 'DeviceRGB', 'DeviceCMYK', 'Pattern']);
+
+/**
+ * Whether an appearance uses a font, colour space, picture or graphics state it does not
+ * carry in its /Resources. Readers then draw it wrongly or leave it out (a field's
+ * appearance written for another document, or cut down by a program that rewrote it).
+ */
+export function appearanceMissesResources(stream: PDFStream): boolean {
+  let content: string;
+  try {
+    content = contentOf(stream);
+  } catch {
+    return true;
+  }
+  const res = stream.dict.lookup(N('Resources'));
+  const has = (cat: string, name: string) => {
+    const d = res instanceof PDFDict ? res.lookup(N(cat)) : undefined;
+    return d instanceof PDFDict && d.has(N(name));
+  };
+  const name = String.raw`\/([^\s\/<>\[\]()%{}]+)`;
+  const uses: [RegExp, string][] = [
+    [new RegExp(String.raw`${name}\s+[-+.\d]+\s+Tf\b`, 'g'), 'Font'],
+    [new RegExp(String.raw`${name}\s+(?:cs|CS)\b`, 'g'), 'ColorSpace'],
+    [new RegExp(String.raw`${name}\s+Do\b`, 'g'), 'XObject'],
+    [new RegExp(String.raw`${name}\s+gs\b`, 'g'), 'ExtGState'],
+  ];
+  for (const [re, cat] of uses) {
+    for (const m of content.matchAll(re)) {
+      if (cat === 'ColorSpace' && DEVICE_SPACES.has(m[1])) continue;
+      if (!has(cat, m[1])) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a field shows its value through an appearance a reader cannot draw as it is. */
+export function hasBrokenAppearance(widgets: PDFDict[]): boolean {
+  return widgets.some((w) => {
+    const ap = normalAppearance(w);
+    return !!ap && appearanceMissesResources(ap);
+  });
 }
 
 /** Draws one widget's appearance into the page, fitted into its /Rect as viewers fit it. */

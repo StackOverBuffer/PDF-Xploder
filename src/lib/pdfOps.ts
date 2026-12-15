@@ -34,7 +34,7 @@ import { createTextEngine, fontCovering, loadFontBytes, loadFontkit, type FontKe
 import { subsetFont } from './subset';
 import { importAnnotations, writeNativeAnnotation } from './annotIO';
 import { copyPages } from './pageCopy';
-import { flattenForm } from './formFlatten';
+import { flattenForm, hasBrokenAppearance } from './formFlatten';
 import { tf } from './i18n';
 
 export async function load(bytes: Uint8Array): Promise<PDFDocument> {
@@ -454,7 +454,12 @@ export async function setFormValues(
   // A form whose writer asks readers to draw the fields themselves (/NeedAppearances, as
   // many fill-in tools leave it) has appearances that may not show its values: flattening
   // paints appearances, so they are drawn anew from the values first.
-  if (opts.flatten && form.acroForm.dict.lookup(PDFName.of('NeedAppearances')) === PDFBool.True) values = { ...shownValues(form), ...values };
+  // So are fields whose appearance uses fonts or colours it does not carry, which readers
+  // cannot draw (and would leave out of the flattened page).
+  if (opts.flatten) {
+    const redrawAll = form.acroForm.dict.lookup(PDFName.of('NeedAppearances')) === PDFBool.True;
+    values = { ...shownValues(form, (f) => redrawAll || hasBrokenAppearance(f.acroField.getWidgets().map((w) => w.dict))), ...values };
+  }
   // Values now live in the standard fields: XFA data would disagree with them.
   dropXfa(doc);
   for (const [name, value] of Object.entries(values)) {
@@ -534,10 +539,11 @@ export async function setFormValues(
   return save(doc);
 }
 
-/** The values of the fields whose appearance shows text (text fields, dropdowns, lists). */
-function shownValues(form: PDFForm): Record<string, FieldValue> {
+/** The values of the `which` fields whose appearance shows text (text fields, dropdowns, lists). */
+function shownValues(form: PDFForm, which: (f: PDFField) => boolean): Record<string, FieldValue> {
   const out: Record<string, FieldValue> = {};
   for (const f of form.getFields()) {
+    if (!which(f)) continue;
     if (f instanceof PDFTextField) out[f.getName()] = f.getText() ?? '';
     else if (f instanceof PDFDropdown) out[f.getName()] = f.getSelected()[0] ?? '';
     else if (f instanceof PDFOptionList && f.getSelected().length) out[f.getName()] = f.getSelected();
