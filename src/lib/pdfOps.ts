@@ -558,6 +558,18 @@ export async function flattenFormFields(bytes: Uint8Array): Promise<Uint8Array> 
   if (!form.getFields().length) return bytes;
   // The values burn into the pages; XFA data would still carry them as editable fields.
   dropXfa(doc);
+  // Fields readers cannot draw as they are (see setFormValues) are drawn from their values;
+  // the others keep their own appearances. A value Helvetica cannot show keeps its own.
+  const redrawAll = form.acroForm.dict.lookup(PDFName.of('NeedAppearances')) === PDFBool.True;
+  for (const f of form.getFields()) {
+    if (!(f instanceof PDFTextField || f instanceof PDFDropdown || f instanceof PDFOptionList)) continue;
+    if (!redrawAll && !hasBrokenAppearance(f.acroField.getWidgets().map((w) => w.dict))) continue;
+    try {
+      f.updateAppearances(form.getDefaultFont());
+    } catch (e) {
+      console.warn(`Could not draw the field ${f.getName()} anew`, e);
+    }
+  }
   flattenForm(doc);
   return save(doc);
 }

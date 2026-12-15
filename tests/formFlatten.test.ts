@@ -106,6 +106,19 @@ describe('flattening a form', () => {
     expect(drawn.some((s) => !appearanceMissesResources(s) && s.dict.lookup(PDFName.of('BBox')) !== undefined)).toBe(true);
   });
 
+  it('for printing, draws a field anew when its appearance uses a font it does not carry', async () => {
+    const bytes = await form((doc, f) => {
+      const w = f.getTextField('name').acroField.getWidgets()[0];
+      const ap = doc.context.stream('/Tx BMC BT /TT7 12 Tf 2 4 Td (Drawn value) Tj ET EMC', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 24], Resources: {} });
+      w.dict.set(PDFName.of('AP'), doc.context.obj({ N: doc.context.register(ap) }));
+    });
+    const doc = await PDFDocument.load(await ops.flattenFormFields(bytes));
+    const xobjects = doc.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict);
+    const drawn = xobjects.keys().map((k) => doc.context.lookup(xobjects.get(k)) as PDFStream);
+    expect(drawn.length).toBe(2);
+    expect(drawn.every((s) => !appearanceMissesResources(s))).toBe(true);
+  });
+
   it('paints and removes widgets the form does not list', async () => {
     const bytes = await form((doc) => {
       doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).set(PDFName.of('Fields'), doc.context.obj([]));
