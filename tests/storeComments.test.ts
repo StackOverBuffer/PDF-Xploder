@@ -232,4 +232,12 @@ describe('writing comments and properties into the file', () => {
     expect(flat.getForm().getFields()).toHaveLength(0);
     expect(flat.catalog.lookup(PDFName.of('AcroForm'))).toBeDefined();
   });
+
+  it('says so when there is no form to flatten', async () => {
+    await twoPages();
+    const before = S().bytes;
+    await cmd.fillForm(true);
+    expect(S().bytes).toBe(before);
+    expect(lastMessage()?.msg).toBe(tr('This document has no form fields to flatten.'));
+  });
 });

@@ -340,7 +340,7 @@ const DE: Record<string, string> = {
   'This document is digitally signed. Saving your changes rewrites the file, which invalidates the existing signatures: they are removed, and their fields can be signed again. Continue?':
     'Dieses Dokument ist digital signiert. Beim Speichern Ihrer Änderungen wird die Datei neu geschrieben, wodurch die vorhandenen Signaturen ungültig werden: Sie werden entfernt, und ihre Felder können erneut signiert werden. Fortfahren?',
   'File name': 'Dateiname', 'A document must keep at least one page.': 'Ein Dokument muss mindestens eine Seite behalten.',
-  'Delete {n} page(s)?': '{n} Seite(n) löschen?', 'There are no annotations to flatten.': 'Es gibt keine Kommentare zum Reduzieren.',
+  'Delete {n} page(s)?': '{n} Seite(n) löschen?', 'There are no annotations to flatten.': 'Es gibt keine Kommentare zum Reduzieren.', 'This document has no form fields to flatten.': 'Dieses Dokument hat keine Formularfelder zum Reduzieren.', 'This XFA form cannot be flattened here: only Adobe programs can draw its fields.': 'Dieses XFA-Formular kann hier nicht reduziert werden: Nur Adobe-Programme können seine Felder darstellen.',
   'Mark the areas to redact first: Protect › Mark area.': 'Markieren Sie zuerst die zu schwärzenden Bereiche: Schützen › Bereich markieren.',
   'Apply redactions on {n} page(s)? Those pages will be converted to images: their text will no longer be selectable or searchable.':
     'Schwärzungen auf {n} Seite(n) anwenden? Diese Seiten werden in Bilder umgewandelt: Ihr Text ist danach nicht mehr auswählbar oder durchsuchbar.',
