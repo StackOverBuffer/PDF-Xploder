@@ -24,7 +24,7 @@ export function normalAppearance(dict: PDFDict): PDFStream | undefined {
 }
 
 /** The appearance's bounding box after its /Matrix, as the viewer fits it into /Rect. */
-function transformedBox(stream: PDFStream): [number, number, number, number] | undefined {
+export function transformedBox(stream: PDFStream): [number, number, number, number] | undefined {
   const b = nums(stream.dict.lookup(PDFName.of('BBox')));
   if (b.length !== 4) return undefined;
   const m = nums(stream.dict.lookup(PDFName.of('Matrix')));
