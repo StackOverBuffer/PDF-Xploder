@@ -151,10 +151,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft
 button:focus { outline: none; }
 button:focus-visible, [role="tab"]:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* A split button is one control: the ring goes around both halves. */
-.rbtn-wrap.split:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -1px; }
-.rbtn-wrap.split button:focus-visible { outline: none; background: var(--accent-soft); }
+.rbtn-wrap.rbtn-split:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -1px; }
+.rbtn-wrap.rbtn-split button:focus-visible { outline: none; background: var(--accent-soft); }
 /* A pressed tool already has an accent border: put the ring outside it so focus still shows. */
-.rbtn.active:focus-visible, .rbtn-wrap.split.active:has(:focus-visible) { outline-offset: 2px; }
+.rbtn.active:focus-visible, .rbtn-wrap.rbtn-split.active:has(:focus-visible) { outline-offset: 2px; }
 input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; }
 code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
 .muted { color: var(--muted); }
@@ -194,12 +194,12 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 /* Buttons: big (icon above a label of up to two lines), small (icon beside label), icon only. */
 .rbtn-wrap { display: flex; border: 1px solid transparent; border-radius: 3px; }
 .rbtn-wrap.size-big { flex-direction: column; }
-.rbtn-wrap.split:hover:not(:has(:disabled)) { border-color: var(--accent-border); }
-.rbtn-wrap.split.active { background: var(--accent-soft); border-color: var(--accent); }
+.rbtn-wrap.rbtn-split:hover:not(:has(:disabled)) { border-color: var(--accent-border); }
+.rbtn-wrap.rbtn-split.active { background: var(--accent-soft); border-color: var(--accent); }
 .rbtn { border: 1px solid transparent; background: none; border-radius: 3px; color: var(--text); }
 .rbtn:hover:not(:disabled), .rbtn-caret:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-border); }
 .rbtn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.rbtn-wrap.split .rbtn.active { border-color: transparent; }
+.rbtn-wrap.rbtn-split .rbtn.active { border-color: transparent; }
 .rbtn.size-big { flex-direction: column; justify-content: flex-start; gap: 3px; padding: 4px 4px 2px; min-width: 52px; max-width: 100px; font-size: 11.5px; flex: 1; }
 .rbtn.size-big .rlabel { white-space: normal; text-align: center; line-height: 1.15; hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 2px; }
 .rbtn.size-small { flex-direction: row; justify-content: flex-start; gap: 5px; padding: 2px 5px; font-size: 12px; height: 24px; white-space: nowrap; width: 100%; }
@@ -207,10 +207,13 @@ code, kbd { font-family: ui-monospace, monospace; background: var(--panel-2); bo
 .rbtn.size-icon { padding: 3px; width: 26px; height: 24px; justify-content: center; gap: 1px; }
 .rbtn .caret { flex-shrink: 0; opacity: 0.8; }
 .rbtn-caret { border: 1px solid transparent; background: none; border-radius: 3px; padding: 0 2px; display: flex; align-items: center; justify-content: center; }
-.rbtn-wrap.size-big .rbtn-caret { height: 12px; margin-top: -2px; }
 .rbtn-wrap.size-big .rbtn { flex: 0 1 auto; }
-.rlabel-hidden { display: none; }
-.rbtn-wrap.split.size-big .rbtn { padding-bottom: 0; }
+/* Big split button: the icon half runs the command, the label half (with its caret) opens the menu. */
+.rbtn-wrap.rbtn-split.size-big .rbtn { flex: 0 0 auto; padding-bottom: 0; }
+.rbtn-wrap.rbtn-split.size-big .rbtn-caret { flex: 1; align-items: flex-start; margin-top: -1px; padding: 2px 4px; min-width: 52px; max-width: 100px; font-size: 11.5px; color: var(--text); }
+.rbtn-caret .rlabel { white-space: normal; text-align: center; line-height: 1.15; hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 2px; }
+.rbtn-caret .caret { flex-shrink: 0; opacity: 0.8; }
+.rlabel-tail { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .rstack { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 0 2px; }
 .rrow { display: flex; align-items: center; gap: 1px; height: 25px; }
 .one-to-one { font-size: 10.5px; font-weight: 700; letter-spacing: -0.3px; }
