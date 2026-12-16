@@ -38,7 +38,7 @@ import {
   type Color,
 } from '@cantoo/pdf-lib';
 import { hexToRgb } from './color';
-import { frameGeom, pdfRectToView, pdfToView, viewRectToPdf, viewToPdf } from './geometry';
+import { boundsOfPoints, frameGeom, pdfRectToView, pdfToView, viewRectToPdf, viewToPdf } from './geometry';
 import { formatMeasure, labelAnchor, measuredValue, type Measure } from './measure';
 import { useLang } from './i18n';
 import { cloudEdges, cloudRadius } from './annotGeom';
@@ -264,13 +264,7 @@ export class Canvas {
 
 const pad = (r: Rect, p: number): Rect => ({ x: r.x - p, y: r.y - p, w: r.w + 2 * p, h: r.h + 2 * p });
 
-function boundsOf(points: Pt[]): Rect {
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
+const boundsOf = boundsOfPoints;
 
 function unionRects(rects: Rect[]): Rect {
   return boundsOf(rects.flatMap((r) => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }]));
