@@ -71,6 +71,22 @@ export interface VRect {
   height: number;
 }
 
+/**
+ * The smallest rectangle around the points. A loop, not Math.min(...xs): spreading a pen
+ * drawing of a few hundred thousand points into one call overflows the stack.
+ */
+export function boundsOfPoints(points: Pt[]): Rect {
+  if (!points.length) return { x: NaN, y: NaN, w: NaN, h: NaN };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of points) {
+    if (p.x < x0) x0 = p.x;
+    if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.y > y1) y1 = p.y;
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 export function rectFromPoints(a: Pt, b: Pt): Rect {
   return {
     x: Math.min(a.x, b.x),
