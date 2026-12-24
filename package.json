@@ -61,7 +61,7 @@
     "dictionary-en": "4.0.0",
     "dictionary-en-gb": "3.0.0",
     "harfbuzzjs": "1.6.1",
-    "lucide-react": "0.468.0",
+    "lucide-react": "1.94.0",
     "node-forge": "1.4.4",
     "nspell": "2.1.5",
     "pdfjs-dist": "6.5.438",
