@@ -138,7 +138,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-failures
           path: .e2e/failures
@@ -169,7 +169,7 @@ jobs:
       - run: scripts/corpus/fetch.sh
       - run: npm run corpus
       - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: corpus-results
           path: .corpus/results.json
@@ -203,7 +203,7 @@ jobs:
           FUZZ_SEED: ${{ inputs.fuzz_seed || github.event_name == 'schedule' && github.run_number || 1 }}
           FUZZ_CASES: ${{ inputs.fuzz_cases || github.event_name == 'schedule' && 400 || 150 }}
       - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-failures
           path: |
@@ -237,7 +237,7 @@ jobs:
       - run: node_modules/.bin/vite-node scripts/pdfa/run.ts
       - run: scripts/pdfa/validate.sh
       - if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pdfa-files
           path: .pdfa/out
