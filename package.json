@@ -69,7 +69,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tesseract.js": "7.0.0",
-    "zustand": "5.0.3"
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@tesseract.js-data/deu": "1.0.0",
