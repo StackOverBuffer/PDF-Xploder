@@ -9,7 +9,8 @@ export type QrLevel = 'L' | 'M' | 'Q' | 'H';
 
 /** Dark/light modules of a QR code (row by row), for any text (UTF-8). */
 export function qrModules(text: string, level: QrLevel = 'M'): boolean[][] {
-  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  // Our own encoder: version 2's module build no longer has stringToBytesFuncs.
+  qrcode.stringToBytes = (s) => Array.from(new TextEncoder().encode(s));
   const qr = qrcode(0, level);
   qr.addData(text, 'Byte');
   qr.make();
