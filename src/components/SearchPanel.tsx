@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, EraserIcon, Highlighter } from 'lucide-react';
 import { styleFor, uid, useStore, type SearchHit } from '../store/store';
 import { useCan, useDeniedReason } from '../store/permissions';
-import { pageTextRuns, type PDFDocumentProxy, type TextRun } from '../lib/pdfjs';
+import { pageTextRuns, runRect, type PDFDocumentProxy, type TextRun } from '../lib/pdfjs';
 import { tf, tooltip, useT } from '../lib/i18n';
 import { markMatchesForRedaction, replaceAll, replaceHit } from '../store/findReplace';
 
@@ -76,7 +76,7 @@ export async function runSearch(query: string, matchCase: boolean, wholeWord = f
         const w = total ? (measure(run.str.slice(at, at + q.length)) / total) * run.rect.w : (q.length / run.str.length) * run.rect.w;
         hits.push({
           page: p,
-          rect: { x: run.rect.x + x0, y: run.rect.y, w: Math.max(2, w), h: run.rect.h },
+          rect: runRect(run, { x: run.rect.x + x0, y: run.rect.y, w: Math.max(2, w), h: run.rect.h }),
           context: run.str.slice(Math.max(0, at - 30), at + q.length + 30),
         });
         at = str.indexOf(q, at + q.length);

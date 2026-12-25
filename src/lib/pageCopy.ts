@@ -23,9 +23,11 @@ import {
   PDFRef,
   PDFStream,
   PDFString,
+  PDFPageLeaf,
+  type PDFEmbeddedPage,
   type PDFObject,
-  type PDFPageLeaf,
 } from '@cantoo/pdf-lib';
+import { adoptLayers } from './layers';
 
 /** The object if it has the expected type: broken files never make these lookups throw. */
 const dictOf = (o: unknown) => (o instanceof PDFDict ? o : undefined);
@@ -292,8 +294,7 @@ function usedNames(doc: PDFDocument, skip: Set<PDFPageLeaf>): Set<string> {
 export async function copyPages(dest: PDFDocument, src: PDFDocument, indices: number[]): Promise<PDFPage[]> {
   await src.flush();
   const copier = PDFObjectCopier.for(src.context, dest.context);
-  // The copier's memo of what it already copied (pdf-lib keeps it private).
-  const traversed = (copier as unknown as { traversedObjects: Map<PDFObject, PDFObject> }).traversedObjects;
+  const traversed = memo(copier);
   const same = src.context === dest.context;
   const env: Env = { src, dest, same, dead: dest.context.nextRef(), copier };
   const srcPages = src.getPages();
@@ -344,5 +345,40 @@ export async function copyPages(dest: PDFDocument, src: PDFDocument, indices: nu
   }
   registerFields(pages, env);
   for (const page of pages) sweepDead(page.node, env);
+  if (!same) adoptLayers(dest, src, copiedRef(copier, env.dead));
   return pages;
+}
+
+/** The copier's memo of what it already copied (pdf-lib keeps it private). */
+const memo = (copier: PDFObjectCopier) => (copier as unknown as { traversedObjects: Map<PDFObject, PDFObject> }).traversedObjects;
+
+/** Where the copier put an object of the source (undefined if it did not copy it). */
+function copiedRef(copier: PDFObjectCopier, dead?: PDFRef) {
+  const traversed = memo(copier);
+  return (r: PDFRef) => {
+    const c = traversed.get(r);
+    return c instanceof PDFRef && c !== dead ? c : undefined;
+  };
+}
+
+type Box = { left: number; bottom: number; right: number; top: number };
+
+/**
+ * Embeds pages of `src` in `dest` as form XObjects (like `dest.embedPage`), copying only
+ * their content and resources, each shared resource once, and registering the layers
+ * the content belongs to, so hidden layers stay hidden in the new document.
+ */
+export function pageEmbedder(dest: PDFDocument, src: PDFDocument): (page: PDFPage, box: Box) => Promise<PDFEmbeddedPage> {
+  if (src.context === dest.context) return (page, box) => dest.embedPage(page, box);
+  const copier = PDFObjectCopier.for(src.context, dest.context);
+  return async (page, box) => {
+    const leaf = PDFPageLeaf.fromMapWithContext(new Map(), dest.context);
+    const resources = page.node.Resources();
+    const contents = page.node.get(N('Contents'));
+    if (resources) leaf.set(N('Resources'), copier.copy(resources));
+    if (contents) leaf.set(N('Contents'), copier.copy(contents));
+    const embedded = await dest.embedPage(PDFPage.of(leaf, dest.context.nextRef(), dest), box);
+    adoptLayers(dest, src, copiedRef(copier));
+    return embedded;
+  };
 }

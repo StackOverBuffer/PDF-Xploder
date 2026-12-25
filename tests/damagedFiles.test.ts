@@ -32,6 +32,23 @@ describe('damaged files', () => {
     expect(Date.now() - t0).toBeLessThan(3000);
   });
 
+  it('opens a file whose cross-reference stream promises absurdly many objects', async () => {
+    // Fuzz seed 440, encrypted-aes256 case 250: pdf-lib made an entry for each of the
+    // 99999999999999999999 objects of /Index, reading past the stream's end, until the heap ran out.
+    const text = Buffer.from(await makeDoc(2)).toString('latin1');
+    expect(text).toContain('/Index [ 0 11 ]');
+    const bytes = new Uint8Array(Buffer.from(text.replace('/Index [ 0 11 ]', '/Index [ 0 99999999999999999999 ]'), 'latin1'));
+    const t0 = Date.now();
+    expect((await loadForEdit(bytes)).getPageCount()).toBe(2);
+    expect(Date.now() - t0).toBeLessThan(3000);
+
+    await openFresh(bytes, 'index.pdf');
+    await editingChecked(S());
+    expect(S().editable).toBe(true);
+    S().addAnnotation(0, rectAnnot('after the absurd index'));
+    expect((await PDFDocument.load(await buildFileForSave())).getPageCount()).toBe(2);
+  });
+
   it('opens a file with an unreadable page, read-only, with its other pages', async () => {
     // A /Kids entry that is not a page: pdf.js cannot read that page, pdf-lib skipped it and
     // wrote it back into the saved file, which pdf.js then refused entirely.

@@ -18,6 +18,7 @@ import type { ContentObject, TextRun } from './content/objects';
 import type { FontInfo } from './content/fonts';
 import type { Rect } from './types';
 import { layerVisibility } from './layers';
+import './pdfLibParser';
 
 export type HiddenKind =
   /** Under a filled box or picture drawn over it in the page content. */

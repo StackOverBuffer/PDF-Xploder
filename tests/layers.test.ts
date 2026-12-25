@@ -127,3 +127,55 @@ describe('pdf.js follows the saved state', () => {
     await pdf.loadingTask.destroy();
   });
 });
+
+describe('layers of copied and embedded pages', () => {
+  /** Two pages drawing on layers A and C (C hidden, B is A's child, D in "Group"); layer E is used nowhere. */
+  async function drawn() {
+    const { doc, refs } = await layered({ Locked: [] });
+    doc.addPage([200, 200]);
+    for (const page of doc.getPages()) {
+      page.node.Resources()!.set(PDFName.of('Properties'), doc.context.obj({ A: refs.a, B: refs.b, C: refs.c, D: refs.d }));
+      page.drawRectangle({ x: 10, y: 10, width: 20, height: 20 });
+    }
+    return { bytes: await doc.save(), refs };
+  }
+  const visibility = (doc: PDFDocument) => Object.fromEntries(readLayers(doc).flatMap(function flat(n: LayerNode): [string, boolean][] {
+    return [...(n.ref ? [[n.name, n.visible] as [string, boolean]] : []), ...n.children.flatMap(flat)];
+  }));
+
+  it('keeps hidden layers hidden in extracted pages, with their place in the tree', async () => {
+    const { bytes } = await drawn();
+    const { extractPages } = await import('../src/lib/pdfOps');
+    const part = await PDFDocument.load(await extractPages(bytes, [1]));
+    expect(names(readLayers(part))).toEqual([['A', ['B']], 'C', ['Group', ['D']]]);
+    expect(visibility(part)).toEqual({ A: true, B: true, C: false, D: true });
+    // pdf.js draws the part with C hidden.
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const pdf = await pdfjs.getDocument({ data: (await part.save()).slice() }).promise;
+    const cfg = await pdf.getOptionalContentConfig();
+    expect([...cfg].filter(([, g]) => !g.visible).map(([, g]) => g.name)).toEqual(['C']);
+    await pdf.loadingTask.destroy();
+  });
+
+  it('adds the inserted layers after the document’s own, which keep their state', async () => {
+    const { bytes } = await drawn();
+    const own = await PDFDocument.create();
+    own.addPage([200, 200]);
+    const mine = addLayer(own, 'Mine');
+    setLayersVisible(own, [mine], false);
+    const { insertDocument } = await import('../src/lib/pdfOps');
+    const merged = await PDFDocument.load((await insertDocument(await own.save(), bytes, 1)).bytes);
+    expect(names(readLayers(merged))).toEqual(['Mine', ['A', ['B']], 'C', ['Group', ['D']]]);
+    expect(visibility(merged)).toEqual({ Mine: false, A: true, B: true, C: false, D: true });
+    // Both pages refer to the same copies: no layer is listed twice.
+    expect(readLayers(merged).length).toBe(4);
+  });
+
+  it('keeps hidden layers hidden in a printed layout', async () => {
+    const { bytes } = await drawn();
+    const { buildPrintPdf, planSheets, DEFAULT_PRINT } = await import('../src/lib/printLayout');
+    const sheets = planSheets({ ...DEFAULT_PRINT, pages: [0, 1], perSheet: 2, paper: 'A4' }, [{ width: 200, height: 200 }, { width: 200, height: 200 }]);
+    const out = await PDFDocument.load(await buildPrintPdf(bytes, sheets));
+    expect(visibility(out)).toEqual({ A: true, B: true, C: false, D: true });
+  });
+});

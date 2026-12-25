@@ -56,3 +56,20 @@ describe('frameMatrix', () => {
     expect(my).toBeCloseTo(viaPdf.y);
   });
 });
+
+describe('runRect', () => {
+  it('leaves the box of upright text as it is', async () => {
+    const { runRect } = await import('../src/lib/geometry');
+    expect(runRect({}, { x: 1, y: 2, w: 3, h: 4 })).toEqual({ x: 1, y: 2, w: 3, h: 4 });
+  });
+
+  it('turns the box of turned text about the start of its baseline', async () => {
+    const { runRect } = await import('../src/lib/geometry');
+    // Text going up the page from (100, 200), 14 pt: a word 50 to 120 pt along it.
+    const r = runRect({ turn: { angle: Math.PI / 2, x: 100, y: 200 } }, { x: 150, y: 197, w: 70, h: 16 });
+    expect(r.x).toBeCloseTo(87);
+    expect(r.y).toBeCloseTo(250);
+    expect(r.w).toBeCloseTo(16);
+    expect(r.h).toBeCloseTo(70);
+  });
+});

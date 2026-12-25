@@ -21,6 +21,7 @@ import {
   type PDFObject,
 } from '@cantoo/pdf-lib';
 import * as ops from './pdfOps';
+import { pageEmbedder } from './pageCopy';
 import { hexToRgbTuple } from './color';
 import { normRot, viewRectToPdf, viewSize, viewToPdf } from './geometry';
 import { apply, inv, mul, type M } from './content/matrix';
@@ -521,9 +522,15 @@ function transformFileAnnots(page: PDFPage, m: M, turned = false) {
     const r = d.lookupMaybe(N('Rect'), PDFArray);
     if (r) {
       const [x0, y0, x1, y1] = nums(r);
+      // A link covers the turned text it lay over: its area turns with it, as quadrilaterals.
+      const link = d.lookup(N('Subtype'))?.toString() === '/Link';
+      if (turned && link && !d.has(N('QuadPoints'))) {
+        const [l, b, rt, t] = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
+        d.set(N('QuadPoints'), ctx.obj([l, t, rt, t, l, b, rt, b]));
+      }
       // Turned by any angle, an appearance drawn in the box (a field, a stamp) stays upright: the box moves without
-      // growing. Boxes around points (highlights, ink, lines) grow to hold the turned points.
-      const upright = turned && !['InkList', ...pairs].some((key) => d.has(N(key)));
+      // growing. Boxes around points (highlights, ink, lines) and links grow to hold the turned points.
+      const upright = turned && !link && !['InkList', ...pairs].some((key) => d.has(N(key)));
       d.set(N('Rect'), ctx.obj(box((upright ? moveRect : mapRect)(m, { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }))));
     }
     for (const key of pairs) {
@@ -811,13 +818,14 @@ export async function overlayPages(bytes: Uint8Array, other: Uint8Array, o: Over
   const srcPages = src.getPages();
   const targets = [...new Set(o.pages)].sort((a, b) => a - b);
   const embedded = new Map<number, Awaited<ReturnType<PDFDocument['embedPage']>>>();
+  const embedPage = pageEmbedder(doc, src);
   for (const [k, i] of targets.entries()) {
     const j = o.mode === 'first' ? 0 : o.mode === 'cycle' ? k % srcPages.length : k;
     if (j >= srcPages.length) break;
     const sp = srcPages[j];
     if (!embedded.has(j)) {
       const c = sp.getCropBox();
-      embedded.set(j, await doc.embedPage(sp, { left: c.x, bottom: c.y, right: c.x + c.width, top: c.y + c.height }));
+      embedded.set(j, await embedPage(sp, { left: c.x, bottom: c.y, right: c.x + c.width, top: c.y + c.height }));
     }
     const form = embedded.get(j)!;
     const page = doc.getPage(i);

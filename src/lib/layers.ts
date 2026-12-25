@@ -230,3 +230,66 @@ export function addLayer(doc: PDFDocument, name: string): string {
   setLayersVisible(doc, [ref.toString()], true);
   return ref.toString();
 }
+
+/**
+ * Register in `dest` the layers of `src` that came along with copied pages or embedded
+ * page content. The groups are copied with the content that refers to them, but a group
+ * missing from the catalog's /OCProperties is drawn by every reader: a hidden layer (draft
+ * notes, a language left out) would show in extracted pages, a merged file or a print.
+ * `copied` gives the copy of a group of `src` in `dest` (or undefined if it was not copied).
+ * They keep their visibility, lock, radio-button groups and place in the layer tree.
+ */
+export function adoptLayers(dest: PDFDocument, src: PDFDocument, copied: (ref: PDFRef) => PDFRef | undefined): void {
+  if (dest.context === src.context) return;
+  const map = new Map<string, PDFRef>();
+  for (const r of groupRefs(src)) {
+    const c = copied(r);
+    if (c && dest.context.lookup(c) instanceof PDFDict) map.set(r.toString(), c);
+  }
+  if (!map.size) return;
+  const ctx = dest.context;
+  const known = new Set(groupRefs(dest).map((r) => r.toString()));
+  const fresh = new Map([...map].filter(([, c]) => !known.has(c.toString())));
+  if (!fresh.size) return;
+  const tree = readLayers(dest);
+  const vis = layerVisibility(dest);
+  let oc = ocProperties(dest);
+  if (!oc) {
+    oc = ctx.obj({}) as PDFDict;
+    dest.catalog.set(N('OCProperties'), oc);
+  }
+  const ocgs = oc.lookup(N('OCGs'));
+  if (ocgs instanceof PDFArray) for (const c of fresh.values()) ocgs.push(c);
+  else oc.set(N('OCGs'), ctx.obj([...fresh.values()]));
+  // The source's tree, with the layers that were not copied left out (their children move up).
+  const mapTree = (nodes: LayerNode[]): LayerNode[] =>
+    nodes.flatMap((n) => {
+      const children = mapTree(n.children);
+      if (n.ref === null) return children.length ? [{ ...n, children }] : [];
+      const c = fresh.get(n.ref);
+      return c ? [{ ...n, ref: c.toString(), children }] : children;
+    });
+  writeOrder(dest, [...tree, ...mapTree(readLayers(src))]);
+  const srcVis = layerVisibility(src);
+  for (const [k, c] of fresh) vis.set(c.toString(), srcVis.get(k) ?? true);
+  const d = defaultConfig(dest, true)!;
+  const all = groupRefs(dest);
+  setRefList(dest, d, 'ON', all.filter((r) => vis.get(r.toString()) ?? true));
+  setRefList(dest, d, 'OFF', all.filter((r) => !(vis.get(r.toString()) ?? true)));
+  const sd = defaultConfig(src);
+  const locked = [...refSet(sd, 'Locked')].flatMap((k) => fresh.get(k) ?? []);
+  if (locked.length) setRefList(dest, d, 'Locked', [...all.filter((r) => refSet(d, 'Locked').has(r.toString())), ...locked]);
+  const groups = sd?.lookup(N('RBGroups'));
+  if (groups instanceof PDFArray) {
+    const mapped = groups.asArray().flatMap((g) => {
+      const arr = src.context.lookup(g);
+      const members = arr instanceof PDFArray ? arr.asArray().flatMap((r) => (r instanceof PDFRef && fresh.get(r.toString())) || []) : [];
+      return members.length > 1 ? [ctx.obj(members)] : [];
+    });
+    if (mapped.length) {
+      const own = d.lookup(N('RBGroups'));
+      if (own instanceof PDFArray) mapped.forEach((g) => own.push(g));
+      else d.set(N('RBGroups'), ctx.obj(mapped));
+    }
+  }
+}

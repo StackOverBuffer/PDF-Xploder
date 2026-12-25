@@ -6,6 +6,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /
+    # changes land on dev first (CONTRIBUTING.md)
+    target-branch: dev
     schedule:
       interval: weekly
     cooldown:
@@ -15,6 +17,8 @@ updates:
   # keeps the SHA pins in .github/workflows current
   - package-ecosystem: github-actions
     directory: /
+    # changes land on dev first (CONTRIBUTING.md)
+    target-branch: dev
     schedule:
       interval: weekly
     cooldown:

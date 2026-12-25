@@ -73,7 +73,10 @@ function lookupNameTree(node: PDFDict, key: string, depth = 0): PDFObject | unde
   return undefined;
 }
 
-function readItem(doc: PDFDocument, ref: PDFRef, seen: Set<string>): OutlineNode | null {
+/** Levels of bookmarks read: far more than any real outline, far less than overflows the stack. */
+const MAX_OUTLINE_DEPTH = 256;
+
+function readItem(doc: PDFDocument, ref: PDFRef, seen: Set<string>, depth: number): OutlineNode | null {
   if (seen.has(ref.toString())) return null;
   seen.add(ref.toString());
   const d = doc.context.lookup(ref);
@@ -104,15 +107,17 @@ function readItem(doc: PDFDocument, ref: PDFRef, seen: Set<string>): OutlineNode
       node.action = kind === 'URI' ? `URI: ${text(action.lookup(PDFName.of('URI')))}` : kind;
     }
   }
-  node.children = readChildren(doc, d, seen);
+  // Real outlines are a few levels deep; a file nesting thousands overflowed the stack here,
+  // and the Bookmarks pane stayed empty. Deeper items are left out.
+  node.children = depth < MAX_OUTLINE_DEPTH ? readChildren(doc, d, seen, depth + 1) : [];
   return node;
 }
 
-function readChildren(doc: PDFDocument, parent: PDFDict, seen: Set<string>): OutlineNode[] {
+function readChildren(doc: PDFDocument, parent: PDFDict, seen: Set<string>, depth = 0): OutlineNode[] {
   const out: OutlineNode[] = [];
   let ref = parent.get(PDFName.of('First'));
   while (ref instanceof PDFRef && out.length < 100000) {
-    const node = readItem(doc, ref, seen);
+    const node = readItem(doc, ref, seen, depth);
     if (!node) break;
     out.push(node);
     ref = (doc.context.lookup(ref) as PDFDict).get(PDFName.of('Next'));
