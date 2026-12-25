@@ -1,6 +1,6 @@
 import type { Annotation, PageGeom, Pt, Rect } from './types';
 import { NOTE_SIZE } from './types';
-import { pdfRectToView, pdfToView, rectFromPoints, viewRectToPdf, type VRect } from './geometry';
+import { boundsOfPoints, pdfRectToView, pdfToView, rectFromPoints, viewRectToPdf, type VRect } from './geometry';
 
 const movePt = (p: Pt, dx: number, dy: number): Pt => ({ x: p.x + dx, y: p.y + dy });
 const moveRect = (r: Rect, dx: number, dy: number): Rect => ({ ...r, x: r.x + dx, y: r.y + dy });
@@ -36,12 +36,10 @@ export function hasRect(a: Annotation): a is Extract<Annotation, { rect: Rect }>
   return 'rect' in a;
 }
 
+const toView = (r: Rect): VRect => ({ left: r.x, top: r.y, width: r.w, height: r.h });
+
 function unionView(rects: VRect[]): VRect {
-  const l = Math.min(...rects.map((r) => r.left));
-  const t = Math.min(...rects.map((r) => r.top));
-  const r = Math.max(...rects.map((v) => v.left + v.width));
-  const b = Math.max(...rects.map((v) => v.top + v.height));
-  return { left: l, top: t, width: r - l, height: b - t };
+  return toView(boundsOfPoints(rects.flatMap((r) => [{ x: r.left, y: r.top }, { x: r.left + r.width, y: r.top + r.height }])));
 }
 
 /** Bounding box of an annotation in view space at scale 1. */
@@ -52,16 +50,9 @@ export function viewBounds(a: Annotation, g: PageGeom): VRect {
     case 'strikeout':
       return unionView(a.rects.map((r) => pdfRectToView(g, r)));
     case 'ink': {
-      const pts = a.paths.flat().map((p) => pdfToView(g, p));
+      const b = boundsOfPoints(a.paths.flat().map((p) => pdfToView(g, p)));
       const pad = a.width / 2;
-      const xs = pts.map((p) => p.x);
-      const ys = pts.map((p) => p.y);
-      return {
-        left: Math.min(...xs) - pad,
-        top: Math.min(...ys) - pad,
-        width: Math.max(...xs) - Math.min(...xs) + 2 * pad,
-        height: Math.max(...ys) - Math.min(...ys) + 2 * pad,
-      };
+      return { left: b.x - pad, top: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad };
     }
     case 'line':
     case 'arrow': {
@@ -71,12 +62,7 @@ export function viewBounds(a: Annotation, g: PageGeom): VRect {
     case 'polygon':
     case 'polyline':
     case 'cloud': {
-      const pts = a.vertices.map((p) => pdfToView(g, p));
-      const xs = pts.map((p) => p.x);
-      const ys = pts.map((p) => p.y);
-      const l = Math.min(...xs);
-      const t = Math.min(...ys);
-      return { left: l, top: t, width: Math.max(...xs) - l, height: Math.max(...ys) - t };
+      return toView(boundsOfPoints(a.vertices.map((p) => pdfToView(g, p))));
     }
     case 'note': {
       const v = pdfToView(g, a.at);

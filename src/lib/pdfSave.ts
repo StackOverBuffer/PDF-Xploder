@@ -54,18 +54,21 @@ export function cutLostPageRefs(doc: PDFDocument): number {
   const ctx = doc.context;
   // Walked here rather than taken from doc.getPages(): callers that rebuild /Kids by hand
   // leave pdf-lib's page cache stale.
+  // Without a depth limit (a loop ends at a node seen before), as pdf.js reads the tree: a page
+  // deeper down than a limit counted as lost, and its reference in the tree was cut with it.
   const inTree = new Set<string>();
   const leaves: PDFDict[] = [];
-  const visit = (ref: PDFObject | undefined, depth: number) => {
-    if (!(ref instanceof PDFRef) || inTree.has(ref.toString()) || depth > 64) return;
+  const todo: (PDFObject | undefined)[] = [doc.catalog.get(PDFName.of('Pages'))];
+  while (todo.length) {
+    const ref = todo.pop();
+    if (!(ref instanceof PDFRef) || inTree.has(ref.toString())) continue;
     const node = ctx.lookup(ref);
-    if (!(node instanceof PDFDict)) return;
+    if (!(node instanceof PDFDict)) continue;
     inTree.add(ref.toString());
     const kids = node.lookup(PDFName.of('Kids'));
-    if (kids instanceof PDFArray) for (const k of kids.asArray()) visit(k, depth + 1);
+    if (kids instanceof PDFArray) for (let i = kids.size() - 1; i >= 0; i--) todo.push(kids.get(i));
     else leaves.push(node);
-  };
-  visit(doc.catalog.get(PDFName.of('Pages')), 0);
+  }
   const lost = new Set<string>();
   for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
     if (obj instanceof PDFDict && obj.get(PDFName.of('Type'))?.toString() === '/Page' && !inTree.has(ref.toString())) lost.add(ref.toString());
