@@ -1,0 +1,25 @@
+# Proposes updates as pull requests; every one runs the full CI before you merge it.
+# cooldown: only propose releases that are at least 7 days old, matching the
+# release-maturity policy in SECURITY.md / the nightly maintenance run.
+version: 2
+updates:
+
+  - package-ecosystem: npm
+    directory: /
+    # changes land on dev first (CONTRIBUTING.md)
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+
+  # keeps the SHA pins in .github/workflows current
+  - package-ecosystem: github-actions
+    directory: /
+    # changes land on dev first (CONTRIBUTING.md)
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

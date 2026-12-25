@@ -77,6 +77,12 @@ describe('barcodes', () => {
     expect(m[0].slice(0, 7).every(Boolean)).toBe(true);
     expect(m[6].slice(0, 7).every(Boolean)).toBe(true);
   });
+
+  it('encodes QR text as UTF-8', () => {
+    // Level M holds 14 bytes at 21 modules and 42 bytes at 29: '€' takes three bytes.
+    expect(qrModules('e'.repeat(14)).length).toBe(21);
+    expect(qrModules('€'.repeat(14)).length).toBe(29);
+  });
 });
 
 describe('measurements in the PDF', () => {
